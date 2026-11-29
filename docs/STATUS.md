@@ -750,9 +750,11 @@ Landed in the first PR, the foundation slice:
   a rewrite with any of them after `ext` …), checked through the real
   check path. A case split on a type class (`PartialOrder.casesOn`) is
   reported too: taking the library's instance apart uses a law stored in
-  it without naming a theorem. Still unreported: `calc`'s `Trans.trans`
-  carries the instance's transitivity, so an exercise that must not have
-  it forbids `calc`. Not judged where the app writes part of the proof (a fill,
+  it without naming a theorem. Splitting `Nonempty`, `Decidable` or `Inhabited` is not
+  reported: they hold no law. Still unreported: a class projection that is
+  a definition, as `Trans.trans` is (written, or under `calc`), carries the
+  instance's transitivity, and a coercion can carry a lemma; "Proving two
+  sets equal" forbids `calc` and `Trans`. Not judged where the app writes part of the proof (a fill,
   a counterexample). A fact named after a forbidden word is still refused
   by the text check.
 - Tests: 626, including every reference solution checked by the real Lean,

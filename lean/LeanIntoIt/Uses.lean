@@ -23,13 +23,16 @@ A case split on a type class (`PartialOrder.casesOn`, `.rec`, `.recOn` …)
 is reported too, though it is no theorem: splitting the library's instance
 hands the proof a law stored in it (antisymmetry, in effect `le_antisymm`)
 without naming one. Splitting `And`, `Or` or `Exists`, as `rcases` does, is
-not reported: they are not classes and hold no library result.
+not reported: they are not classes and hold no library result. Nor are
+`Nonempty`, `Decidable` and `Inhabited`, which are classes but hold no law,
+so an `obtain ⟨x⟩` from a `Nonempty` is not refused.
 
 Only direct references count: what a library theorem rests on inside is
-its own business. One way round remains: a definition that is not a
-theorem, such as `Trans.trans` under `calc`, can carry a law of the
-instance it is given (`le_trans`) without either being reported; an
-exercise that must not have it forbids `calc` by name.
+its own business. One way round remains: a class projection that lands
+in any `Sort` is a definition, not a theorem, so `Trans.trans` (written,
+or under `calc`) carries the instance's transitivity (`le_trans`)
+unreported, as a coercion (`Coe.coe`, `DFunLike.coe`) can carry a lemma;
+an exercise that must not have it forbids `calc` and `Trans` by name.
 
 It reports `lii-uses: a, b, c` (or `lii-uses: none`) as information. The server requires that report, on the line it asked for it,
 whenever it judges by it.
@@ -50,7 +53,7 @@ def splitsClass (env : Environment) (c : Name) : Bool :=
   let isRec := match env.find? c with
     | some (.recInfo _) => true
     | _ => isAuxRecursor env c
-  isRec && isClass env c.getPrefix
+  isRec && isClass env c.getPrefix && ![``Nonempty, ``Decidable, ``Inhabited].contains c.getPrefix
 
 elab "#lii_uses " id:ident : command => do
   let env ← getEnv
