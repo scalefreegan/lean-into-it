@@ -352,7 +352,12 @@ Landed in the first PR, the foundation slice:
   two sets equal" (`lii-dvy.12.4`), nine: `ext` turns A = B into
   x ∈ A ↔ x ∈ B, each direction an inclusion chased with a member; De
   Morgan's law for a union and intersection over union as equations, and
-  the proof beside its textbook words.
+  the proof beside its textbook words. Its fifth, "Images and
+  preimages" (`lii-dvy.12.5`), ten: f(A) as a "there exists" (proved with
+  `⟨x, hx, rfl⟩`, used with `rintro y ⟨x, hx, rfl⟩`), f⁻¹(B) as f x ∈ B; the
+  preimage keeps ∩ and ᶜ by definition, the image keeps ∪ and ⊆ but not ∩
+  (a counterexample with m / 2), in function-arrows diagrams. Every proof
+  exercise has `theorems: [Set.ext]`.
   The level is still an outline, so it does not open yet: the Path lists
   the lessons without a link, a lesson's page says the level is still being written,
   no "Next" leads to one, their proofs are not counted, and an outline is never
@@ -794,7 +799,6 @@ in the repo (`lii-2zf.5`).
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-dvy.12.5` | Images and preimages | 2 | |
 | `lii-dvy.12.6` | Injective, surjective, bijective | 2 | |
 | `lii-dvy.12.7` | Composition and inverses | 2 | |
 | `lii-dvy.12.8` | Equivalence relations | 2 | |
