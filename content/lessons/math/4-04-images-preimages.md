@@ -34,12 +34,12 @@ exercises:
     mode: typed
     says: If x is in A, then f x is in the image of A.
     statement: "(f : ℕ → ℕ) (A : Set ℕ) (x : ℕ) (hx : x ∈ A) : f x ∈ f '' A"
-    forbid: &ops [norm_num, simp, simp_all, simpa, dsimp, decide, trivial, aesop, aesop_cat, cat_disch, grind, bound, tauto, tauto_set, solve_by_elim, observe, exact?, apply?, rw?, hint, inter_subset_left, inter_subset_right, subset_union_left, subset_union_right, inter_comm, union_comm, inter_subset_inter, union_subset_union, diff_subset, compl_union, compl_inter, inter_compl_self, compl_inter_self, subset_compl_compl, compl_compl, inf_le_left, inf_le_right, le_sup_left, le_sup_right, inf_comm, sup_comm, and_comm, or_comm, And.comm, Or.comm, And.symm, Or.symm, And.swap, Or.swap, not_or, compl_sup, disjoint_compl_right, inter_union_distrib_left, subset_inter, union_subset, symm, le_inf, sup_le, le_of_eq, inf_compl_eq_bot, inf_compl_self, compl_inf, inf_compl_le_bot, mem_union_left, mem_union_right, mem_of_mem_inter_left, mem_of_mem_inter_right, push_neg, push, order, inf_le_of_left_le, le_sup_of_le_left, subset_union_of_subset_left, isCompl_compl, disjoint_compl_left, disjoint_iff, compl_sup_distrib, compl_subset_compl, compl_le_compl, subset_inter_iff, union_subset_iff, aesop_graph, aesop_graph_nonterminal, aesop_mat, aesop_cat_nonterminal, simp_intro, simp_wf, measurability, continuity, cfc_tac, cfc_zero_tac, decreasing_tactic, decreasing_trivial, get_elem_tactic, get_elem_tactic_extensible, ac_nf, ac_rfl, closedness, compactness, nofun, restrict_tac, mfld_set_tac, sep_subset, sup_le_iff, le_inf_iff, and_not_self, sdiff_self, or_imp, itauto, lia, cutsat, grobner, grind_order, grind_linarith, comm, symm_of, diff_self, and_not_self_iff, inf_compl_eq_bot', le_hnot_inf_hnot, membership, arith_mult, basify, apply_assumption, apply_rules, gcongr, mono, vcgen, comm_of, Symm, Symmetric, symm_op, inf_himp_le, sup_himp_distrib, and_self, or_self, inter_self, union_self, inf_idem, sup_idem, antisymm, le_antisymm, ge_antisymm, subset_antisymm, eq_of_subset_of_subset, and_or_left, and_or_right, or_and_left, or_and_right, inf_sup_left, inf_sup_right, sup_inf_left, sup_inf_right, inter_union_distrib_right, union_inter_distrib_left, union_inter_distrib_right, diff_eq, inter_distrib_left, inter_distrib_right, union_distrib_left, union_distrib_right, calc, Trans, image_subset, image_mono, image_union, image_inter_subset, image_preimage_subset, subset_preimage_image, preimage_inter, preimage_union, preimage_compl, preimage_mono, mem_image_of_mem, mem_image, mem_preimage, monotone_image, image_preimage_eq, preimage_image_eq]
+    forbid: &ops [norm_num, simp, simp_all, simpa, dsimp, decide, trivial, aesop, aesop_cat, cat_disch, grind, bound, tauto, tauto_set, solve_by_elim, observe, exact?, apply?, rw?, hint, inter_subset_left, inter_subset_right, subset_union_left, subset_union_right, inter_comm, union_comm, inter_subset_inter, union_subset_union, diff_subset, compl_union, compl_inter, inter_compl_self, compl_inter_self, subset_compl_compl, compl_compl, inf_le_left, inf_le_right, le_sup_left, le_sup_right, inf_comm, sup_comm, and_comm, or_comm, And.comm, Or.comm, And.symm, Or.symm, And.swap, Or.swap, not_or, compl_sup, disjoint_compl_right, inter_union_distrib_left, subset_inter, union_subset, le_inf, sup_le, le_of_eq, inf_compl_eq_bot, inf_compl_self, compl_inf, inf_compl_le_bot, mem_union_left, mem_union_right, mem_of_mem_inter_left, mem_of_mem_inter_right, push_neg, push, order, inf_le_of_left_le, le_sup_of_le_left, subset_union_of_subset_left, isCompl_compl, disjoint_compl_left, disjoint_iff, compl_sup_distrib, compl_subset_compl, compl_le_compl, subset_inter_iff, union_subset_iff, aesop_graph, aesop_graph_nonterminal, aesop_mat, aesop_cat_nonterminal, simp_intro, simp_wf, measurability, continuity, cfc_tac, cfc_zero_tac, decreasing_tactic, decreasing_trivial, get_elem_tactic, get_elem_tactic_extensible, ac_nf, ac_rfl, closedness, compactness, nofun, restrict_tac, mfld_set_tac, sep_subset, sup_le_iff, le_inf_iff, and_not_self, sdiff_self, or_imp, itauto, lia, cutsat, grobner, grind_order, grind_linarith, comm, symm_of, diff_self, and_not_self_iff, inf_compl_eq_bot', le_hnot_inf_hnot, membership, arith_mult, basify, apply_assumption, apply_rules, gcongr, mono, vcgen, comm_of, Symm, Symmetric, symm_op, inf_himp_le, sup_himp_distrib, and_self, or_self, inter_self, union_self, inf_idem, sup_idem, antisymm, le_antisymm, ge_antisymm, subset_antisymm, eq_of_subset_of_subset, and_or_left, and_or_right, or_and_left, or_and_right, inf_sup_left, inf_sup_right, sup_inf_left, sup_inf_right, inter_union_distrib_right, union_inter_distrib_left, union_inter_distrib_right, diff_eq, inter_distrib_left, inter_distrib_right, union_distrib_left, union_distrib_right, calc, Trans, image_subset, image_mono, image_union, image_inter_subset, image_preimage_subset, subset_preimage_image, preimage_inter, preimage_union, preimage_compl, preimage_mono, mem_image_of_mem, mem_image, mem_preimage, monotone_image, image_preimage_eq, preimage_image_eq]
     theorems: [Set.ext]
     solution: |
       exact ⟨x, hx, rfl⟩
   - id: image-mono
-    title: A bigger set, a bigger image
+    title: The image of a subset
     mode: typed
     says: If A is a subset of B, then the image of A is a subset of the image of B.
     statement: "(f : ℕ → ℕ) (A B : Set ℕ) (hAB : A ⊆ B) : f '' A ⊆ f '' B"
@@ -135,13 +135,13 @@ caption: Change the set on the left and watch where it goes. Two members can lan
 id: read-image
 ```
 
-Membership in an image is a "there exists", so the moves of *There exists* apply. To prove f x ∈ f(A) you give the witness x and its two facts at once: `exact ⟨x, hx, rfl⟩`{say: exact, in angle brackets x, h x, r f l}. Here `hx` says x is in A, and `rfl` says that f x = f x.
+Membership in an image is a "there exists", so the moves of *There exists* apply. To prove f x ∈ f(A) you give the witness x and its two facts at once: `exact ⟨x, hx, rfl⟩`{say: exact, in angle brackets x, h x, r f l}. Here `hx`{say: h x} says x is in A, and `rfl`{say: r f l} says that f x = f x.
 
 ```exercise
 id: into-image
 ```
 
-To use a fact y ∈ f(A), take it apart: `obtain ⟨x, hx, hxy⟩ := hy`{say: obtain, in angle brackets x, h x, h x y, from h y} gives the member x, the fact x ∈ A and the equation f x = y. One shortcut is new. Writing `rfl` in place of a name for the equation, as in `rintro y ⟨x, hx, rfl⟩`{say: R intro y, and in angle brackets x, h x, r f l}, does more than name it: it replaces y by f x everywhere, so y is gone and the goal is about f x.
+To use a fact y ∈ f(A), take it apart: `obtain ⟨x, hx, hxy⟩ := hy`{say: obtain, in angle brackets x, h x, h x y, from h y} gives the member x, the fact x ∈ A and the equation f x = y. One shortcut is new. Writing `rfl`{say: r f l} in place of a name for the equation, as in `rintro y ⟨x, hx, rfl⟩`{say: R intro y, and in angle brackets x, h x, r f l}, does more than name it: it replaces y by f x everywhere, so y is gone and the goal is about f x.
 
 ```exercise
 id: image-mono
@@ -157,6 +157,7 @@ from: ["1", "2", "3", "4"]
 to: [a, b, c, d]
 arrows: ["1 -> a", "2 -> a", "3 -> b", "4 -> c"]
 preimage: [a, d]
+edit: false
 caption: The preimage of {a, d} is {1, 2}. Nothing lands on d, so d adds nothing.
 ```
 
@@ -201,7 +202,7 @@ to: [a, b]
 arrows: ["1 -> a", "2 -> a", "3 -> b"]
 image: ["1"]
 edit: false
-caption: "f({1}) = {a} and f({2}) = {a}, so a is in both images; but {1} ∩ {2} is empty, and so is its image."
+caption: "f({1}) = {a}, and 2 goes to a as well, so f({2}) = {a}: a is in both images. But {1} ∩ {2} is empty, and so is its image."
 ```
 
 ```exercise
@@ -212,7 +213,7 @@ This is what the preimage never suffers. A preimage asks one question about one 
 
 ## There and back
 
-Go back along f and forward again, and you stay inside where you began.
+Go back along f and forward again, and you stay inside where you began. If you take the member apart with `obtain` rather than `rfl`{say: r f l}, note that hx says x ∈ f⁻¹(B), which is f x ∈ B only by definition: `have h : f x ∈ B := hx`{say: have h, f x in B, from h x} writes it out, and then the equation can rewrite it.
 
 ```exercise
 id: back-and-forth

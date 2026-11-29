@@ -71,6 +71,11 @@ test("sets: the symbols Level 4 writes", () => {
 
 test("running text: symbols become words, hyphens and slashes stay", () => {
   assert.equal(sayText("a²").text, "a squared");
+  // f⁻¹(B) is "f inverse of B"; {a, d} is a set given by its members.
+  assert.deepEqual(sayText("f⁻¹(B)"), { text: "f inverse (B)", unknown: [] });
+  assert.deepEqual(sayText("{1}"), { text: "the set containing 1", unknown: [] });
+  assert.deepEqual(sayText("{a,"), { text: "the set containing a,", unknown: [] });
+  assert.deepEqual(sayText("d}."), { text: "d.", unknown: [] });
   assert.equal(sayText("(a−b)²,").text, "(a minus b) squared,");
   assert.equal(sayText("2·2").text, "2 times 2");
   assert.equal(sayText("√2").text, "the square root of 2");
