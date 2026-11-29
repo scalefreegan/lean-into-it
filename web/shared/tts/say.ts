@@ -351,9 +351,33 @@ export function sayText(run: string): { text: string; unknown: string[] } {
   const unknown: string[] = [];
   const chars = [...run];
   let out = "";
+  let skip = false;
+  let braces = 0;
   chars.forEach((ch, i) => {
     const next = chars[i + 1];
+    if (skip) {
+      skip = false;
+      return;
+    }
     if (ch === "…") return; // trailing off: the voice pauses at the space
+    // f⁻¹(B): the preimage, or the inverse, of B. Either way it is read "f inverse".
+    if (ch === "⁻" && next === "¹") {
+      out += " inverse ";
+      skip = true;
+      return;
+    }
+    // {a, d}: a set given by its members, opening a word or after a bracket.
+    // A brace inside a word (a\b{c}) is TeX, not a set, and stays unknown.
+    if (ch === "{" && (i === 0 || chars[i - 1] === "(")) {
+      out += " the set containing ";
+      braces++;
+      return;
+    }
+    // Or one opened in an earlier word: {a, d} is two runs.
+    if (ch === "}" && (braces > 0 || !chars.includes("{"))) {
+      braces--;
+      return;
+    }
     if (ch === "|") {
       // |x| is the absolute value of x: a bar with something after it opens, one before a stop or the end closes.
       if (chars.length === 1) unknown.push(ch);
