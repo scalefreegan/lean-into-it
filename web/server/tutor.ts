@@ -159,6 +159,7 @@ export function contextNote(ctx: TutorContext, where: Where): string {
     const forbid = exercise.forbid.filter((w) => !w.startsWith("+"));
     const allow = exercise.forbid.filter((w) => w.startsWith("+")).map((w) => w.slice(1));
     if (forbid.length) lines.push(`Not allowed in the answer: ${forbid.join(", ")}, and any name that is one of these followed by digits, _… or primes (so simp rules out simp_all too)${allow.length ? `, except ${allow.join(", ")}` : ""}.`);
+    if (exercise.theorems.length) lines.push(`The proof may use no library theorem except ${exercise.theorems.join(", ")} and basic logic (And.left, Iff.mp and the like); Lean checks what the finished proof refers to, so a hint must not lean on any other lemma.`);
     lines.push(ctx.body?.trim() ? `${exercise.kind === "fill" ? "Their fill so far" : reading ? "Their answer so far" : "Their proof so far"}:\n${fence(ctx.body)}` : "They have written nothing yet.");
     if (ctx.goals?.trim()) lines.push(`Lean's goals now:\n${fence(ctx.goals)}`);
     if (ctx.error?.trim()) lines.push(`Lean's last error:\n${fence(ctx.error)}`);

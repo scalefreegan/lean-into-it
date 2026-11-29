@@ -8,7 +8,7 @@ import { parseGoals, sameGoals, type Goal } from "../shared/goals.ts";
 import { UNCHANGED } from "../shared/explain.ts";
 import { withRemoved } from "../shared/interactive.ts";
 import { mapGoal, type StepGoals } from "../shared/proofmap.ts";
-import { assemble, axiomsOf, replayOf, bodyLines, endOfBody, escapesIn, fillBody, fillProblem, gapPosition, judge, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Position, forbiddenIn } from "../shared/proof.ts";
+import { assemble, axiomsOf, replayOf, usesOf, bodyLines, endOfBody, escapesIn, fillBody, fillProblem, gapPosition, judge, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Position, forbiddenIn } from "../shared/proof.ts";
 import type { CheckReply, CheckRequest, GalleryRequest, LeanStatus, PlaygroundReply, PlaygroundRequest } from "../shared/wire.ts";
 import { galleryExercise, type Exercise } from "../shared/content.ts";
 import { isFixed, isReading, optionGoals, readPairing, sameState } from "../shared/recognize.ts";
@@ -232,7 +232,7 @@ async function checkBody(lean: LeanServer, exercise: Exercise, body: string, wri
   const notes = ringNotes(result.diagnostics);
   const around = notes.length ? (await lean.check("exercise", source, notes.flatMap((d) => [d.start, d.end]))).goals : [];
   const diagnostics = toBody(ringFailures(result.diagnostics, notes, around), body, given);
-  const verdict = judge(diagnostics, body, exercise.forbid, axiomsOf(result.diagnostics, body, given), replayOf(result.diagnostics, body, given), written);
+  const verdict = judge(diagnostics, body, exercise.forbid, axiomsOf(result.diagnostics, body, given), replayOf(result.diagnostics, body, given), written, usesOf(result.diagnostics, body, given), exercise.theorems);
   // The last step got nowhere: Lean took it, and the goals are as they were before it.
   const unchanged = !verdict.solved && !verdict.error && !verdict.refusal && last !== null && sameGoals(goalsAt(result, 0), goalsAt(result, mapFrom - 1));
   return {

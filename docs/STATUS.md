@@ -348,7 +348,11 @@ Landed in the first PR, the foundation slice:
   definition, `show`, `change` and `rintro`. Its third, "Union, intersection,
   complement" (`lii-dvy.12.3`), nine: ∩, ∪ and ᶜ as and, or and not, proved
   with Level 1's moves, and a set-diagram the learner shades. Listen mode
-  says Aᶜ as "A complement" and A \ B as "A minus B".
+  says Aᶜ as "A complement" and A \ B as "A minus B". Its fourth, "Proving
+  two sets equal" (`lii-dvy.12.4`), nine: `ext` turns A = B into
+  x ∈ A ↔ x ∈ B, each direction an inclusion chased with a member; De
+  Morgan's law for a union and intersection over union as equations, and
+  the proof beside its textbook words.
   The level is still an outline, so it does not open yet: the Path lists
   the lessons without a link, a lesson's page says the level is still being written,
   no "Next" leads to one, their proofs are not counted, and an outline is never
@@ -732,7 +736,28 @@ Landed in the first PR, the foundation slice:
   named after a forbidden word is refused (`lii-dq3`). The moves offered
   beside a proof (`learnedMoves`) drop any the same rule refuses, so an
   exercise forbidding `simp` no longer offers `simp only` or `simp_all`.
-- Tests: 622, including every reference solution checked by the real Lean,
+- Forbid lists judged by Lean (`lii-dq3`): after the axiom report and the
+  replay, `#lii_uses` (`lean/LeanIntoIt/Uses.lean`) reports the library
+  theorems the finished proof term refers to, following what the proof
+  added on the way but not the lesson's `given`, and naming the target of
+  a deprecated alias. Solved needs that report, on its own line, when the
+  whole proof is the learner's. A forbid list is held to those names too
+  (exactly, not by family, and not the logic notation produces), and an
+  exercise's new `theorems` lists the only ones its proof may use beside
+  `ALWAYS_ALLOWED` (`And.left`, `Iff.mp`, `congrArg` …). "Proving two sets
+  equal" uses `theorems: [Set.ext]`, which refuses the ways round its
+  review found (`superset_antisymm`, `Set.inter_left_comm`, `Set.sep_or`,
+  a rewrite with any of them after `ext` …), checked through the real
+  check path. A case split on a type class (`PartialOrder.casesOn`) is
+  reported too: taking the library's instance apart uses a law stored in
+  it without naming a theorem. Splitting `Nonempty`, `Decidable` or `Inhabited` is not
+  reported: they hold no law. Still unreported: a class projection that is
+  a definition, as `Trans.trans` is (written, or under `calc`), carries the
+  instance's transitivity, and a coercion can carry a lemma; "Proving two
+  sets equal" forbids `calc` and `Trans`. Not judged where the app writes part of the proof (a fill,
+  a counterexample). A fact named after a forbidden word is still refused
+  by the text check.
+- Tests: 626, including every reference solution checked by the real Lean,
   the grading refusals (`sorry`, a wrong move, a switched-off tactic, an
   error dressed up as a linter remark, an added axiom, a command smuggled
   into a proof, Lean stopped before its axiom report), the origin guard on
@@ -769,7 +794,6 @@ in the repo (`lii-2zf.5`).
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-dvy.12.4` | Proving two sets equal | 2 | |
 | `lii-dvy.12.5` | Images and preimages | 2 | |
 | `lii-dvy.12.6` | Injective, surjective, bijective | 2 | |
 | `lii-dvy.12.7` | Composition and inverses | 2 | |
@@ -788,4 +812,3 @@ in the repo (`lii-2zf.5`).
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-dq3` | Forbid lists judged by Lean: refuse the constants and tactics a proof really used | 3 | |

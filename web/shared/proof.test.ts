@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assemble, axiomsOf, replayOf, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
+import { assemble, axiomsOf, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
 
 /** judge with nothing forbidden, Lean's report that no axiom is used, and the kernel replay's "ok", unless said otherwise. */
 const judge = (diagnostics: BodyDiagnostic[], body: string, forbid: string[] = [], axioms: string[] | null = [], replay: string | null = "ok") => judgeWith(diagnostics, body, forbid, axioms, replay);
@@ -15,12 +15,12 @@ const at = (line: number, message: string, severity: Diagnostic["severity"] = "e
 test("the source is the statement as a named theorem, the body in brackets under by, then the axiom report", () => {
   assert.equal(
     assemble("(P : Prop)  (hP : P) :\n P", "exact hP\n\n"),
-    "import Mathlib import LeanIntoIt.Replay\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) (hP : P) : P := by\n  (\n    exact hP\n  )\n\n#print axioms lii_exercise\n#lii_replay\n",
+    "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) (hP : P) : P := by\n  (\n    exact hP\n  )\n\n#print axioms lii_exercise\n#lii_replay\n#lii_uses lii_exercise\n",
   );
 });
 
 test("an empty body is sent as a tactic that does nothing, so Lean reports the opening goal", () => {
-  assert.equal(assemble("(P : Prop) : P → P", "  \n"), "import Mathlib import LeanIntoIt.Replay\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) : P → P := by\n  (\n    skip\n  )\n\n#print axioms lii_exercise\n#lii_replay\n");
+  assert.equal(assemble("(P : Prop) : P → P", "  \n"), "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) : P → P := by\n  (\n    skip\n  )\n\n#print axioms lii_exercise\n#lii_replay\n#lii_uses lii_exercise\n");
   assert.deepEqual(toSource(endOfBody("")), { line: 4, character: 8 });
 });
 
@@ -332,7 +332,7 @@ test("a forbidden name without a dot is found after one; a tactic's relatives ar
 test("an exercise's own definitions sit between the import and the theorem, and every line number moves with them", () => {
   const given = "def twice (n : ℕ) : ℕ := n + n\n\ndef thrice (n : ℕ) : ℕ := n + n + n\n";
   const source = assemble(": twice 2 = 4", "rfl", given).split("\n");
-  assert.deepEqual(source.slice(0, 8), ["import Mathlib import LeanIntoIt.Replay", "", "def twice (n : ℕ) : ℕ := n + n", "", "def thrice (n : ℕ) : ℕ := n + n + n", "", "set_option pp.beta true in theorem lii_exercise : twice 2 = 4 := by", "  ("]);
+  assert.deepEqual(source.slice(0, 8), ["import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses", "", "def twice (n : ℕ) : ℕ := n + n", "", "def thrice (n : ℕ) : ℕ := n + n + n", "", "set_option pp.beta true in theorem lii_exercise : twice 2 = 4 := by", "  ("]);
   // Three lines of definitions and a blank: the body starts four lines further down.
   assert.deepEqual(toSource({ line: 0, character: 0 }, given), { line: 8, character: 4 });
   assert.equal(source[8], "    rfl");
@@ -434,4 +434,47 @@ test("solved needs the kernel replay's ok on its own line; a refusal or no repor
   assert.deepEqual(toBody([ok, at(line, "lii-replay: the kernel refused this")], body), []);
   // Any other message on that line is Lean's about the proof, and stays.
   assert.equal(toBody([at(line, "unterminated comment")], body).length, 1);
+});
+
+test("the uses report: read on its own line only, and required when the proof is all the learner's", () => {
+  const body = "exact hP";
+  const source = assemble("(P : Prop) (hP : P) : P", body).split("\n");
+  const line = source.indexOf("#lii_uses lii_exercise");
+  assert.equal(source[line - 1], "#lii_replay");
+  const report = at(line, "lii-uses: Set.ext, superset_antisymm", "info");
+  assert.deepEqual(usesOf([report], body), ["Set.ext", "superset_antisymm"]);
+  assert.deepEqual(usesOf([at(line, "lii-uses: none", "info")], body), []);
+  assert.equal(usesOf([], body), null, "no report");
+  assert.equal(usesOf([{ ...report, start: { line: 4, character: 4 }, end: { line: 4, character: 9 } }], body), null, "a report from the body's lines does not count");
+  assert.deepEqual(toBody([report], body), [], "the report never reaches the learner's lines");
+  const missing = judgeWith([], body, [], [], "ok", body, null);
+  assert.equal(missing.solved, false);
+  assert.match(missing.refusal ?? "", /which theorems/);
+  // Where the app wrote part of the proof, the report is not the learner's to answer for.
+  assert.equal(judgeWith([], "exact hP", [], [], "ok", "hP", null).solved, true);
+});
+
+test("theorems a proof really uses are judged: by the forbid list, and against an exercise's theorems", () => {
+  // The forbid list catches a lemma reached without its name in the text.
+  assert.deepEqual(refusedUses(["Set.inter_comm", "Set.ext"], ["inter_comm"]), ["Set.inter_comm"]);
+  assert.deepEqual(refusedUses(["Set.inter_left_comm", "Set.inter_comm'"], ["inter_comm"]), [], "by the name itself, not its family");
+  assert.deepEqual(refusedUses(["decide_eq_true"], ["decide"]), [], "a forbidden tactic does not refuse a theorem named after it");
+  // A tactic's own workings and the names Lean makes up are not the learner's choice.
+  assert.deepEqual(refusedUses(["Mathlib.Tactic.Ring.Common.mul_add", "Std.le_refl._simp_1"], ["mul_add", "le_refl"]), []);
+  // The logic notation turns into is not refused by name: forbidding `And.right` means writing it.
+  assert.deepEqual(refusedUses(["And.right"], ["And.right"]), []);
+  assert.deepEqual(judgeWith([], "exact h.2", ["And.right"], [], "ok", undefined, ["And.right"]).forbidden, []);
+  assert.deepEqual(judgeWith([], "exact And.right h", ["And.right"], [], "ok", undefined, ["And.right"]).forbidden, ["And.right"]);
+  // With theorems listed, anything outside them and the logic every proof uses is refused.
+  const allowed = ["Set.ext"];
+  assert.deepEqual(refusedUses(["Set.ext", "And.left", "Iff.rfl", "superset_antisymm", "Mathlib.Tactic.Ring.of_eq"], [], allowed), ["superset_antisymm", "Mathlib.Tactic.Ring.of_eq"]);
+  assert.ok(ALWAYS_ALLOWED.includes("Iff.mp"));
+  const v = judgeWith([], "ext x\nrw [superset_antisymm hBA hAB]", [], [], "ok", undefined, ["Set.ext", "superset_antisymm", "congrArg", "Iff.rfl"], allowed);
+  assert.equal(v.solved, false);
+  assert.deepEqual(v.forbidden, ["superset_antisymm"]);
+  assert.equal(judgeWith([], "ext x\nexact Iff.rfl", [], [], "ok", undefined, ["Set.ext", "Iff.rfl"], allowed).solved, true);
+  // A name the text already shows is reported once, as written.
+  assert.deepEqual(judgeWith([], "exact Set.inter_comm A B", ["inter_comm"], [], "ok", undefined, ["Set.inter_comm"]).forbidden, ["inter_comm"]);
+  // In a fill or a counterexample the app wrote part of the proof: its theorems are not judged.
+  assert.deepEqual(judgeWith([], "rw [abs_lt] at h\nlinarith", ["abs_lt"], [], "ok", "linarith", ["abs_lt"]).forbidden, []);
 });

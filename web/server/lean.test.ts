@@ -449,6 +449,32 @@ test("a forbidden tactic is refused even where Lean accepts the proof", { skip }
   assert.equal(lifted.solved, true);
 });
 
+test("a lemma is refused by what the proof really uses: through a rewrite, against theorems and a forbid list", { skip }, async () => {
+  const base = { ...exercise("typed"), forbid: [], statement: "(A B : Set ℕ) (hAB : A ⊆ B) (hBA : B ⊆ A) : A = B" };
+  const strict = { ...base, theorems: ["Set.ext"] };
+  // ext first, then a rewrite with a lemma that proves the whole equation: the text names it, the report does too.
+  const round = await checkExercise(leanServer(), strict, "ext x\nrw [superset_antisymm hBA hAB]");
+  assert.equal(round.solved, false);
+  assert.deepEqual(round.forbidden, ["superset_antisymm"]);
+  // Chasing a member is within it.
+  const chase = await checkExercise(leanServer(), strict, "ext x\nconstructor\n· intro hx\n  exact hAB hx\n· intro hx\n  exact hBA hx");
+  assert.equal(chase.solved, true);
+  // The same rewrite with no limit is solved: the limit is what refused it.
+  assert.equal((await checkExercise(leanServer(), base, "ext x\nrw [superset_antisymm hBA hAB]")).solved, true);
+  // A forbid list is held to the theorem reached, though the text never names it.
+  // Taking the library's order on sets apart hands over its antisymmetry without naming a theorem: refused all the same.
+  const split = await checkExercise(leanServer(), strict, "exact PartialOrder.casesOn (motive := fun i => @LE.le _ i.toLE A B → @LE.le _ i.toLE B A → A = B) (inferInstance : PartialOrder (Set ℕ)) (fun h => h A B) hAB hBA");
+  assert.equal(split.solved, false);
+  assert.deepEqual(split.forbidden, ["PartialOrder.casesOn"]);
+  // by_contra on a membership is logic, not a library result.
+  const contra = await checkExercise(leanServer(), strict, "ext x\nconstructor\n· intro hx\n  by_contra hn\n  exact hn (hAB hx)\n· intro hx\n  exact hBA hx");
+  assert.equal(contra.solved, true, JSON.stringify(contra.forbidden));
+  // `hAB.antisymm` is `LE.le.antisymm` to Lean: a name the text never shows.
+  const hidden = await checkExercise(leanServer(), { ...base, forbid: ["LE.le.antisymm"] }, "exact hAB.antisymm hBA");
+  assert.equal(hidden.solved, false);
+  assert.deepEqual(hidden.forbidden, ["LE.le.antisymm"]);
+});
+
 const FALSE = { ...exercise("use-it"), id: "false", statement: "(P Q : Prop) : Q", solution: "" };
 
 test("classical reasoning and Mathlib's automation are accepted; their axioms are the allowed ones", { skip }, async () => {

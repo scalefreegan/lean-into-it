@@ -25,6 +25,12 @@
 //      runs in the same Lean process as the proof, so a metaprogram written
 //      to defeat the replay itself could still try: 2 stays the first
 //      layer, and this one is under it, not instead of it.
+//   5. Last, Lean reports the library theorems the proof term refers to
+//      (`#lii_uses`, lean/LeanIntoIt/Uses.lean). When the whole proof is
+//      the learner's, the forbid list is applied to those names as well as
+//      to the text, and an exercise with `theorems` refuses any theorem
+//      outside that list and ALWAYS_ALLOWED. The report must arrive, on its
+//      own line, for a proof to be solved.
 //
 // `solved` means: none of the above, no error, and no `sorry`.
 //
@@ -59,7 +65,7 @@ export interface BodyDiagnostic {
 }
 
 /** One line, so that adding the replay's import moved no line number. */
-export const HEADER = "import Mathlib import LeanIntoIt.Replay\n\n";
+export const HEADER = "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses\n\n";
 /** Put on the theorem's own line, so no line number moves: Lean prints a
  *  function applied to an argument as the result, `y + 1 = 3` and not
  *  `(fun n ↦ n + 1 = 3) y` (which is what taking apart a “there is exactly
@@ -94,13 +100,14 @@ export function bodyLines(body: string): string[] {
  *
  *     #print axioms lii_exercise
  *     #lii_replay
+ *     #lii_uses lii_exercise
  */
 export function assemble(statement: string, body: string, given = ""): string {
   const lines = bodyLines(body);
   // Comments alone are not a tactic block: the placeholder goes in front of them.
   const shown = !lines.length ? [PLACEHOLDER] : isBlank(body) ? [`${PLACEHOLDER} ${lines[0]}`, ...lines.slice(1)] : lines;
   const before = bodyLines(given);
-  return `${HEADER}${before.length ? `${before.join("\n")}\n\n` : ""}${DISPLAY}theorem ${THEOREM} ${statement.replace(/\s+/g, " ").trim()} := by\n  (\n${shown.map((l) => INDENT + l).join("\n")}\n  )\n\n#print axioms ${THEOREM}\n#lii_replay\n`;
+  return `${HEADER}${before.length ? `${before.join("\n")}\n\n` : ""}${DISPLAY}theorem ${THEOREM} ${statement.replace(/\s+/g, " ").trim()} := by\n  (\n${shown.map((l) => INDENT + l).join("\n")}\n  )\n\n#print axioms ${THEOREM}\n#lii_replay\n#lii_uses ${THEOREM}\n`;
 }
 
 /** True when a body has no tactic in it: nothing at all, or only comments. */
@@ -135,6 +142,25 @@ export function replayOf(diagnostics: Diagnostic[], body: string, given = ""): s
   const refused = here.find((d) => d.severity === "error" && /^lii-replay: /.test(d.message));
   if (refused) return refused.message;
   return here.some((d) => d.severity === "info" && /^lii-replay: ok, \d+ constants$/.test(d.message.trim())) ? "ok" : null;
+}
+
+/** The source line of the uses report: the line after the replay. */
+function usesLine(body: string, given: string): number {
+  return replayLine(body, given) + 1;
+}
+
+/**
+ * The library theorems Lean reported the proof refers to (`#lii_uses`), or
+ * null when there is no report. Only a note on the report's own line counts.
+ */
+export function usesOf(diagnostics: Diagnostic[], body: string, given = ""): string[] | null {
+  const line = usesLine(body, given);
+  for (const d of diagnostics) {
+    if (d.severity !== "info" || d.start.line !== line) continue;
+    const m = /^lii-uses: ([\s\S]*)$/.exec(d.message.trim());
+    if (m) return m[1].trim() === "none" ? [] : m[1].split(",").map((n) => n.trim()).filter(Boolean);
+  }
+  return null;
 }
 
 /** Where, in the assembled source, a body position is. */
@@ -441,10 +467,11 @@ function blame(message: string, line: number, body: string): number {
 export function toBody(diagnostics: Diagnostic[], body: string, given = ""): BodyDiagnostic[] {
   const audit = auditLine(body, given);
   const replay = replayLine(body, given);
+  const uses = usesLine(body, given);
   const first = bodyLine(given);
   // The axiom report and the replay are the server's questions, judged on their own (judge).
   return diagnostics
-    .filter((d) => !isLinterRemark(d) && !(d.severity === "info" && d.start.line === audit) && !(d.start.line === replay && /^lii-replay: /.test(d.message)))
+    .filter((d) => !isLinterRemark(d) && !(d.severity === "info" && d.start.line === audit) && !(d.start.line === replay && /^lii-replay: /.test(d.message)) && !(d.start.line === uses && /^lii-uses: /.test(d.message)))
     .map((d): BodyDiagnostic => {
       const line = d.start.line - first;
       const at = line < 0 ? null : blame(d.message, line, body);
@@ -568,6 +595,35 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/**
+ * Theorems any proof may refer to, beside an exercise's `theorems`: the
+ * logic the moves themselves produce (`hx.1` is `And.left`, a rewrite is
+ * `congrArg`), not results about the exercise's subject.
+ */
+export const ALWAYS_ALLOWED = ["And.left", "And.right", "Iff.mp", "Iff.mpr", "Iff.rfl", "Iff.refl", "Iff.trans", "Iff.symm", "Or.elim", "Or.resolve_left", "Or.resolve_right", "Not.elim", "absurd", "congrArg", "congrFun", "Eq.symm", "Eq.trans", "Classical.byContradiction", "Decidable.byContradiction"];
+
+/** A name in a tactic's own workings, or one Lean made up: not a theorem anyone names in a proof. */
+function internal(name: string): boolean {
+  return /^(?:Mathlib\.Tactic|Mathlib\.Meta|Lean|Std\.Tactic|Aesop)\./.test(name) || name.split(".").some((c) => c.startsWith("_"));
+}
+
+/**
+ * The library theorems in `uses` an exercise does not allow: those its forbid
+ * list names exactly, or after a namespace (tactic internals and ALWAYS_ALLOWED aside: `h.2` is
+ * `And.right` to Lean, and a list that forbids writing `And.right` means the
+ * name, which the text check still catches), and when it lists the
+ * `theorems` it allows, every one outside them and ALWAYS_ALLOWED.
+ */
+export function refusedUses(uses: string[], forbid: string[], theorems: string[] = []): string[] {
+  // By the name itself, not its family: a forbid list mixes tactics and
+  // theorems, and forbidding the tactic `decide` must not refuse the
+  // `decide_eq_true` an allowed tactic used. The family is `theorems`'s job.
+  const named = forbid.filter((f) => !f.startsWith("+"));
+  return uses.filter(
+    (n) => (!internal(n) && !ALWAYS_ALLOWED.includes(n) && named.some((w) => n === w || n.endsWith(`.${w}`))) || (theorems.length > 0 && !theorems.includes(n) && !ALWAYS_ALLOWED.includes(n)),
+  );
+}
+
 export interface Verdict {
   /** Lean accepted the proof of the exercise's statement, with no `sorry`,
    *  resting only on the allowed axioms. */
@@ -588,15 +644,23 @@ export interface Verdict {
  * `axioms` is what `axiomsOf` read from the same check: the axioms the
  * theorem rests on, or null when Lean gave no report. `written` is the part
  * of the body that is the learner's own, when that is not all of it.
+ * `uses` is what `usesOf` read: the library theorems the proof refers to,
+ * or null when Lean gave no report. It is judged only when the whole body is
+ * the learner's: where the app wrote part of the proof, the theorems that
+ * part uses are the app's.
  */
-export function judge(diagnostics: BodyDiagnostic[], body: string, forbid: string[], axioms: string[] | null, replay: string | null, written = body): Verdict {
+export function judge(diagnostics: BodyDiagnostic[], body: string, forbid: string[], axioms: string[] | null, replay: string | null, written = body, uses: string[] | null = [], theorems: string[] = []): Verdict {
   const errors = diagnostics.filter((d) => d.severity === "error");
   const error = errors.find((d) => !UNSOLVED.test(d.message)) ?? null;
   const unfinished = !error && errors.some((d) => UNSOLVED.test(d.message));
   const sorry = diagnostics.some((d) => USES_SORRY.test(d.message));
   // The forbid list is about what the learner wrote: in a fill-the-gap
   // exercise that is the fill (`written`), not the proof around it.
-  const forbidden = forbiddenIn(written, forbid);
+  const own = written === body;
+  const named = forbiddenIn(written, forbid);
+  // A theorem the text already names is reported once, as written.
+  const resolved = own ? refusedUses(uses ?? [], forbid, theorems).filter((n) => !named.some((w) => n === w || n.endsWith(`.${w}`))) : [];
+  const forbidden = [...named, ...resolved];
   const empty = isBlank(body);
   const escapes = escapesIn(body);
   const clean = !empty && errors.length === 0 && !sorry;
@@ -607,5 +671,6 @@ export function judge(diagnostics: BodyDiagnostic[], body: string, forbid: strin
   else if (clean && extra.length) refusal = `This proof rests on something that was assumed, not proved (${extra.join(", ")}), so it is not accepted.`;
   else if (clean && replay === null) refusal = "Lean stopped before its kernel could check this proof a second time, so it is not accepted.";
   else if (clean && replay !== "ok") refusal = "Lean's kernel checked everything this proof added a second time, from the start, and refused part of it, so it is not accepted.";
+  else if (clean && own && uses === null) refusal = "Lean stopped before it could report which theorems this proof uses, so it is not accepted.";
   return { solved: clean && forbidden.length === 0 && refusal === null, error, unfinished, forbidden, refusal };
 }
