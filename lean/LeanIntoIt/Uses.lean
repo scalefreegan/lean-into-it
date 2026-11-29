@@ -19,9 +19,19 @@ reported. Every other constant the walk meets that is a theorem is reported
 by its full name; a deprecated alias is reported with the name it stands
 for after it, so both are judged.
 
+A case split on a type class (`PartialOrder.casesOn`, `.rec`, `.recOn` …)
+is reported too, though it is no theorem: splitting the library's instance
+hands the proof a law stored in it (antisymmetry, in effect `le_antisymm`)
+without naming one. Splitting `And`, `Or` or `Exists`, as `rcases` does, is
+not reported: they are not classes and hold no library result.
+
 Only direct references count: what a library theorem rests on inside is
-its own business. It reports `lii-uses: a, b, c` (or `lii-uses: none`) as
-information. The server requires that report, on the line it asked for it,
+its own business. One way round remains: a definition that is not a
+theorem, such as `Trans.trans` under `calc`, can carry a law of the
+instance it is given (`le_trans`) without either being reported; an
+exercise that must not have it forbids `calc` by name.
+
+It reports `lii-uses: a, b, c` (or `lii-uses: none`) as information. The server requires that report, on the line it asked for it,
 whenever it judges by it.
 -/
 
@@ -34,6 +44,13 @@ def ownedBy (env : Environment) (thmStart : Position) (n : Name) : Bool :=
   | none => true
   | some r => !(r.range.endPos.line < thmStart.line ||
                  (r.range.endPos.line == thmStart.line && r.range.endPos.column <= thmStart.column))
+
+/-- Is `c` a recursor, or `casesOn`/`recOn`/`brecOn`, of a type class? -/
+def splitsClass (env : Environment) (c : Name) : Bool :=
+  let isRec := match env.find? c with
+    | some (.recInfo _) => true
+    | _ => isAuxRecursor env c
+  isRec && isClass env c.getPrefix
 
 elab "#lii_uses " id:ident : command => do
   let env ← getEnv
@@ -54,6 +71,8 @@ elab "#lii_uses " id:ident : command => do
       seen := seen.insert c
       if isLocal c then
         if ownedBy env thmRange.range.pos c then todo := todo.push c
+      else if splitsClass env c then
+        found := found.push c
       else if let some (.thmInfo _) := env.find? c then
         found := found.push c
         if let some entry := Linter.deprecatedAttr.getParam? env c then

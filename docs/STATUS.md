@@ -748,10 +748,14 @@ Landed in the first PR, the foundation slice:
   equal" uses `theorems: [Set.ext]`, which refuses the ways round its
   review found (`superset_antisymm`, `Set.inter_left_comm`, `Set.sep_or`,
   a rewrite with any of them after `ext` …), checked through the real
-  check path. Not judged where the app writes part of the proof (a fill,
+  check path. A case split on a type class (`PartialOrder.casesOn`) is
+  reported too: taking the library's instance apart uses a law stored in
+  it without naming a theorem. Still unreported: `calc`'s `Trans.trans`
+  carries the instance's transitivity, so an exercise that must not have
+  it forbids `calc`. Not judged where the app writes part of the proof (a fill,
   a counterexample). A fact named after a forbidden word is still refused
   by the text check.
-- Tests: 622, including every reference solution checked by the real Lean,
+- Tests: 626, including every reference solution checked by the real Lean,
   the grading refusals (`sorry`, a wrong move, a switched-off tactic, an
   error dressed up as a linter remark, an added axiom, a command smuggled
   into a proof, Lean stopped before its axiom report), the origin guard on
