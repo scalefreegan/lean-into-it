@@ -84,6 +84,10 @@ export interface Exercise {
   moves: string[];
   /** Tactic names that may not appear in an answer (e.g. `tauto`). */
   forbid: string[];
+  /** Kind `prove`: the only library theorems the proof may refer to, beside
+   *  ALWAYS_ALLOWED (web/shared/proof.ts), judged on Lean's own report of
+   *  the proof. Empty: no such limit. */
+  theorems: string[];
   /** Kind `fill`: the proof with its missing step marked `<gap>`
    *  (web/shared/proof.ts). Empty for `prove`. */
   proof: string;
@@ -178,6 +182,7 @@ export function galleryExercise(entry: GalleryEntry): Exercise {
     given: "",
     moves: [],
     forbid: [],
+    theorems: [],
     proof: "",
     options: [],
     solution: entry.solution,

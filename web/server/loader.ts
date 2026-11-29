@@ -415,6 +415,7 @@ function parseExercise(e: unknown, concepts: string[], lessonGiven: string, leve
   // A fact the statement names must be usable: a forbid list that refuses its name would refuse every proof that uses it.
   const bound = [...str(e.statement).matchAll(/[({⦃[]([^:(){}⦃⦄[\]]+?):/g)].flatMap((m) => m[1].trim().split(/\s+/)).filter(Boolean);
   const clash = forbid.length ? forbiddenIn(bound.join(" "), forbid).filter((n) => n !== "try?") : [];
+  for (const t of strings(e.theorems)) if (!/^[\p{L}_][\p{L}\p{N}_'.!?]*$/u.test(t)) bad(`theorems: ${t} is not a theorem's name`);
   if (clash.length) bad(`its statement names ${clash.map((n) => `\`${n}\``).join(", ")}, which its own forbid list refuses, so no proof could use it: rename it, or let it through with +${clash[0]}`);
   if (!ok) return null;
 
@@ -435,6 +436,7 @@ function parseExercise(e: unknown, concepts: string[], lessonGiven: string, leve
     given: [lessonGiven, ownGiven].filter(Boolean).join("\n\n"),
     moves: strings(e.moves),
     forbid: strings(e.forbid),
+    theorems: strings(e.theorems),
     proof: typeof e.proof === "string" ? e.proof.replace(/\s+$/, "") : "",
     options: strings(e.options).map((o) => o.trim()),
     // A fill is one line, compared with the options as written there.

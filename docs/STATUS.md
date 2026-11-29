@@ -736,6 +736,21 @@ Landed in the first PR, the foundation slice:
   named after a forbidden word is refused (`lii-dq3`). The moves offered
   beside a proof (`learnedMoves`) drop any the same rule refuses, so an
   exercise forbidding `simp` no longer offers `simp only` or `simp_all`.
+- Forbid lists judged by Lean (`lii-dq3`): after the axiom report and the
+  replay, `#lii_uses` (`lean/LeanIntoIt/Uses.lean`) reports the library
+  theorems the finished proof term refers to, following what the proof
+  added on the way but not the lesson's `given`, and naming the target of
+  a deprecated alias. Solved needs that report, on its own line, when the
+  whole proof is the learner's. A forbid list is held to those names too
+  (exactly, not by family, and not the logic notation produces), and an
+  exercise's new `theorems` lists the only ones its proof may use beside
+  `ALWAYS_ALLOWED` (`And.left`, `Iff.mp`, `congrArg` …). "Proving two sets
+  equal" uses `theorems: [Set.ext]`, which refuses the ways round its
+  review found (`superset_antisymm`, `Set.inter_left_comm`, `Set.sep_or`,
+  a rewrite with any of them after `ext` …), checked through the real
+  check path. Not judged where the app writes part of the proof (a fill,
+  a counterexample). A fact named after a forbidden word is still refused
+  by the text check.
 - Tests: 622, including every reference solution checked by the real Lean,
   the grading refusals (`sorry`, a wrong move, a switched-off tactic, an
   error dressed up as a linter remark, an added axiom, a command smuggled
@@ -791,4 +806,3 @@ in the repo (`lii-2zf.5`).
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-dq3` | Forbid lists judged by Lean: refuse the constants and tactics a proof really used | 3 | |
