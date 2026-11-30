@@ -613,7 +613,7 @@ function patternTest(entry: string): (name: string) => boolean {
  * logic the moves themselves produce (`hx.1` is `And.left`, a rewrite is
  * `congrArg`), not results about the exercise's subject.
  */
-export const ALWAYS_ALLOWED = ["And.left", "And.right", "Iff.mp", "Iff.mpr", "Iff.rfl", "Iff.refl", "Iff.trans", "Iff.symm", "Or.elim", "Or.resolve_left", "Or.resolve_right", "Not.elim", "absurd", "congrArg", "congrFun", "Eq.symm", "Eq.trans", "Eq.subst", "Classical.byContradiction", "Decidable.byContradiction"];
+export const ALWAYS_ALLOWED = ["And.left", "And.right", "Iff.mp", "Iff.mpr", "Iff.rfl", "Iff.refl", "Iff.trans", "Iff.symm", "Or.elim", "Or.resolve_left", "Or.resolve_right", "Not.elim", "absurd", "congrArg", "congrFun", "congrFun'", "noConfusion_of_Nat", "Eq.symm", "Eq.trans", "Eq.subst", "Classical.byContradiction", "Decidable.byContradiction"];
 
 /** A name in a tactic's own workings, or one Lean made up: not a theorem anyone names in a proof. */
 function internal(name: string): boolean {
