@@ -212,11 +212,12 @@ test(`a check that wants more memory than a worker may have (${MEMORY_MB} MB) is
 });
 
 test("the limit counts memory macOS has taken out of the resident set: the footprint is watched, whatever Lean's own limit sees", { skip: skip || (fs.existsSync(FOOTPRINT) ? false : "no footprint tool here") }, async (t) => {
-  // Lean's own limit is far above what this needs (some 3 GB), so only the watch can refuse it.
+  // Lean's own limit is far above what this needs, so only the watch can refuse it. The list must
+  // take well over the watch's first second: 120 million was over in about one, and passed unseen.
   const lean = new LeanServer({ footprintMb: 1500, memoryMb: 16384 });
   t.after(() => lean.stop());
   await lean.check("lsp-footprint", fine(1));
-  const big = "import Mathlib\n#eval (List.replicate 120000000 (7 : Nat)).length\n";
+  const big = "import Mathlib\n#eval (List.replicate 250000000 (7 : Nat)).length\n";
   const worker = () => workerIn(execFileSync("/bin/ps", ["-axwwo", "pid=,ppid=,command="], { encoding: "utf8" }), process.pid, pathToFileURL(path.join(LEAN_DIR, "Scratch", "lsp-footprint.lean")).toString());
   const before = worker();
   assert.notEqual(before, null, "the worker is found under this process");
