@@ -357,7 +357,15 @@ Landed in the first PR, the foundation slice:
   `⟨x, hx, rfl⟩`, used with `rintro y ⟨x, hx, rfl⟩`), f⁻¹(B) as f x ∈ B; the
   preimage keeps ∩ and ᶜ by definition, the image keeps ∪ and ⊆ but not ∩
   (a counterexample with m / 2), in function-arrows diagrams. Every proof
-  exercise has `theorems: [Set.ext]`.
+  exercise has `theorems: [Set.ext]`. Its sixth, "Injective, surjective,
+  bijective" (`lii-dvy.12.6`), eleven, on particular functions: halving is
+  not injective (a counterexample), n + 1 and 2n are (`intro a b h`, then
+  `have` to say h plainly, since `omega` does not look inside a `fun`), n + 1
+  is onto ℤ but not ℕ, 2n misses 1, n + 3 is a bijection of ℤ
+  (`constructor`); function-arrows diagrams and a plot. Its proofs use
+  `omega`, whose own lemmas no `theorems` list could name, so they are
+  guarded by the forbid list alone, with the library's injectivity,
+  surjectivity and cancellation lemmas (and `Equiv`) named in it.
   The level is still an outline, so it does not open yet: the Path lists
   the lessons without a link, a lesson's page says the level is still being written,
   no "Next" leads to one, their proofs are not counted, and an outline is never
@@ -799,7 +807,6 @@ in the repo (`lii-2zf.5`).
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-dvy.12.6` | Injective, surjective, bijective | 2 | |
 | `lii-dvy.12.7` | Composition and inverses | 2 | |
 | `lii-dvy.12.8` | Equivalence relations | 2 | |
 | `lii-dvy.12.9` | Cantor's diagonal argument | 2 | |
