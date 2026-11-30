@@ -562,7 +562,8 @@ export function forbiddenIn(body: string, forbidden: string[]): string[] {
   const allowed = new Set(forbidden.filter((w) => w.startsWith("+")).map((w) => w.slice(1)));
   // A pattern (`*jective*`) is held to what the proof uses only (refusedUses), not to its text.
   const named = forbidden.filter((w) => !w.startsWith("+") && !isPattern(w));
-  if (!named.length) return [];
+  // A list that forbids anything, a pattern alone included, forbids `try?`, which would run what is forbidden.
+  if (!forbidden.some((w) => !w.startsWith("+"))) return [];
   // A body with a `{` in a string is refused by escapesIn, so one reading is enough here.
   // `_root_.Not.imp` is `Not.imp` named from the top: the prefix is not part of the name.
   const code = lex(body).code.replace(/_root_\./g, "       ");
@@ -624,7 +625,9 @@ function internal(name: string): boolean {
  * list names exactly, or after a namespace (tactic internals and ALWAYS_ALLOWED aside: `h.2` is
  * `And.right` to Lean, and a list that forbids writing `And.right` means the
  * name, which the text check still catches), and when it lists the
- * `theorems` it allows, every one outside them and ALWAYS_ALLOWED. A
+ * `theorems` it allows, every one outside them and ALWAYS_ALLOWED (an
+ * entry there with a `*` is a pattern too: `Nat.*` allows the arithmetic of
+ * ℕ). A definition's equation lemmas are never refused. A
  * pattern in the list (`*jective*`) refuses every used theorem whose full
  * name it matches: for a subject the library proves through structures no
  * list could name (`OrderIso.surjective`, `StrictMono.injective`), where a
@@ -636,10 +639,15 @@ export function refusedUses(uses: string[], forbid: string[], theorems: string[]
   // `decide_eq_true` an allowed tactic used. The family is `theorems`'s job.
   const named = forbid.filter((f) => !f.startsWith("+") && !isPattern(f));
   const patterns = forbid.filter(isPattern).map(patternTest);
+  const allowed = theorems.map((t) => (isPattern(t) ? patternTest(t) : (n: string) => n === t));
+  // A definition's own equation (`Function.Injective.eq_1`, `….eq_def`) is
+  // what `unfold` and `rw [Function.Injective]` use: it says the definition
+  // is what it is, and proves nothing else.
+  const exempt = (n: string) => ALWAYS_ALLOWED.includes(n) || /\.eq_(?:def|\d+)$/.test(n);
   return uses.filter(
     (n) =>
-      (!internal(n) && !ALWAYS_ALLOWED.includes(n) && (named.some((w) => n === w || n.endsWith(`.${w}`)) || patterns.some((t) => t(n)))) ||
-      (theorems.length > 0 && !theorems.includes(n) && !ALWAYS_ALLOWED.includes(n)),
+      !exempt(n) &&
+      ((!internal(n) && (named.some((w) => n === w || n.endsWith(`.${w}`)) || patterns.some((t) => t(n)))) || (allowed.length > 0 && !allowed.some((t) => t(n)))),
   );
 }
 

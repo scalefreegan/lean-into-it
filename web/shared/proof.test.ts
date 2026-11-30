@@ -462,6 +462,13 @@ test("theorems a proof really uses are judged: by the forbid list, and against a
   assert.deepEqual(refusedUses(["Lean.Omega.injective_x", "Eq.trans"], ["*jective*", "*trans*"]), [], "but never a tactic's workings nor the logic the moves produce");
   assert.deepEqual(refusedUses(["Nat.succ.injEq"], ["*jective"]), [], "the pattern is the whole name: no * at the end, nothing may follow");
   assert.deepEqual(forbiddenIn("exact (OrderIso.addRight 1).surjective", ["*jective*"]), [], "a pattern is not held to the text");
+  assert.deepEqual(forbiddenIn("try?", ["*jective*"]), ["try?"], "a list of patterns alone still forbids try?");
+  assert.deepEqual(
+    refusedUses(["Nat.lt_irrefl", "Lean.Omega.tidy_sat", "le_of_le_of_eq", "Function.Embedding.inj'", "Set.injOn_univ", "Equiv.right_inv"], [], ["Nat.*", "Lean.Omega.*", "le_of_le_of_eq"]),
+    ["Function.Embedding.inj'", "Set.injOn_univ", "Equiv.right_inv"],
+    "a theorems pattern allows a namespace: the arithmetic of ℕ and omega's workings, and nothing that carries injectivity in a structure",
+  );
+  assert.deepEqual(refusedUses(["Function.Injective.eq_1", "Function.Surjective.eq_def"], ["*jective*"], ["Nat.*"]), [], "a definition's own equation, as unfold and rw use, is never refused");
   assert.deepEqual(refusedUses(["decide_eq_true"], ["decide"]), [], "a forbidden tactic does not refuse a theorem named after it");
   // A tactic's own workings and the names Lean makes up are not the learner's choice.
   assert.deepEqual(refusedUses(["Mathlib.Tactic.Ring.Common.mul_add", "Std.le_refl._simp_1"], ["mul_add", "le_refl"]), []);

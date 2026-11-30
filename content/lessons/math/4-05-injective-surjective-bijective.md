@@ -43,6 +43,7 @@ exercises:
     says: If a + 1 = b + 1, then a = b.
     statement: ": Function.Injective (fun n : ℕ => n + 1)"
     forbid: &ops ["*jective*", norm_num, simp, simp_all, simpa, dsimp, decide, trivial, aesop, aesop_cat, cat_disch, grind, bound, tauto, tauto_set, solve_by_elim, observe, exact?, apply?, rw?, hint, inter_subset_left, inter_subset_right, subset_union_left, subset_union_right, inter_comm, union_comm, inter_subset_inter, union_subset_union, diff_subset, compl_union, compl_inter, inter_compl_self, compl_inter_self, subset_compl_compl, compl_compl, inf_le_left, inf_le_right, le_sup_left, le_sup_right, inf_comm, sup_comm, and_comm, or_comm, And.comm, Or.comm, And.symm, Or.symm, And.swap, Or.swap, not_or, compl_sup, disjoint_compl_right, inter_union_distrib_left, subset_inter, union_subset, le_inf, sup_le, le_of_eq, inf_compl_eq_bot, inf_compl_self, compl_inf, inf_compl_le_bot, mem_union_left, mem_union_right, mem_of_mem_inter_left, mem_of_mem_inter_right, push_neg, push, order, inf_le_of_left_le, le_sup_of_le_left, subset_union_of_subset_left, isCompl_compl, disjoint_compl_left, disjoint_iff, compl_sup_distrib, compl_subset_compl, compl_le_compl, subset_inter_iff, union_subset_iff, aesop_graph, aesop_graph_nonterminal, aesop_mat, aesop_cat_nonterminal, simp_intro, simp_wf, measurability, continuity, cfc_tac, cfc_zero_tac, decreasing_tactic, decreasing_trivial, get_elem_tactic, get_elem_tactic_extensible, ac_nf, ac_rfl, closedness, compactness, nofun, restrict_tac, mfld_set_tac, sep_subset, sup_le_iff, le_inf_iff, and_not_self, sdiff_self, or_imp, itauto, lia, cutsat, grobner, grind_order, grind_linarith, comm, symm_of, diff_self, and_not_self_iff, inf_compl_eq_bot', le_hnot_inf_hnot, membership, arith_mult, basify, apply_assumption, apply_rules, gcongr, mono, vcgen, comm_of, Symm, Symmetric, symm_op, inf_himp_le, sup_himp_distrib, and_self, or_self, inter_self, union_self, inf_idem, sup_idem, antisymm, le_antisymm, ge_antisymm, subset_antisymm, eq_of_subset_of_subset, and_or_left, and_or_right, or_and_left, or_and_right, inf_sup_left, inf_sup_right, sup_inf_left, sup_inf_right, inter_union_distrib_right, union_inter_distrib_left, union_inter_distrib_right, diff_eq, inter_distrib_left, inter_distrib_right, union_distrib_left, union_distrib_right, calc, Trans, image_subset, image_mono, image_union, image_inter_subset, image_preimage_subset, subset_preimage_image, preimage_inter, preimage_union, preimage_compl, preimage_mono, mem_image_of_mem, mem_image, mem_preimage, monotone_image, image_preimage_eq, preimage_image_eq, linarith, nlinarith, positivity, Function.Injective.comp, Function.Surjective.comp, add_left_injective, add_right_injective, add_left_surjective, add_right_surjective, add_left_bijective, add_right_bijective, AddGroup.addRight_bijective, AddGroup.addLeft_bijective, mul_right_injective, mul_left_injective, mul_right_injective₀, mul_left_injective₀, Nat.succ_injective, Nat.succ.inj, Nat.succ_inj, Nat.add_right_cancel, Nat.add_left_cancel, add_right_cancel, add_left_cancel, add_left_inj, add_right_inj, Nat.eq_of_mul_eq_mul_left, Nat.mul_left_cancel, mul_left_cancel₀, Nat.two_mul_ne_two_mul_add_one, Function.Injective.eq_iff, Equiv.addRight, Equiv.addLeft, Equiv.injective, Equiv.surjective, Equiv.bijective, Function.bijective_iff_has_inverse, Function.bijective_iff_existsUnique, add_one_inj, Nat.succ_inj, mul_right_inj', mul_left_inj', mul_right_inj, mul_left_inj, sub_add_cancel, add_sub_cancel, Int.sub_add_cancel, add_left_surjective, add_right_surjective, Function.injective_id, Function.surjective_id, Function.bijective_id, Nat.even_or_odd, Nat.not_even_one, Nat.even_mul]
+    theorems: &arith ["Nat.*", "Int.*", "Lean.Omega.*", "Mathlib.Tactic.*", "Mathlib.Meta.*", le_of_le_of_eq, of_decide_eq_true, Exists.elim]
     solution: |
       intro a b h
       have h' : a + 1 = b + 1 := h
@@ -53,6 +54,7 @@ exercises:
     says: If 2a = 2b, then a = b.
     statement: ": Function.Injective (fun n : ℕ => 2 * n)"
     forbid: *ops
+    theorems: *arith
     solution: |
       intro a b h
       have h' : 2 * a = 2 * b := h
@@ -82,6 +84,7 @@ exercises:
     says: Every integer y is n + 1 for some integer n.
     statement: ": Function.Surjective (fun n : ℤ => n + 1)"
     forbid: *ops
+    theorems: *arith
     solution: |
       intro y
       use y - 1
@@ -93,6 +96,7 @@ exercises:
     says: Doubling is not surjective on ℕ.
     statement: ": ¬ Function.Surjective (fun n : ℕ => 2 * n)"
     forbid: *ops
+    theorems: *arith
     solution: |
       intro h
       obtain ⟨n, hn⟩ := h 1
@@ -115,6 +119,7 @@ exercises:
     says: Adding three is a bijection from ℤ to ℤ.
     statement: ": Function.Bijective (fun n : ℤ => n + 3)"
     forbid: *ops
+    theorems: *arith
     solution: |
       constructor
       · intro a b h
