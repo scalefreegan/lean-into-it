@@ -560,7 +560,8 @@ const SEARCHES_EVERYTHING = "try?";
  */
 export function forbiddenIn(body: string, forbidden: string[]): string[] {
   const allowed = new Set(forbidden.filter((w) => w.startsWith("+")).map((w) => w.slice(1)));
-  const named = forbidden.filter((w) => !w.startsWith("+"));
+  // A pattern (`*jective*`) is held to what the proof uses only (refusedUses), not to its text.
+  const named = forbidden.filter((w) => !w.startsWith("+") && !isPattern(w));
   if (!named.length) return [];
   // A body with a `{` in a string is refused by escapesIn, so one reading is enough here.
   // `_root_.Not.imp` is `Not.imp` named from the top: the prefix is not part of the name.
@@ -595,6 +596,17 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/** A forbid entry with a `*` in it: a pattern over the full names of the theorems a proof uses. */
+export function isPattern(entry: string): boolean {
+  return entry.includes("*");
+}
+
+/** A forbid pattern as a test on a full name: `*` stands for any run of characters, the rest is matched as written. */
+function patternTest(entry: string): (name: string) => boolean {
+  const re = new RegExp(`^${entry.split("*").map(escapeRegExp).join(".*")}$`, "u");
+  return (name) => re.test(name);
+}
+
 /**
  * Theorems any proof may refer to, beside an exercise's `theorems`: the
  * logic the moves themselves produce (`hx.1` is `And.left`, a rewrite is
@@ -612,15 +624,22 @@ function internal(name: string): boolean {
  * list names exactly, or after a namespace (tactic internals and ALWAYS_ALLOWED aside: `h.2` is
  * `And.right` to Lean, and a list that forbids writing `And.right` means the
  * name, which the text check still catches), and when it lists the
- * `theorems` it allows, every one outside them and ALWAYS_ALLOWED.
+ * `theorems` it allows, every one outside them and ALWAYS_ALLOWED. A
+ * pattern in the list (`*jective*`) refuses every used theorem whose full
+ * name it matches: for a subject the library proves through structures no
+ * list could name (`OrderIso.surjective`, `StrictMono.injective`), where a
+ * tactic's own lemmas rule out `theorems`.
  */
 export function refusedUses(uses: string[], forbid: string[], theorems: string[] = []): string[] {
   // By the name itself, not its family: a forbid list mixes tactics and
   // theorems, and forbidding the tactic `decide` must not refuse the
   // `decide_eq_true` an allowed tactic used. The family is `theorems`'s job.
-  const named = forbid.filter((f) => !f.startsWith("+"));
+  const named = forbid.filter((f) => !f.startsWith("+") && !isPattern(f));
+  const patterns = forbid.filter(isPattern).map(patternTest);
   return uses.filter(
-    (n) => (!internal(n) && !ALWAYS_ALLOWED.includes(n) && named.some((w) => n === w || n.endsWith(`.${w}`))) || (theorems.length > 0 && !theorems.includes(n) && !ALWAYS_ALLOWED.includes(n)),
+    (n) =>
+      (!internal(n) && !ALWAYS_ALLOWED.includes(n) && (named.some((w) => n === w || n.endsWith(`.${w}`)) || patterns.some((t) => t(n)))) ||
+      (theorems.length > 0 && !theorems.includes(n) && !ALWAYS_ALLOWED.includes(n)),
   );
 }
 

@@ -412,6 +412,11 @@ function parseExercise(e: unknown, concepts: string[], lessonGiven: string, leve
   for (const w of forbid.filter((f) => f.startsWith("+"))) {
     if (!forbiddenIn(w.slice(1), forbid.filter((f) => !f.startsWith("+"))).length) bad(`forbid: ${w} lets through a name that nothing in the list forbids`);
   }
+  // A pattern is judged on what the proof uses, which only a proof of the learner's own is judged on.
+  for (const w of forbid.filter((f) => f.includes("*"))) {
+    if (kind !== "prove") bad(`forbid: ${w} is a pattern, which only a proof exercise can use (it is held to the theorems the finished proof uses)`);
+    else if (w.startsWith("+") || !/[\p{L}\p{N}]/u.test(w)) bad(`forbid: ${w} is not a pattern of a theorem's name, like *jective*`);
+  }
   // A fact the statement names must be usable: a forbid list that refuses its name would refuse every proof that uses it.
   const bound = [...str(e.statement).matchAll(/[({⦃[]([^:(){}⦃⦄[\]]+?):/g)].flatMap((m) => m[1].trim().split(/\s+/)).filter(Boolean);
   const clash = forbid.length ? forbiddenIn(bound.join(" "), forbid).filter((n) => n !== "try?") : [];

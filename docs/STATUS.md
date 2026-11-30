@@ -363,9 +363,11 @@ Landed in the first PR, the foundation slice:
   `have` to say h plainly, since `omega` does not look inside a `fun`), n + 1
   is onto ℤ but not ℕ, 2n misses 1, n + 3 is a bijection of ℤ
   (`constructor`); function-arrows diagrams and a plot. Its proofs use
-  `omega`, whose own lemmas no `theorems` list could name, so they are
-  guarded by the forbid list alone, with the library's injectivity,
-  surjectivity and cancellation lemmas (and `Equiv`) named in it.
+  `omega`, whose own lemmas no `theorems` list could name, so the forbid
+  list carries a pattern, `"*jective*"`, held to the theorems Lean reports
+  the proof uses: any library result about injectivity or surjectivity
+  (`OrderIso.surjective`, `StrictMono.injective`, `Equiv.bijective`) is
+  refused, while a cancellation lemma for the arithmetic, like `omega`, is not.
   The level is still an outline, so it does not open yet: the Path lists
   the lessons without a link, a lesson's page says the level is still being written,
   no "Next" leads to one, their proofs are not counted, and an outline is never
@@ -770,7 +772,7 @@ Landed in the first PR, the foundation slice:
   sets equal" forbids `calc` and `Trans`. Not judged where the app writes part of the proof (a fill,
   a counterexample). A fact named after a forbidden word is still refused
   by the text check.
-- Tests: 626, including every reference solution checked by the real Lean,
+- Tests: 627, including every reference solution checked by the real Lean,
   the grading refusals (`sorry`, a wrong move, a switched-off tactic, an
   error dressed up as a linter remark, an added axiom, a command smuggled
   into a proof, Lean stopped before its axiom report), the origin guard on
