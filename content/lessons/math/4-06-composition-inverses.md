@@ -7,12 +7,23 @@ order: 6
 concepts: [composition-inverses]
 summary: Composing injections and surjections, and why a bijection has an inverse; funext proves two functions equal.
 exercises:
+  - id: read-composition
+    kind: read
+    title: What g ∘ f does
+    statement: "(f g : ℕ → ℕ) (x : ℕ) : (g ∘ f) x = g (f x)"
+    options:
+      - Apply f to x, then apply g to the result.
+      - Apply g to x, then apply f to the result.
+      - Apply f and g to x, and multiply the results.
+      - Apply g to x, and keep it only if it equals f x.
+    solution: Apply f to x, then apply g to the result.
+    why: "g ∘ f is read \"g after f\": f acts first, g second. The name nearest x acts first, as in g (f x). The second option is f ∘ g, which is usually a different function."
   - id: composition-injective
-    title: Composition of injections is injective
+    title: Injections compose
     mode: typed
-    says: If f and g are injective, so is their composition.
-    statement: ": Function.Injective f → Function.Injective g → Function.Injective (g ∘ f)"
-    forbid: &ops ["*jective*", norm_num, simp, simp_all, simpa, dsimp, decide, trivial, aesop, aesop_cat, cat_disch, grind, bound, tauto, tauto_set, solve_by_elim, observe, exact?, apply?, rw?, hint]
+    says: If f and g are injective, so is g ∘ f.
+    statement: "{α β γ : Type} (f : α → β) (g : β → γ) : Function.Injective f → Function.Injective g → Function.Injective (g ∘ f)"
+    forbid: &ops ["*jective*", norm_num, simp, simp_all, simpa, dsimp, decide, trivial, aesop, aesop_cat, cat_disch, grind, bound, tauto, tauto_set, solve_by_elim, observe, exact?, apply?, rw?, hint, apply_assumption, apply_rules, itauto, linarith, nlinarith, positivity]
     theorems: &arith ["Nat.*", "Int.*", "Lean.Omega.*", "Mathlib.Tactic.*", "Mathlib.Meta.*", le_of_le_of_eq, of_decide_eq_true, Exists.elim]
     solution: |
       intro f_inj g_inj
@@ -22,10 +33,10 @@ exercises:
       apply g_inj
       exact h
   - id: composition-surjective
-    title: Composition of surjections is surjective
+    title: Surjections compose
     mode: typed
-    says: If f and g are surjective, so is their composition.
-    statement: ": Function.Surjective f → Function.Surjective g → Function.Surjective (g ∘ f)"
+    says: If f and g are surjective, so is g ∘ f.
+    statement: "{α β γ : Type} (f : α → β) (g : β → γ) : Function.Surjective f → Function.Surjective g → Function.Surjective (g ∘ f)"
     forbid: *ops
     theorems: *arith
     solution: |
@@ -35,50 +46,104 @@ exercises:
       obtain ⟨y, hy⟩ := g_surj z
       obtain ⟨x, hx⟩ := f_surj y
       use x
-      exact hy ▸ hx ▸ rfl
+      show g (f x) = z
+      rw [hx, hy]
   - id: funext-equal
-    title: Two functions are equal by funext
+    title: Equal at every input
     mode: typed
-    says: If f and g agree on all inputs, they are equal.
-    statement: ": (f g : ℕ → ℕ) → (∀ x, f x = g x) → f = g"
+    says: If f x = g x for every x, then f = g.
+    statement: "(f g : ℕ → ℕ) : (∀ x, f x = g x) → f = g"
     forbid: *ops
     theorems: [funext]
     solution: |
-      intro f g h
+      intro h
       funext x
       exact h x
+  - id: shift-inverse
+    title: Subtracting three undoes adding three
+    mode: typed
+    says: On ℤ, n − 3 is an inverse of n + 3, on both sides.
+    statement: ": (fun n : ℤ => n - 3) ∘ (fun n : ℤ => n + 3) = id ∧ (fun n : ℤ => n + 3) ∘ (fun n : ℤ => n - 3) = id"
+    forbid: *ops
+    theorems: ["Nat.*", "Int.*", "Lean.Omega.*", "Mathlib.Tactic.*", "Mathlib.Meta.*", le_of_le_of_eq, of_decide_eq_true, Exists.elim, funext]
+    solution: |
+      constructor
+      · funext n
+        show n + 3 - 3 = n
+        omega
+      · funext n
+        show n - 3 + 3 = n
+        omega
 ---
 
-A **composition** chains two functions: g ∘ f applied to x gives g(f(x)). The notation reads right-to-left, so you apply f first, then g.
+Two functions can be chained when the outputs of the first are inputs of the second. If f goes from A to B and g from B to C, the **composition** g ∘ f goes from A to C: it sends x to g(f(x)). Read g ∘ f as "g after f". The function written nearest x acts first.
 
-## Composing injections and surjections
+```exercise
+id: read-composition
+```
 
-Compositions preserve the key properties of functions. If f and g are both injective, their composition is too: if g(f(a)) = g(f(b)), then f(a) = f(b) by g's injectivity, then a = b by f's injectivity. The same reasoning chains for surjectivity: if z is in the codomain of g ∘ f, then some y is in the codomain of g (by g's surjectivity), and some x maps to y under f (by f's surjectivity), so z = g(f(x)).
+## Injections compose, and so do surjections
 
-## Why bijections have inverses
+Suppose f and g are both injective, and g(f(x)) = g(f(y)). Since g is injective, f(x) = f(y). Since f is injective, x = y. So g ∘ f is injective.
 
-A function f has an **inverse** g if g ∘ f is the identity on the domain and f ∘ g is the identity on the codomain. Only bijections have inverses. 
-
-Given a bijection f, we can define an inverse g as follows: for each y in the codomain, f's surjectivity says some x maps to y. Since f is also injective, this x is unique. So g(y) = that unique x. This inverse satisfies both directions: g(f(x)) = x because g undoes f, and f(g(y)) = y because y was chosen as f(x) for the unique x.
-
-## Functions as proofs of equality
-
-Two functions f and g from α to β are equal if they give the same output for each input. The tactic **funext** (function extensionality) lets you prove this: after `funext x`, the goal becomes `f x = g x`.
-
-If this holds for every x, then the two functions must be equal, since they behave identically everywhere. This is what function extensionality expresses: a function is determined entirely by its behavior on inputs.
-
-## From words to Lean
-
-Here is how the composition of two injections becomes a proof:
+In Lean the same argument runs backwards from the goal. To show x = y, `apply f_inj`{say: apply f inj} says it is enough to show f x = f y. Then `apply g_inj`{say: apply g inj} says it is enough to show g (f x) = g (f y), which is exactly h.
 
 ```widget
 type: informal-formal
 exercise: composition-injective
 steps:
-  - "1-2: Suppose f and g are both injective."
-  - "3: To show that g ∘ f is injective, take any two inputs x and y."
-  - "4: Unfold what injective means: if g(f(x)) = g(f(y)), we must show x = y."
-  - "5: Since g is injective, g(f(x)) = g(f(y)) means f(x) = f(y)."
-  - "6: Since f is injective, f(x) = f(y) means x = y."
-caption: Unfolding the definition lets us use injectivity of g, then of f.
+  - "1-2: Suppose f and g are injective, and unfold what injective means."
+  - "3: Take x and y with g(f(x)) = g(f(y)). We show x = y."
+  - "4: Since f is injective, it is enough to show f(x) = f(y)."
+  - "5: Since g is injective, it is enough to show g(f(x)) = g(f(y))."
+  - "6: And that is what we were given."
+caption: The page goes forwards from what is given; the Lean goes backwards from the goal. Both use g's injectivity and f's.
+```
+
+```exercise
+id: composition-injective
+```
+
+For surjections the argument goes the other way along the arrows. Given any z in C, g reaches it from some y in B, and f reaches that y from some x in A. Then g(f(x)) = g(y) = z. In Lean, `obtain`{say: obtain} takes the y and then the x out of the two "there exists" facts, and `use x`{say: use x} offers x as the input.
+
+```exercise
+id: composition-surjective
+```
+
+## Two functions are equal when their values are
+
+Two functions with the same inputs are equal exactly when they give the same output at every input. This is **function extensionality**. In Lean the move is `funext x`{say: fun ext x}: it turns the goal f = g into f x = g x, for an x you know nothing about.
+
+```exercise
+id: funext-equal
+```
+
+## Inverses
+
+Reverse every arrow of a function and you may get another function, its **inverse**. An inverse g of f undoes f on both sides: g ∘ f = id and f ∘ g = id, where id sends each input to itself.
+
+```widget
+type: function-arrows
+from: ["1", "2", "3"]
+to: [a, b, c]
+arrows: ["1 -> a", "2 -> b", "3 -> c"]
+caption: "A bijection. Reverse each arrow and every member on the right has exactly one arrow out: that is the inverse."
+```
+
+Reversal only works for a bijection. Where two arrows meet, the reversed picture has a member with two arrows out, so it is not a function. Where a member is never reached, the reversed picture has a member with no arrow out.
+
+```widget
+type: function-arrows
+from: ["1", "2", "3"]
+to: [a, b, c]
+arrows: ["1 -> a", "2 -> a", "3 -> b"]
+caption: Not a bijection. Reversed, a would have two arrows out and c none, so there is no inverse.
+```
+
+That is why a bijection has an inverse. Surjective means every y is reached by some x, so g(y) has a value. Injective means that x is the only one, so g(y) has exactly one value. Then g(f(x)) = x and f(g(y)) = y.
+
+For adding three on the integers, the inverse is subtracting three. Each side is an equation between functions, so each starts with `funext n`. After that the goal is about one integer n. Restate it with `show`{say: show} before `omega`, which does not look inside a `fun`.
+
+```exercise
+id: shift-inverse
 ```
