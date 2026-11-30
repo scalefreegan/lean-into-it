@@ -42,7 +42,7 @@ exercises:
     says: If f and g agree on all inputs, they are equal.
     statement: ": (f g : ℕ → ℕ) → (∀ x, f x = g x) → f = g"
     forbid: *ops
-    theorems: *arith
+    theorems: [funext]
     solution: |
       intro f g h
       funext x
