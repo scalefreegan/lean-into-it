@@ -560,8 +560,10 @@ const SEARCHES_EVERYTHING = "try?";
  */
 export function forbiddenIn(body: string, forbidden: string[]): string[] {
   const allowed = new Set(forbidden.filter((w) => w.startsWith("+")).map((w) => w.slice(1)));
-  const named = forbidden.filter((w) => !w.startsWith("+"));
-  if (!named.length) return [];
+  // A pattern (`*jective*`) is held to what the proof uses only (refusedUses), not to its text.
+  const named = forbidden.filter((w) => !w.startsWith("+") && !isPattern(w));
+  // A list that forbids anything, a pattern alone included, forbids `try?`, which would run what is forbidden.
+  if (!forbidden.some((w) => !w.startsWith("+"))) return [];
   // A body with a `{` in a string is refused by escapesIn, so one reading is enough here.
   // `_root_.Not.imp` is `Not.imp` named from the top: the prefix is not part of the name.
   const code = lex(body).code.replace(/_root_\./g, "       ");
@@ -595,12 +597,23 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/** A forbid entry with a `*` in it: a pattern over the full names of the theorems a proof uses. */
+export function isPattern(entry: string): boolean {
+  return entry.includes("*");
+}
+
+/** A forbid pattern as a test on a full name: `*` stands for any run of characters, the rest is matched as written. */
+function patternTest(entry: string): (name: string) => boolean {
+  const re = new RegExp(`^${entry.split("*").map(escapeRegExp).join(".*")}$`, "u");
+  return (name) => re.test(name);
+}
+
 /**
  * Theorems any proof may refer to, beside an exercise's `theorems`: the
  * logic the moves themselves produce (`hx.1` is `And.left`, a rewrite is
  * `congrArg`), not results about the exercise's subject.
  */
-export const ALWAYS_ALLOWED = ["And.left", "And.right", "Iff.mp", "Iff.mpr", "Iff.rfl", "Iff.refl", "Iff.trans", "Iff.symm", "Or.elim", "Or.resolve_left", "Or.resolve_right", "Not.elim", "absurd", "congrArg", "congrFun", "Eq.symm", "Eq.trans", "Eq.subst", "Classical.byContradiction", "Decidable.byContradiction"];
+export const ALWAYS_ALLOWED = ["And.left", "And.right", "Iff.mp", "Iff.mpr", "Iff.rfl", "Iff.refl", "Iff.trans", "Iff.symm", "Or.elim", "Or.resolve_left", "Or.resolve_right", "Not.elim", "absurd", "congrArg", "congrFun", "congrFun'", "noConfusion_of_Nat", "Eq.symm", "Eq.trans", "Eq.subst", "Classical.byContradiction", "Decidable.byContradiction"];
 
 /** A name in a tactic's own workings, or one Lean made up: not a theorem anyone names in a proof. */
 function internal(name: string): boolean {
@@ -612,15 +625,29 @@ function internal(name: string): boolean {
  * list names exactly, or after a namespace (tactic internals and ALWAYS_ALLOWED aside: `h.2` is
  * `And.right` to Lean, and a list that forbids writing `And.right` means the
  * name, which the text check still catches), and when it lists the
- * `theorems` it allows, every one outside them and ALWAYS_ALLOWED.
+ * `theorems` it allows, every one outside them and ALWAYS_ALLOWED (an
+ * entry there with a `*` is a pattern too: `Nat.*` allows the arithmetic of
+ * ℕ). A definition's equation lemmas are never refused. A
+ * pattern in the list (`*jective*`) refuses every used theorem whose full
+ * name it matches: for a subject the library proves through structures no
+ * list could name (`OrderIso.surjective`, `StrictMono.injective`), where a
+ * tactic's own lemmas rule out `theorems`.
  */
 export function refusedUses(uses: string[], forbid: string[], theorems: string[] = []): string[] {
   // By the name itself, not its family: a forbid list mixes tactics and
   // theorems, and forbidding the tactic `decide` must not refuse the
   // `decide_eq_true` an allowed tactic used. The family is `theorems`'s job.
-  const named = forbid.filter((f) => !f.startsWith("+"));
+  const named = forbid.filter((f) => !f.startsWith("+") && !isPattern(f));
+  const patterns = forbid.filter(isPattern).map(patternTest);
+  const allowed = theorems.map((t) => (isPattern(t) ? patternTest(t) : (n: string) => n === t));
+  // A definition's own equation (`Function.Injective.eq_1`, `….eq_def`) is
+  // what `unfold` and `rw [Function.Injective]` use: it says the definition
+  // is what it is, and proves nothing else.
+  const exempt = (n: string) => ALWAYS_ALLOWED.includes(n) || /\.eq_(?:def|\d+)$/.test(n);
   return uses.filter(
-    (n) => (!internal(n) && !ALWAYS_ALLOWED.includes(n) && named.some((w) => n === w || n.endsWith(`.${w}`))) || (theorems.length > 0 && !theorems.includes(n) && !ALWAYS_ALLOWED.includes(n)),
+    (n) =>
+      !exempt(n) &&
+      ((!internal(n) && (named.some((w) => n === w || n.endsWith(`.${w}`)) || patterns.some((t) => t(n)))) || (allowed.length > 0 && !allowed.some((t) => t(n)))),
   );
 }
 

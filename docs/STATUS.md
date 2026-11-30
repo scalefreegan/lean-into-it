@@ -357,7 +357,19 @@ Landed in the first PR, the foundation slice:
   `⟨x, hx, rfl⟩`, used with `rintro y ⟨x, hx, rfl⟩`), f⁻¹(B) as f x ∈ B; the
   preimage keeps ∩ and ᶜ by definition, the image keeps ∪ and ⊆ but not ∩
   (a counterexample with m / 2), in function-arrows diagrams. Every proof
-  exercise has `theorems: [Set.ext]`.
+  exercise has `theorems: [Set.ext]`. Its sixth, "Injective, surjective,
+  bijective" (`lii-dvy.12.6`), eleven, on particular functions: halving is
+  not injective (a counterexample), n + 1 and 2n are (`intro a b h`, then
+  `have` to say h plainly, since `omega` does not look inside a `fun`), n + 1
+  is onto ℤ but not ℕ, 2n misses 1, n + 3 is a bijection of ℤ
+  (`constructor`); function-arrows diagrams and a plot. Its proofs use
+  `omega`. Their `theorems` lists are patterns (`"Nat.*"`, `"Int.*"`, and
+  the workings of `omega` and `ring`): the arithmetic is allowed, any result
+  carried in a structure (`OrderIso`, `Function.Embedding`, `StrictMono`)
+  refused; a forbid pattern, `"*jective*"`, backs it up. A `theorems` or
+  `forbid` entry with a `*` is a pattern over the theorems Lean reports the
+  proof uses, and a definition's own equation (what `unfold` uses) is never
+  refused.
   The level is still an outline, so it does not open yet: the Path lists
   the lessons without a link, a lesson's page says the level is still being written,
   no "Next" leads to one, their proofs are not counted, and an outline is never
@@ -762,7 +774,7 @@ Landed in the first PR, the foundation slice:
   sets equal" forbids `calc` and `Trans`. Not judged where the app writes part of the proof (a fill,
   a counterexample). A fact named after a forbidden word is still refused
   by the text check.
-- Tests: 626, including every reference solution checked by the real Lean,
+- Tests: 628, including every reference solution checked by the real Lean,
   the grading refusals (`sorry`, a wrong move, a switched-off tactic, an
   error dressed up as a linter remark, an added axiom, a command smuggled
   into a proof, Lean stopped before its axiom report), the origin guard on
@@ -799,7 +811,6 @@ in the repo (`lii-2zf.5`).
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-dvy.12.6` | Injective, surjective, bijective | 2 | |
 | `lii-dvy.12.7` | Composition and inverses | 2 | |
 | `lii-dvy.12.8` | Equivalence relations | 2 | |
 | `lii-dvy.12.9` | Cantor's diagonal argument | 2 | |
