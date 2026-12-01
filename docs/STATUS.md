@@ -9,7 +9,7 @@ gives a bead's full brief, and the PR that closes a bead moves its row from
 Remaining to Done in this file. `.beads/issues.jsonl` is the exported copy of
 the beads that git tracks.
 
-Last updated 2026-11-19.
+Last updated 2026-12-01.
 
 ## Done
 
@@ -377,6 +377,16 @@ Landed in the first PR, the foundation slice:
   into f x = g x, and n − 3 is a two-sided inverse of n + 3 on ℤ (`funext`,
   then `show`, then `omega`); function-arrows diagrams of a bijection
   reversed and of a function that cannot be.
+  Its eighth, "Equivalence relations" (`lii-dvy.12.8`), eight, on "leaves the
+  same remainder on division by 3" (`SameRem`, the lesson's `given`): the
+  three properties matched with their Lean (and a fourth sentence, "any two
+  are related", that none of them says), each proved (`unfold … at *`, then
+  `rfl` or `omega`), ≤ not symmetric (a counterexample), all three as Mathlib's
+  `Equivalence` with `refine ⟨?_, ?_, ?_⟩`, related numbers have the same
+  class (`ext`, `show`), and the "symmetric and transitive gives reflexive"
+  argument as a spot-the-flaw; a set-diagram of two classes that share
+  nothing. `"*ModEq*"` refuses Mathlib's `Nat.ModEq` lemmas, the same
+  relation under another name.
   The level is still an outline, so it does not open yet: the Path lists
   the lessons without a link, a lesson's page says the level is still being written,
   no "Next" leads to one, their proofs are not counted, and an outline is never
@@ -812,13 +822,12 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-9 beads in 3 areas. "Needs" lists beads that must land first.
+8 beads in 3 areas. "Needs" lists beads that must land first.
 
 ### Level 4 (epic `lii-dvy.12`)
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-dvy.12.8` | Equivalence relations | 2 | |
 | `lii-dvy.12.9` | Cantor's diagonal argument | 2 | |
 | `lii-dvy.12.10` | Level 4 moves, and the level opened | 2 | the lessons above |
 | `lii-dvy.12.12` | Plain words for a failed show or change, and omega stopped by a membership | 3 | |
