@@ -379,8 +379,9 @@ Landed in the first PR, the foundation slice:
   reversed and of a function that cannot be.
   Its eighth, "Equivalence relations" (`lii-dvy.12.8`), eight, on "leaves the
   same remainder on division by 3" (`SameRem`, the lesson's `given`): the
-  three properties matched with their Lean, each proved (`unfold`, then
-  `omega`), ≤ not symmetric (a counterexample), all three as Mathlib's
+  three properties matched with their Lean (and a fourth sentence, "any two
+  are related", that none of them says), each proved (`unfold … at *`, then
+  `rfl` or `omega`), ≤ not symmetric (a counterexample), all three as Mathlib's
   `Equivalence` with `refine ⟨?_, ?_, ?_⟩`, related numbers have the same
   class (`ext`, `show`), and the "symmetric and transitive gives reflexive"
   argument as a spot-the-flaw; a set-diagram of two classes that share

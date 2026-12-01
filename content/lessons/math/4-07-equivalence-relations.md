@@ -112,7 +112,7 @@ exercises:
       - So every member is related to itself, and R is reflexive.
     flaw: 2
     why: |
-      Nothing says a is related to anything, so there may be no such b. The relation that relates nothing to anything is symmetric and transitive, since neither condition ever has a case to check, and it is not reflexive. Steps 3 to 5 are right whenever a b exists.
+      Nothing says a is related to anything, so there may be no such b. The relation that relates nothing to anything is symmetric and transitive, since neither condition ever has a case to check, and on any set with a member it is not reflexive. Steps 3 to 5 are right whenever a b exists.
 ---
 
 A **relation** on a set says, of any two members a and b, whether a is related to b. "a ≤ b" is one; "a and b leave the same remainder on division by 3" is another. In Lean a relation on the natural numbers is a function `ℕ → ℕ → Prop`{say: from natural numbers to natural numbers to propositions}: given a and b, it gives the claim that they are related. This lesson's relation is called `SameRem`{say: same rem}, and `SameRem a b`{say: same rem a b} unfolds to a % 3 = b % 3.
@@ -131,7 +131,7 @@ id: match-properties
 
 ## Proving the three properties
 
-Each property is a "for all", so each proof starts with `intro`. After `unfold SameRem`{say: unfold same rem} the facts and the goal are about remainders, and `omega` knows how remainders on division by a fixed number behave.
+Each property is a "for all", so each proof starts with `intro`. `unfold SameRem at *`{say: unfold same rem at everything} then says what `SameRem`{say: same rem} means everywhere: `at *`{say: at everything} unfolds it in the facts as well as the goal, and plain `unfold SameRem`{say: unfold same rem} would leave the facts as they were. Then everything is about remainders, and `omega` knows how remainders on division by a fixed number behave.
 
 ```exercise
 id: same-rem-refl
@@ -153,7 +153,7 @@ id: le-not-symmetric
 
 ## All three at once
 
-Mathlib calls an equivalence relation `Equivalence`{say: equivalence}: a bundle of three proofs, one for each property. The move `refine ⟨?_, ?_, ?_⟩`{say: refine, with three gaps} builds the bundle and leaves a goal for each `?_`{say: gap}, in order: reflexive, symmetric, transitive. Each is proved as before, under its own bullet.
+Mathlib calls an equivalence relation `Equivalence`{say: equivalence}: a bundle of three proofs, one for each property. The move `refine ⟨?_, ?_, ?_⟩`{say: refine, with three gaps} builds the bundle and leaves a goal for each `?_`{say: gap}, in order: reflexive, symmetric, transitive. Each is proved as before, under its own bullet. Mathlib writes the second and third goals with braces, as in `∀ {x y : ℕ}, SameRem x y → SameRem y x`{say: for all x and y, natural numbers, same rem x y implies same rem y x}: braces read like any other "for all", and `intro` takes them the same way. (`constructor` makes the same three goals.)
 
 ```exercise
 id: same-rem-equivalence
