@@ -387,6 +387,15 @@ Landed in the first PR, the foundation slice:
   argument as a spot-the-flaw; a set-diagram of two classes that share
   nothing. `"*ModEq*"` refuses Mathlib's `Nat.ModEq` lemmas, the same
   relation under another name.
+  Its ninth and last, "Cantor's diagonal argument" (`lii-dvy.12.9`, on the
+  logic track), six: reading `¬ Function.Surjective f` for f : α → Set α,
+  that no P is equivalent to ¬P (the contradiction the proof ends in), that
+  x ↦ {x} is injective (`change … at h`, then `rw`), that f a is never the
+  diagonal set {x | x ∉ f x} (`Set.ext_iff`), Cantor's theorem itself with
+  the informal-formal widget beside it, and a spot-the-flaw that tries the
+  argument with only an injection. `"*cantor*"` refuses
+  `Function.cantor_surjective`, and every proof has `theorems: [Set.ext_iff]`:
+  an empty `theorems` list sets no limit at all (`lii-dvy.12.15`).
   The level is still an outline, so it does not open yet: the Path lists
   the lessons without a link, a lesson's page says the level is still being written,
   no "Next" leads to one, their proofs are not counted, and an outline is never
@@ -828,9 +837,9 @@ in the repo (`lii-2zf.5`).
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-dvy.12.9` | Cantor's diagonal argument | 2 | |
 | `lii-dvy.12.10` | Level 4 moves, and the level opened | 2 | the lessons above |
 | `lii-dvy.12.12` | Plain words for a failed show or change, and omega stopped by a membership | 3 | |
+| `lii-dvy.12.15` | An empty theorems list should be refused, not mean no limit | 3 | |
 
 ### Widgets (epic `lii-53v`)
 
