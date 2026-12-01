@@ -410,10 +410,12 @@ Landed in the first PR, the foundation slice:
   `change` that restates as something not the same by definition is told
   so, with what it may write (a membership's unfolded form, x > 2 for
   x ∈ {n | n > 2}); Lean says "target" for `change … at h` too, so that
-  sentence names the goal or the fact. Both omega sentences now say it does
-  not read a set membership: in a fact it gives "No usable constraints",
-  in the goal it is passed over and Lean shows a counterexample without
-  naming it. Held to Lean's real messages on Level 4 exercises in
+  sentence names the goal or the fact; the membership example is given only
+  when the goal is one, and Lean's wording with several goals is read too.
+  Both omega sentences end by saying a set membership has to be written as
+  its property first (omega passes over one wherever it is, and Lean's
+  message never names it), after what Levels 2-3 need. Held to Lean's real
+  messages on Level 4 exercises in
   `web/server/lean.test.ts`.
 - The owner's own tailnet (`lii-pnz`): with `LEAN_PUBLIC_HOST` set, Vite's
   `allowedHosts` and `localHost()` also accept that Tailscale name; unset,

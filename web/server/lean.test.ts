@@ -242,9 +242,9 @@ test("Level 4's refusals of show, change and omega get a true sentence, from Lea
   const cases: [string, string, string, RegExp][] = [
     ["lean-4-sets-are-predicates", "five-is-in", "show 5 > 3", /^show restates the goal .* “5 > 3” is not “5 ∈ \{n \| n > 2\}” by definition/],
     ["lean-4-sets-are-predicates", "one-more", "change a > 3 at ha", /^change restates the goal, or the fact after at, .* “a > 3” is not “a ∈ \{n \| n > 2\}” by definition/],
-    ["lean-4-sets-are-predicates", "five-is-in", "omega", /set membership such as x ∈ \{n \| n > 2\} has to be said as x > 2 first/],
-    ["lean-4-sets-are-predicates", "one-more", "omega", /set membership such as x ∈ \{n \| n > 2\} has to be said as x > 2 first/],
-    ["lean-4-sets-are-predicates", "one-more", "change a > 2 at ha\nomega", /does not read a set membership/],
+    ["lean-4-sets-are-predicates", "five-is-in", "omega", /set membership has to be written as its property first/],
+    ["lean-4-sets-are-predicates", "one-more", "omega", /set membership has to be written as its property first/],
+    ["lean-4-sets-are-predicates", "one-more", "change a > 2 at ha\nomega", /set membership has to be written as its property first/],
     ["math-4-injective-surjective", "succ-injective", "intro a b h\nomega", /does not look inside a function/],
   ];
   for (const [lessonId, id, body, plain] of cases) {
