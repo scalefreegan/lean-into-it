@@ -15,7 +15,7 @@ export const TYPED_ONLY: Record<string, string> = {
   have: "State a new fact in the middle of a proof, prove it, and add it to your facts.",
   "exact?": "Ask Lean to search the library for a fact that finishes the goal.",
   ext: "Prove two sets equal by showing they have the same members: the goal A = B becomes x ∈ A ↔ x ∈ B.",
-  rintro: "Introduce and take apart in one line: rintro x ⟨h1, h2⟩ names x and splits the fact about it.",
+  rintro: "Introduce and take apart in one line: rintro x ⟨h1, h2⟩ splits an “and”, rintro x (h | h) an “or” into two cases.",
   refine: "Give the shape of the proof with a ?_ for each part still to prove; each ?_ becomes a goal of its own.",
   funext: "Prove two functions equal by showing they give the same output at every input.",
   show: "Say the goal in another form that means the same, so it reads as what it is.",
@@ -149,8 +149,8 @@ export const TACTIC_EXAMPLES: Record<string, TacticExample> = {
     watch: "After ext x the goal is x ∈ A ∩ B ↔ x ∈ B ∩ A: “in both” in one order or the other, which and_comm says.",
   },
   rintro: {
-    lean: "example (A B : Set ℕ) : A ∩ B ⊆ A := by\n  rintro x ⟨hA, hB⟩\n  exact hA",
-    watch: "One line takes x and splits “x is in A and in B” into hA and hB. With intro it takes two lines.",
+    lean: "example (A B : Set ℕ) : A ∪ B ⊆ B ∪ A := by\n  rintro x (h | h)\n  · exact Or.inr h\n  · exact Or.inl h",
+    watch: "One line takes x and splits “x is in A or in B” into two cases, each with its own h. intro can split an “and” this way, but not an “or”: try intro x (h | h).",
   },
   refine: {
     lean: "example (P Q : Prop) (hP : P) (hQ : Q) : P ∧ Q := by\n  refine ⟨?_, ?_⟩\n  · exact hP\n  · exact hQ",

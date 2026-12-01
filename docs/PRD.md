@@ -28,7 +28,7 @@ one request made mid-interview; all answers below are final for v1):
 | Hint style | **Hint ladder.** Three rungs climbed only on request: a nudge about the idea, then the name of the move or lemma, then the exact line with an explanation. Using the last rung marks the exercise as **assisted**, so it comes back in review |
 | Visuals | All four as the app's main widgets: **live proof map**, **function and limit explorers**, **informal beside formal**, **program stepper**. Smaller ones (truth tables, number lines, induction dominoes) come along regardless |
 | Progress | **Mastery + spaced review**, the Fret Not model: mastery per concept and per tactic from exercise results, due items resurface in a short Review session at growing intervals, levels unlock as mastery builds, and a placement check lets the learner skip what they already know |
-| v1 curriculum | **Levels 0–3 fully written, 4–8 outlined** (see Curriculum) |
+| v1 curriculum | **Levels 0–3 fully written, 4–8 outlined** (see Curriculum; Level 4 since written) |
 | Programs | **Functional first, loops later.** v1 proves things about small recursive functions written in Lean (numbers, lists, trees): state a specification as a theorem, test it, then prove it, and see how a test differs from a proof. Imperative code with loop invariants is an outlined later level |
 | Proof craft | **Woven in, plus a Famous Proofs gallery.** Every lesson shows how a mathematician would say the argument beside the Lean; short proof-craft lessons cover habits such as trying examples, working backwards and hunting counterexamples; the Lab has a gallery of classic proofs, each as informal beside formal with its proof map |
 | Exercises | All four kinds: **Prove it**, **Fill the gap**, **Predict and read**, **True or false**. All graded by Lean or by fixed answers |
@@ -167,9 +167,8 @@ Fully written (Levels 0–3 for v1; Level 4 after it, from its outline):
   set diagram, function arrows. Proofs are typed from the start (rung 4),
   and the automation that would skip a lesson is switched off exercise by
   exercise, as in Level 2; an exercise's `theorems` lists the library facts
-  its proof may use.
-  Moves: `show`, `change`, `rintro`, `ext`, `funext`, `refine`. (`simp only`
-  was planned; no lesson needed it.)
+  its proof may use. The outline also planned simp only; no lesson needed it.
+  Moves: `show`, `change`, `rintro`, `ext`, `funext`, `refine`.
 
 Proof-craft lessons run through Levels 0–3: try small examples first; guess
 the pattern, then the statement; work backwards from the goal; look for a
