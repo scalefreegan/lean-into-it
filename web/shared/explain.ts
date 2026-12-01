@@ -93,6 +93,11 @@ export function explain(message: string): string | null {
   if ((m = /^Type mismatch\n\s*(.+)\nhas type\n\s*(.+)\nbut is expected to have type\n\s*(.+)/i.exec(message))) {
     return `${m[1].trim()} says “${m[2].trim()}”, but the goal is “${m[3].trim()}”. exact needs a fact that says exactly what the goal says.`;
   }
+  // Lean says "target" for change … at h too, so the sentence for change names both.
+  if ((m = /^[`'](show|change)[`'] tactic failed, pattern\n\s*([\s\S]+?)\nis not definitionally equal to target\n\s*([\s\S]+)/.exec(message))) {
+    const what = m[1] === "show" ? "the goal" : "the goal, or the fact after at,";
+    return `${m[1]} restates ${what} as something that means the same by definition, and “${m[2].trim()}” is not “${m[3].trim()}” by definition. Write exactly what it says with its definitions unfolded, and nothing more: for a membership such as x ∈ {n | n > 2}, that is x > 2. A claim that follows from it but says something else has to be proved.`;
+  }
   if ((m = /^Tactic `rfl` failed: The left-hand side\n\s*(.+)\nis not definitionally equal to the right-hand side\n\s*(.+)/.exec(message))) {
     return `Lean cannot work “${m[1].trim()}” and “${m[2].trim()}” out to the same thing. rfl only finishes an equation whose two sides compute to something identical.`;
   }
@@ -113,11 +118,14 @@ export function explain(message: string): string | null {
   if ((m = /^Invalid rewrite argument: Expected an equality or iff proof or definition name, but `([^`]+)` is a proof of\n\s*(.+)/.exec(message))) {
     return `${m[1]} says “${m[2].trim()}”, which is not an equation. rw needs a fact of the form a = b.`;
   }
+  // omega does not unfold a set membership, so x ∈ {n | n > 2} in a fact
+  // gives "No usable constraints"; in the goal it is passed over and Lean
+  // shows a counterexample without naming it. Both sentences say so.
   if (/^omega could not prove the goal:\nNo usable constraints found/.test(message)) {
-    return "omega sees no arithmetic to work with here. It does not know what words like Even, Odd or “divides” mean: take such a fact apart with obtain, and give the goal its number with use, first.";
+    return "omega sees no arithmetic to work with here. It reads numbers with +, −, ≤, < and = and nothing else. A set membership such as x ∈ {n | n > 2} has to be said as x > 2 first, with show for the goal or change … at h for a fact. Words like Even, Odd or “divides” have to be taken apart with obtain, and the goal given its number with use, first.";
   }
   if (/^omega could not prove the goal/.test(first)) {
-    return "omega could not get the goal from the facts on the board. It knows adding, comparing and multiplying by a particular number. It does not multiply two letters, and it does not look inside a function.";
+    return "omega could not get the goal from the facts on the board. It knows adding, comparing and multiplying by a particular number. It does not multiply two letters, it does not look inside a function, and it does not read a set membership: x ∈ {n | n > 2} has to be said as x > 2 first, with show for the goal or change … at h for a fact.";
   }
   if ((m = /^Tactic `decide` proved that the proposition\n\s*(.+)\nis false/.exec(message))) {
     return `decide checked it, and “${m[1].trim()}” is false.`;

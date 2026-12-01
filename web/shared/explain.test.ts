@@ -94,7 +94,8 @@ test("the line exact? proposes is read out of Lean's note", () => {
 
 test("a rewrite pattern with a gap in it, and omega with nothing to go on", () => {
   assert.match(explain("Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  f (?k + 1)\nin the target expression\n  f 0 = 0\n") ?? "", /like \?k, stands for anything/);
-  assert.match(explain("omega could not prove the goal:\nNo usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts") ?? "", /take such a fact apart with obtain/);
+  assert.match(explain("omega could not prove the goal:\nNo usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts") ?? "", /taken apart with obtain/);
+  assert.match(explain("omega could not prove the goal:\nNo usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts") ?? "", /set membership such as x ∈ \{n \| n > 2\} has to be said as x > 2 first/);
 });
 
 test("the moves of algebra and inequalities, refused", () => {
@@ -189,4 +190,14 @@ test("a chain that proves ≤ where < is wanted: the c < c Lean adds is named fo
   assert.equal(chainNotStrict("unsolved goals\ncase calc.step\n⊢ c = c"), null);
   // Only False left is still the False sentence.
   assert.equal(whatIsLeft("unsolved goals\ncase h\n⊢ False\n"), LEFT_FALSE);
+});
+
+test("show and change that restate as something else are told what they may write", () => {
+  assert.equal(
+    explain("`show` tactic failed, pattern\n  5 > 3\nis not definitionally equal to target\n  5 ∈ {n | n > 2}"),
+    "show restates the goal as something that means the same by definition, and “5 > 3” is not “5 ∈ {n | n > 2}” by definition. Write exactly what it says with its definitions unfolded, and nothing more: for a membership such as x ∈ {n | n > 2}, that is x > 2. A claim that follows from it but says something else has to be proved.",
+  );
+  assert.match(explain("'change' tactic failed, pattern\n  a > 3\nis not definitionally equal to target\n  a ∈ {n | n > 2}") ?? "", /^change restates the goal, or the fact after at, as something .* “a > 3” is not “a ∈ \{n \| n > 2\}” by definition/);
+  // The counterexample omega shows when a membership in the goal was passed over.
+  assert.match(explain("omega could not prove the goal:\na possible counterexample may satisfy the constraints\n  b ≥ 3\nwhere\n b := ↑a") ?? "", /does not read a set membership/);
 });

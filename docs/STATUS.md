@@ -406,6 +406,15 @@ Landed in the first PR, the foundation slice:
   when 70% of Level 3's concepts are mastered (or with "Open anyway"), its
   proofs count towards mastery and review, and its moves are on the Moves
   page.
+- Plain words for Level 4's refusals (`lii-dvy.12.12`): a `show` or
+  `change` that restates as something not the same by definition is told
+  so, with what it may write (a membership's unfolded form, x > 2 for
+  x ∈ {n | n > 2}); Lean says "target" for `change … at h` too, so that
+  sentence names the goal or the fact. Both omega sentences now say it does
+  not read a set membership: in a fact it gives "No usable constraints",
+  in the goal it is passed over and Lean shows a counterexample without
+  naming it. Held to Lean's real messages on Level 4 exercises in
+  `web/server/lean.test.ts`.
 - The owner's own tailnet (`lii-pnz`): with `LEAN_PUBLIC_HOST` set, Vite's
   `allowedHosts` and `localHost()` also accept that Tailscale name; unset,
   only localhost, as before. Under that name a request must come from an
@@ -837,13 +846,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-3 beads in 3 areas. "Needs" lists beads that must land first.
-
-### Level 4 (epic `lii-dvy.12`)
-
-| Bead | Title | P | Needs |
-|---|---|---|---|
-| `lii-dvy.12.12` | Plain words for a failed show or change, and omega stopped by a membership | 3 | |
+2 beads in 2 areas. "Needs" lists beads that must land first.
 
 ### Widgets (epic `lii-53v`)
 
