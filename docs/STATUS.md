@@ -831,7 +831,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-8 beads in 3 areas. "Needs" lists beads that must land first.
+4 beads in 3 areas. "Needs" lists beads that must land first.
 
 ### Level 4 (epic `lii-dvy.12`)
 
@@ -839,7 +839,6 @@ in the repo (`lii-2zf.5`).
 |---|---|---|---|
 | `lii-dvy.12.10` | Level 4 moves, and the level opened | 2 | the lessons above |
 | `lii-dvy.12.12` | Plain words for a failed show or change, and omega stopped by a membership | 3 | |
-| `lii-dvy.12.15` | An empty theorems list should be refused, not mean no limit | 3 | |
 
 ### Widgets (epic `lii-53v`)
 
@@ -851,3 +850,4 @@ in the repo (`lii-2zf.5`).
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
+| `lii-dvy.12.15` | An empty theorems list should be refused, not mean no limit | 3 | |

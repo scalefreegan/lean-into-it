@@ -24,7 +24,7 @@ exercises:
     says: No statement P is true exactly when it is false.
     statement: "(P : Prop) : ¬ (P ↔ ¬ P)"
     forbid: &ops ["*cantor*", "*jective*", norm_num, simp, simp_all, simpa, dsimp, decide, trivial, aesop, aesop_cat, cat_disch, grind, bound, tauto, tauto_set, solve_by_elim, observe, exact?, apply?, rw?, hint, apply_assumption, apply_rules, itauto, linarith, nlinarith, positivity, omega]
-    theorems: [Set.ext_iff]
+    theorems: &sets [Set.ext_iff, Exists.elim, Classical.em, em, Set.mem_setOf_eq, Set.mem_singleton]
     solution: |
       intro h
       have hn : ¬ P := by
@@ -37,7 +37,7 @@ exercises:
     says: The function sending x to {x} is injective.
     statement: "{α : Type} : Function.Injective (fun x : α => ({x} : Set α))"
     forbid: *ops
-    theorems: [Set.ext_iff]
+    theorems: *sets
     solution: |
       intro a b h
       change ({a} : Set α) = {b} at h
@@ -50,7 +50,7 @@ exercises:
     says: "For any f from α to sets of members of α, and any a, f a is not the set of x with x ∉ f x."
     statement: "{α : Type} (f : α → Set α) (a : α) : f a ≠ {x | x ∉ f x}"
     forbid: *ops
-    theorems: [Set.ext_iff]
+    theorems: *sets
     solution: |
       intro h
       have ha : a ∈ f a ↔ a ∉ f a := by
@@ -66,7 +66,7 @@ exercises:
     says: No function from α to the sets of members of α reaches every set.
     statement: "{α : Type} (f : α → Set α) : ¬ Function.Surjective f"
     forbid: *ops
-    theorems: [Set.ext_iff]
+    theorems: *sets
     solution: |
       intro hf
       obtain ⟨a, ha⟩ := hf {x | x ∉ f x}
@@ -102,7 +102,7 @@ id: read-cantor
 
 The proof ends in a contradiction of one particular shape: some statement holds exactly when it does not. Nothing can be like that. If P held, then ¬P would hold too, which is impossible; so ¬P. But then P holds after all.
 
-In Lean, `h.mp` and `h.mpr` are the two directions of `h : P ↔ ¬ P`{say: h, P if and only if not P}. The first step proves ¬P inside a `have`, and the last line uses it twice: once as the fact `hn`, and once to get P from `h.mpr`.
+In Lean, `h.mp` and `h.mpr` are the two directions of `h : P ↔ ¬ P`{say: h, P if and only if not P}: `h.mp` turns a proof of P into one of ¬P, and `h.mpr` turns a proof of ¬P into one of P. This is their first use. The proof starts with `intro h`, then proves ¬P inside a `have` called `hn`: assuming `hp : P`, `h.mp hp` is a proof of ¬P, which is a function to False, so applying it to `hp` again (`h.mp hp hp`) gives False, proving ¬P by contradiction. The last line uses `hn` twice: once as the fact itself, and once more to get P from `h.mpr hn`, so applying `hn` to that gives the final False.
 
 ```exercise
 id: no-liar
@@ -110,7 +110,7 @@ id: no-liar
 
 ## An injection is easy
 
-Plenty of functions from α to its subsets are injective. The simplest sends each x to {x}, the set of just x. To prove it, unfold what equal outputs say with `change`, then follow a into {b}: membership in {b} means equal to b.
+Plenty of functions from α to its subsets are injective. The simplest sends each x to {x}, the set of just x. Injective's statement calls the function `fun x : α => ({x} : Set α)`{say: the function sending x to the set of just x}, so `h` arrives as `(fun x => {x}) a = (fun x => {x}) b`{say: the function at a equals the function at b}, not yet in the plainer shape `{a} = {b}`{say: the set of just a equals the set of just b} that `rw` can match against. `change` restates the goal or a fact in a form Lean already considers equal, so `change ({a} : Set α) = {b} at h`{say: change, the set of just a equals the set of just b, at h} rewrites `h` into that shape without proving anything new. Then follow a into {b}: membership in {b} means equal to b.
 
 ```exercise
 id: singleton-injective
