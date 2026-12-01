@@ -370,6 +370,13 @@ Landed in the first PR, the foundation slice:
   `forbid` entry with a `*` is a pattern over the theorems Lean reports the
   proof uses, and a definition's own equation (what `unfold` uses) is never
   refused.
+  Its seventh, "Composition and inverses" (`lii-dvy.12.7`), five: what
+  g ∘ f does (a reading), injections and surjections compose (proved for any
+  types, the informal-formal widget beside the injective one, and
+  `Function.Injective.comp` refused by `"*jective*"`), `funext` turns f = g
+  into f x = g x, and n − 3 is a two-sided inverse of n + 3 on ℤ (`funext`,
+  then `show`, then `omega`); function-arrows diagrams of a bijection
+  reversed and of a function that cannot be.
   The level is still an outline, so it does not open yet: the Path lists
   the lessons without a link, a lesson's page says the level is still being written,
   no "Next" leads to one, their proofs are not counted, and an outline is never
@@ -805,13 +812,12 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-10 beads in 3 areas. "Needs" lists beads that must land first.
+9 beads in 3 areas. "Needs" lists beads that must land first.
 
 ### Level 4 (epic `lii-dvy.12`)
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-dvy.12.7` | Composition and inverses | 2 | |
 | `lii-dvy.12.8` | Equivalence relations | 2 | |
 | `lii-dvy.12.9` | Cantor's diagonal argument | 2 | |
 | `lii-dvy.12.10` | Level 4 moves, and the level opened | 2 | the lessons above |

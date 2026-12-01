@@ -135,6 +135,9 @@ test("running text: absolute-value bars, lists and Lean names written out", () =
   assert.equal(said("A \\ B"), "A minus B");
   assert.equal(said("A \\ B = A ∩ Bᶜ"), "A minus B equals A intersection B complement");
   assert.equal(said("Aᶜᶜ"), "A complement complement");
+  // Composition: g ∘ f is "g after f".
+  assert.equal(said("(g ∘ f) x = g (f x)"), "open bracket g after f close bracket x equals g f x");
+  assert.deepEqual(sayText("g ∘ f"), { text: "g after f", unknown: [] });
   // A backslash that is typed, not a difference, is never "minus".
   assert.deepEqual(sayCode("\\"), { text: "backslash", sure: true });
   assert.deepEqual(sayCode("\\\\"), { text: "backslash backslash", sure: true });
