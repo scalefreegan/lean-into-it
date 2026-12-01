@@ -848,7 +848,13 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-2 beads in 2 areas. "Needs" lists beads that must land first.
+3 beads in 3 areas. "Needs" lists beads that must land first.
+
+### Level 4 (epic `lii-dvy.12`)
+
+| Bead | Title | P | Needs |
+|---|---|---|---|
+| `lii-dvy.12.16` | Explain omega's refusals with the goal in view, so membership advice shows only where there is one | 3 | |
 
 ### Widgets (epic `lii-53v`)
 
