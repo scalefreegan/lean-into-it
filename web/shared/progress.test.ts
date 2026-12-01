@@ -293,7 +293,7 @@ test("an assisted check of a concept in review makes it due tomorrow, keeping it
 /* --------------------------------- levels --------------------------------- */
 
 // Level 0 tests ten concepts; level 1 three; level 2 is written but tests
-// nothing (a lesson without exercises); level 3 tests one; level 4 is an outline.
+// nothing (a lesson without exercises); level 3 tests one; level 4 stands in for an outline.
 const lvl = (id: number, status: "written" | "outline" = "written") => ({ id, title: "", summary: "", status, topics: [], moves: [] });
 const tens = Array.from({ length: 10 }, (_, i) => `c${i}`);
 const ladder = {

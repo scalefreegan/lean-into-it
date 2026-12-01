@@ -399,11 +399,11 @@ test("the order check passes over a planned lesson not yet written, or written i
   assert.equal(content.lessons.find((l) => l.id === "math-1-nan")!.order, 0);
 });
 
-test("docs/PRD.md's Curriculum section and curriculum.yaml agree on each outlined level: its title, and the moves it introduces", () => {
+test("docs/PRD.md's Curriculum section and curriculum.yaml agree on each level: its title, and the moves it introduces", () => {
   const content = loadContent(path.resolve(import.meta.dirname, "../../content"));
   const prd = fs.readFileSync(path.resolve(import.meta.dirname, "../../docs/PRD.md"), "utf8");
   const section = prd.slice(prd.indexOf("\n## Curriculum\n"), prd.indexOf("\n## ", prd.indexOf("\n## Curriculum\n") + 1));
-  for (const level of content.levels.filter((l) => l.status === "outline")) {
+  for (const level of content.levels) {
     const at = section.indexOf(`- **Level ${level.id} — `);
     assert.ok(at >= 0, `the PRD has no entry for level ${level.id}`);
     const end = section.indexOf("\n- **", at + 1);
@@ -411,7 +411,11 @@ test("docs/PRD.md's Curriculum section and curriculum.yaml agree on each outline
     assert.ok(entry.startsWith(`- **Level ${level.id} — ${level.title}.**`), `level ${level.id}: the PRD calls it ${entry.slice(0, 80)}`);
     assert.ok(entry.includes("Moves:"), `level ${level.id}: the PRD lists no moves`);
     const moves = [...entry.slice(entry.indexOf("Moves:")).matchAll(/`([^`]+)`/g)].map((m) => m[1]);
-    assert.deepEqual(moves, level.moves, `level ${level.id}: the moves after "Moves:" in the PRD`);
+    // An outline's list is the plan, word for word. A written level's prose may
+    // order its moves differently and name others in passing ("in place of `cases`"),
+    // so there each of its moves must be named.
+    if (level.status === "outline") assert.deepEqual(moves, level.moves, `level ${level.id}: the moves after "Moves:" in the PRD`);
+    else for (const m of level.moves) assert.ok(moves.includes(m), `level ${level.id}: the PRD's moves do not name ${m}`);
   }
 });
 
