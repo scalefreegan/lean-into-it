@@ -431,8 +431,8 @@ test("a concept that needs a later one, or is taught before the level declaring 
 });
 
 test("a written level's moves each need a sentence and a Lab example; an outline's need neither yet", () => {
-  const withMoves = (status: string) => CURRICULUM.replace("  - { id: 2, title: Two, summary: s, status: outline, topics: [a, b] }", `  - { id: 2, title: Two, summary: s${status}, moves: [exact, ext] }`);
+  const withMoves = (status: string) => CURRICULUM.replace("  - { id: 2, title: Two, summary: s, status: outline, topics: [a, b] }", `  - { id: 2, title: Two, summary: s${status}, moves: [exact, specialize] }`);
   assert.deepEqual(loadContent(fixture({ "curriculum.yaml": withMoves(", status: outline"), "lessons/logic/a.md": LESSON })).problems, []);
   const written = loadContent(fixture({ "curriculum.yaml": withMoves(""), "lessons/logic/a.md": LESSON }));
-  assert.deepEqual(written.problems.map((p) => p.message), ["level 2: the move ext has no sentence or no Lab example in web/shared/lab.ts, which a written level's moves need; until it has, keep the level `status: outline`"]);
+  assert.deepEqual(written.problems.map((p) => p.message), ["level 2: the move specialize has no sentence or no Lab example in web/shared/lab.ts, which a written level's moves need; until it has, keep the level `status: outline`"]);
 });

@@ -116,7 +116,7 @@ one request made mid-interview; all answers below are final for v1):
 Each level lists its concepts by track and the moves it introduces. A move,
 once introduced, stays in the palette.
 
-Fully written for v1:
+Fully written (Levels 0–3 for v1; Level 4 after it, from its outline):
 
 - **Level 0 — What a proof is.**
   `logic`: claims, and the difference between evidence and proof (checking
@@ -159,6 +159,17 @@ Fully written for v1:
   what subtraction and division do on the natural numbers.
   Moves: `ring`, `linarith`, `nlinarith`, `positivity`,
   `field_simp`, `gcongr`, `have`, `calc`.
+- **Level 4 — Sets and functions.** `math`: sets, membership and subset;
+  union, intersection and complement; two sets equal when they have the
+  same members; images and preimages; injective, surjective and bijective;
+  composition and inverses; relations and equivalence classes. `lean`: a
+  set is made from a predicate. `logic`: Cantor's diagonal argument. Widgets: a
+  set diagram, function arrows. Proofs are typed from the start (rung 4),
+  and the automation that would skip a lesson is switched off exercise by
+  exercise, as in Level 2; an exercise's `theorems` lists the library facts
+  its proof may use.
+  Moves: `show`, `change`, `rintro`, `ext`, `funext`, `refine`. (`simp only`
+  was planned; no lesson needed it.)
 
 Proof-craft lessons run through Levels 0–3: try small examples first; guess
 the pattern, then the statement; work backwards from the goal; look for a
@@ -172,13 +183,6 @@ and widgets), and the widgets still to build. The Path shows the plan; the
 Tutor writes a planned lesson on request. A test keeps the titles and
 moves below the same as the file's.
 
-- **Level 4 — Sets and functions.** `math`: sets, membership and subset;
-  union, intersection and complement; two sets equal when they have the
-  same members; images and preimages; injective, surjective and bijective;
-  composition and inverses; relations and equivalence classes. `lean`: a
-  set is made from a predicate. `logic`: Cantor's diagonal argument. Widgets: a
-  set diagram, function arrows (both built).
-  Moves: `ext`, `rintro`, `refine`, `funext`, `simp only`.
 - **Level 5 — Sequences and limits.** `math`: sequences as functions of
   n; what "tends to" means, for every ε an N; epsilon-N proofs by hand;
   uniqueness of limits; sums and products of limits; the squeeze theorem;
@@ -327,7 +331,7 @@ that appear in prose have a pronunciation table.
 - Logins, several learners, a kids mode.
 - Imperative programs with loop invariants (outlined, Level 7); verifying
   code in other languages or with other tools.
-- Levels 4–8 as written lessons.
+- Levels 5–8 as written lessons.
 - Hosting Lean anywhere but this Mac.
 - Reading Lean code aloud token by token.
 
