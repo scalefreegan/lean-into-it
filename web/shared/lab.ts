@@ -14,6 +14,12 @@ export const TYPED_ONLY: Record<string, string> = {
   calc: "Prove a chain of equations or inequalities one link at a time, each with its own reason.",
   have: "State a new fact in the middle of a proof, prove it, and add it to your facts.",
   "exact?": "Ask Lean to search the library for a fact that finishes the goal.",
+  ext: "Prove two sets equal by showing they have the same members: the goal A = B becomes x ∈ A ↔ x ∈ B.",
+  rintro: "Introduce and take apart in one line: rintro x ⟨h1, h2⟩ splits an “and”, rintro x (h | h) an “or” into two cases.",
+  refine: "Give the shape of the proof with a ?_ for each part still to prove; each ?_ becomes a goal of its own.",
+  funext: "Prove two functions equal by showing they give the same output at every input.",
+  show: "Say the goal in another form that means the same, so it reads as what it is.",
+  change: "Say the goal, or with at h a fact, in another form that means the same.",
 };
 
 /** One line on what a move does, in plain words; empty when nothing is written for it. */
@@ -137,6 +143,30 @@ export const TACTIC_EXAMPLES: Record<string, TacticExample> = {
   gcongr: {
     lean: "example (a b c : ℝ) (h : a ≤ b) : a + c ≤ b + c := by\n  gcongr",
     watch: "Both sides are “something + c”, so it is enough that a ≤ b, and h says so.",
+  },
+  ext: {
+    lean: "example (A B : Set ℕ) : A ∩ B = B ∩ A := by\n  ext x\n  exact and_comm",
+    watch: "After ext x the goal is x ∈ A ∩ B ↔ x ∈ B ∩ A: “in both” in one order or the other, which and_comm says.",
+  },
+  rintro: {
+    lean: "example (A B : Set ℕ) : A ∪ B ⊆ B ∪ A := by\n  rintro x (h | h)\n  · exact Or.inr h\n  · exact Or.inl h",
+    watch: "One line takes x and splits “x is in A or in B” into two cases, each with its own h. intro can split an “and” this way, but not an “or”: try intro x (h | h).",
+  },
+  refine: {
+    lean: "example (P Q : Prop) (hP : P) (hQ : Q) : P ∧ Q := by\n  refine ⟨?_, ?_⟩\n  · exact hP\n  · exact hQ",
+    watch: "Each ?_ is a gap left to fill, and after refine there is a goal for each: P, then Q.",
+  },
+  funext: {
+    lean: "example : (fun n : ℕ => 2 * n) = (fun n => n + n) := by\n  funext n\n  omega",
+    watch: "After funext n the goal is 2 * n = n + n, about one n: the two functions agree there.",
+  },
+  show: {
+    lean: "example : (5 : ℕ) ∈ {n : ℕ | n > 2} := by\n  show 5 > 2\n  norm_num",
+    watch: "Being in {n | n > 2} means being more than 2, so the goal can be written 5 > 2. Try show 5 > 3: Lean refuses, since that is not what the goal says.",
+  },
+  change: {
+    lean: "example (x : ℕ) (h : x ∈ {n : ℕ | n > 2}) : x ≠ 0 := by\n  change x > 2 at h\n  omega",
+    watch: "The fact h now reads x > 2, which omega can use; as a membership it could not.",
   },
 };
 

@@ -52,7 +52,7 @@ Landed in the first PR, the foundation slice:
   "Which numbers?"; 45 exercises. Board moves `ring`, `linarith`,
   `nlinarith`, `positivity`, `field_simp` and `gcongr`; `have`, `calc`
   with inequalities and `rw … at` are typed. A `ring` that does not finish
-  is reported as a refused move (Lean only remarks on it). The graphs and number lines came later (see below). Levels 4 on are outlined.
+  is reported as a refused move (Lean only remarks on it). The graphs and number lines came later (see below). Level 4 was written later (below); Levels 5 on are outlined.
 - The registry (`lii-53v.1`): `web/shared/registry.ts` is the one list of
   widgets and exercise kinds, with the parameters each takes. The loader
   checks every exercise and every ` ```widget ` block in a lesson against
@@ -396,10 +396,16 @@ Landed in the first PR, the foundation slice:
   argument with only an injection. `"*cantor*"` refuses
   `Function.cantor_surjective`, and every proof has `theorems: [Set.ext_iff]`:
   an empty `theorems` list sets no limit at all (`lii-dvy.12.15`).
-  The level is still an outline, so it does not open yet: the Path lists
-  the lessons without a link, a lesson's page says the level is still being written,
-  no "Next" leads to one, their proofs are not counted, and an outline is never
-  the gate of the level after it (`lii-dvy.12.11`).
+  While it was being written the level was an outline, so nothing could open
+  it (`lii-dvy.12.11`, which still holds for Levels 5–8). It opened with
+  its moves (`lii-dvy.12.10`): `show`, `change`, `rintro`, `ext`, `funext`
+  and `refine`, each with a sentence and a Lab example Lean accepts. `show`
+  and `change` joined the list because "Sets are predicates" teaches them
+  and later lessons lean on them; the planned `simp only` was dropped, as no
+  lesson needed it. Level 4 is now a written level like Levels 0–3: it opens
+  when 70% of Level 3's concepts are mastered (or with "Open anyway"), its
+  proofs count towards mastery and review, and its moves are on the Moves
+  page.
 - The owner's own tailnet (`lii-pnz`): with `LEAN_PUBLIC_HOST` set, Vite's
   `allowedHosts` and `localHost()` also accept that Tailscale name; unset,
   only localhost, as before. Under that name a request must come from an
@@ -831,13 +837,12 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-4 beads in 3 areas. "Needs" lists beads that must land first.
+3 beads in 3 areas. "Needs" lists beads that must land first.
 
 ### Level 4 (epic `lii-dvy.12`)
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-dvy.12.10` | Level 4 moves, and the level opened | 2 | the lessons above |
 | `lii-dvy.12.12` | Plain words for a failed show or change, and omega stopped by a membership | 3 | |
 
 ### Widgets (epic `lii-53v`)

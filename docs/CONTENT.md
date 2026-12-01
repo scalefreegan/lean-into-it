@@ -63,7 +63,8 @@ containing a colon needs quotes, as above: without them YAML reads it as
 something else and the topic is dropped, with no message.
 
 A level's plan says what is still to write, for the Tutor and the author;
-the outlined levels (4 to 8) have one. A `concept` needs an id, used once
+the outlined levels (5 to 8) have one, and Level 4 keeps the plan it was
+written from. A `concept` needs an id, used once
 in the file, and a title; its `needs` are the concepts it builds on, each
 declared in some level's `concepts` (at that level or an earlier one) or
 listed by a lesson, and never round in a circle. A concept declared for a

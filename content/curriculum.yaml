@@ -48,9 +48,8 @@ levels:
   - id: 4
     title: Sets and functions
     ladder: 4
-    status: outline
     summary: Sets, subsets, unions and intersections, and what it means for a function to be injective or surjective.
-    moves: [ext, rintro, refine, funext, simp only]
+    moves: [show, change, rintro, ext, funext, refine]
     concepts:
       - { id: sets, title: "Sets, membership and subset", needs: [forall, implication] }
       - { id: set-operations, title: "Union, intersection and complement", needs: [sets, and, or, negation] }
