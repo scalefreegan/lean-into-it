@@ -202,6 +202,7 @@ const broken: [string, (lesson: string) => string, RegExp][] = [
   ["a + in a forbid list that lets through nothing forbidden", (l) => l.replace("    forbid: [tauto]\n", "    forbid: [tauto, +simp_all]\n"), /exercise "second": forbid: \+simp_all lets through a name that nothing in the list forbids/],
   ["a forbid pattern with no name in it", (l) => l.replace("    forbid: [tauto]\n", "    forbid: [tauto, \"*\"]\n"), /exercise "second": forbid: \* is not a pattern of a theorem's name/],
   ["a theorems entry that is not a name", (l) => l.replace("    forbid: [tauto]\n", "    forbid: [tauto]\n    theorems: [Set.ext x]\n"), /exercise "second": theorems: Set.ext x is not a theorem's name/],
+  ["an empty theorems list", (l) => l.replace("    forbid: [tauto]\n", "    forbid: [tauto]\n    theorems: []\n"), /exercise "second": theorems: \[\] would set no limit at all/],
   ["a theorems pattern with no name in it", (l) => l.replace("    forbid: [tauto]\n", "    forbid: [tauto]\n    theorems: [\"*.*\"]\n"), /exercise "second": theorems: \*\.\* is not a theorem's name, nor a pattern/],
   ["an unknown exercise kind", (l) => l.replace("    mode: typed\n", "    mode: typed\n    kind: guess\n"), /kind "guess" is not known/],
   ["an unknown widget", (l) => l.replace("Closing prose.", "```widget\ntype: hologram\n```"), /widget block 1 \(hologram\): there is no widget called "hologram".*proof-state/],

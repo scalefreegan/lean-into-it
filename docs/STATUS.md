@@ -395,7 +395,7 @@ Landed in the first PR, the foundation slice:
   the informal-formal widget beside it, and a spot-the-flaw that tries the
   argument with only an injection. `"*cantor*"` refuses
   `Function.cantor_surjective`, and every proof has `theorems: [Set.ext_iff]`:
-  an empty `theorems` list sets no limit at all (`lii-dvy.12.15`).
+  an empty `theorems` list set no limit at all, and is now refused (`lii-dvy.12.15`).
   While it was being written the level was an outline, so nothing could open
   it (`lii-dvy.12.11`, which still holds for Levels 5–8). It opened with
   its moves (`lii-dvy.12.10`): `show`, `change`, `rintro`, `ext`, `funext`
@@ -860,16 +860,10 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-2 beads in 2 areas. "Needs" lists beads that must land first.
+1 bead in 1 area. "Needs" lists beads that must land first.
 
 ### Widgets (epic `lii-53v`)
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
 | `lii-53v.4` | Program stepper | 3 | |
-
-### Grading
-
-| Bead | Title | P | Needs |
-|---|---|---|---|
-| `lii-dvy.12.15` | An empty theorems list should be refused, not mean no limit | 3 | |
