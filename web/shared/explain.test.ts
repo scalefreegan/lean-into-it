@@ -94,7 +94,8 @@ test("the line exact? proposes is read out of Lean's note", () => {
 
 test("a rewrite pattern with a gap in it, and omega with nothing to go on", () => {
   assert.match(explain("Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  f (?k + 1)\nin the target expression\n  f 0 = 0\n") ?? "", /like \?k, stands for anything/);
-  assert.match(explain("omega could not prove the goal:\nNo usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts") ?? "", /take such a fact apart with obtain/);
+  assert.match(explain("omega could not prove the goal:\nNo usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts") ?? "", /taken apart with obtain/);
+  assert.match(explain("omega could not prove the goal:\nNo usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts") ?? "", /set membership has to be written as its property first/);
 });
 
 test("the moves of algebra and inequalities, refused", () => {
@@ -189,4 +190,28 @@ test("a chain that proves ≤ where < is wanted: the c < c Lean adds is named fo
   assert.equal(chainNotStrict("unsolved goals\ncase calc.step\n⊢ c = c"), null);
   // Only False left is still the False sentence.
   assert.equal(whatIsLeft("unsolved goals\ncase h\n⊢ False\n"), LEFT_FALSE);
+});
+
+test("show and change that restate as something else are told what they may write", () => {
+  assert.equal(
+    explain("`show` tactic failed, pattern\n  5 > 3\nis not definitionally equal to target\n  5 ∈ {n | n > 2}"),
+    "show restates the goal as something that means the same by definition, and “5 > 3” is not “5 ∈ {n | n > 2}” by definition. Write exactly what it says with its definitions unfolded, and nothing more. For a membership such as x ∈ {n | n > 2}, that is x > 2. A claim that follows from it but says something else has to be proved.",
+  );
+  assert.match(explain("'change' tactic failed, pattern\n  a > 3\nis not definitionally equal to target\n  a ∈ {n | n > 2}") ?? "", /^change restates the goal, or the fact after at, as something .* “a > 3” is not “a ∈ \{n \| n > 2\}” by definition/);
+  // The counterexample omega shows when a membership in the goal was passed over.
+  assert.match(explain("omega could not prove the goal:\na possible counterexample may satisfy the constraints\n  b ≥ 3\nwhere\n b := ↑a") ?? "", /set membership has to be written as its property first/);
+});
+
+test("show's sentence gives the membership example only for a membership, and reads the message Lean writes with several goals", () => {
+  const eq = explain("`show` tactic failed, pattern\n  0 + x = x\nis not definitionally equal to target\n  x + 0 = x") ?? "";
+  assert.match(eq, /“0 \+ x = x” is not “x \+ 0 = x” by definition/);
+  assert.doesNotMatch(eq, /membership/);
+  assert.match(explain("`show` tactic failed, no goals unify with the given pattern.\n\nIn the first goal, the pattern\n  1 = 2\nis not definitionally equal to the target\n  P\n(Errors for other goals omitted)") ?? "", /^show restates the goal .* “1 = 2” is not “P” by definition\. Write/);
+  assert.doesNotMatch(explain("`show` tactic failed, pattern\n  x ∈ {1, 2}\nis not definitionally equal to target\n  x ∈ {1, 3}") ?? "", /membership/);
+  const wrapped = explain("`show` tactic failed, no goals unify with the given pattern.\n\nIn the first goal, the pattern\n  a + b + c =\n    c + b + a\nis not definitionally equal to the target\n  a ∈\n    {n | n > 2}\n(Errors for other goals omitted)") ?? "";
+  assert.match(wrapped, /“a \+ b \+ c = c \+ b \+ a” is not “a ∈ \{n \| n > 2\}” by definition/);
+  assert.match(wrapped, /that is x > 2/);
+  assert.doesNotMatch(wrapped, /Errors for other goals/);
+  assert.match(explain("'change' tactic failed, no goals unify with the given pattern.\n\nIn the first goal, the pattern\n  a > 3\nis not definitionally equal to the target\n  a > 2\n(Errors for other goals omitted)") ?? "", /^change restates the goal, or the fact after at, .* “a > 3” is not “a > 2” by definition/);
+  assert.doesNotMatch(explain("omega could not prove the goal:\nNo usable constraints found.") ?? "", /nothing else|<, and =/);
 });

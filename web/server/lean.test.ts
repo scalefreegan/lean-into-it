@@ -237,6 +237,23 @@ test("Level 3's refusals get a true sentence, from Lean's real message", { skip 
   }
 });
 
+test("Level 4's refusals of show, change and omega get a true sentence, from Lean's real message", { skip }, async () => {
+  const find = (lessonId: string, id: string) => content.lessons.find((l) => l.id === lessonId)!.exercises.find((e) => e.id === id)!;
+  const cases: [string, string, string, RegExp][] = [
+    ["lean-4-sets-are-predicates", "five-is-in", "show 5 > 3", /^show restates the goal .* “5 > 3” is not “5 ∈ \{n \| n > 2\}” by definition/],
+    ["lean-4-sets-are-predicates", "one-more", "change a > 3 at ha", /^change restates the goal, or the fact after at, .* “a > 3” is not “a ∈ \{n \| n > 2\}” by definition/],
+    ["lean-4-sets-are-predicates", "five-is-in", "omega", /set membership has to be written as its property first/],
+    ["lean-4-sets-are-predicates", "one-more", "omega", /set membership has to be written as its property first/],
+    ["lean-4-sets-are-predicates", "one-more", "change a > 2 at ha\nomega", /set membership has to be written as its property first/],
+    ["math-4-injective-surjective", "succ-injective", "intro a b h\nomega", /does not look inside a function/],
+  ];
+  for (const [lessonId, id, body, plain] of cases) {
+    const reply = await checkExercise(leanServer(), find(lessonId, id), body);
+    assert.ok(reply.error, `${id}: "${body}" should be refused`);
+    assert.match(explain(reply.error.message) ?? "(no plain sentence)", plain, `${id}: ${reply.error.message}`);
+  }
+});
+
 test("a calc chain that proves ≤ where < is wanted is told so, from Lean's real message", { skip }, async () => {
   const twoLinks = content.lessons.find((l) => l.id === "math-3-calc")!.exercises.find((e) => e.id === "two-links")!;
   const unsolved = async (body: string) => {

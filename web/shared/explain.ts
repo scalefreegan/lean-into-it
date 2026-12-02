@@ -93,6 +93,16 @@ export function explain(message: string): string | null {
   if ((m = /^Type mismatch\n\s*(.+)\nhas type\n\s*(.+)\nbut is expected to have type\n\s*(.+)/i.exec(message))) {
     return `${m[1].trim()} says “${m[2].trim()}”, but the goal is “${m[3].trim()}”. exact needs a fact that says exactly what the goal says.`;
   }
+  // Lean says "target" for change … at h too, so the sentence for change names
+  // both. With several goals, show tries each and reports the first.
+  if ((m = /^[`'](show|change)[`'] tactic failed, (?:no goals unify with the given pattern\.\n\nIn the first goal, the )?pattern\n\s*([\s\S]+?)\nis not definitionally equal to (?:the )?target\n\s*([\s\S]+?)(?:\n\(Errors for other goals omitted\))?\s*$/.exec(message))) {
+    const what = m[1] === "show" ? "the goal" : "the goal, or the fact after at,";
+    // Lean wraps a long expression over several indented lines; quote it on one.
+    const flat = (s: string) => s.trim().replace(/\s*\n\s*/g, " ");
+    const target = flat(m[3]);
+    const example = /∈ \{\S+ \|/.test(target) ? " For a membership such as x ∈ {n | n > 2}, that is x > 2." : "";
+    return `${m[1]} restates ${what} as something that means the same by definition, and “${flat(m[2])}” is not “${target}” by definition. Write exactly what it says with its definitions unfolded, and nothing more.${example} A claim that follows from it but says something else has to be proved.`;
+  }
   if ((m = /^Tactic `rfl` failed: The left-hand side\n\s*(.+)\nis not definitionally equal to the right-hand side\n\s*(.+)/.exec(message))) {
     return `Lean cannot work “${m[1].trim()}” and “${m[2].trim()}” out to the same thing. rfl only finishes an equation whose two sides compute to something identical.`;
   }
@@ -113,11 +123,15 @@ export function explain(message: string): string | null {
   if ((m = /^Invalid rewrite argument: Expected an equality or iff proof or definition name, but `([^`]+)` is a proof of\n\s*(.+)/.exec(message))) {
     return `${m[1]} says “${m[2].trim()}”, which is not an equation. rw needs a fact of the form a = b.`;
   }
+  // omega passes over a set membership wherever it is. With nothing else it
+  // can read, Lean says "No usable constraints"; otherwise it shows a
+  // counterexample that does not mention the membership. Lean's message never
+  // shows it, so both sentences end on it, after what Levels 2-3 need.
   if (/^omega could not prove the goal:\nNo usable constraints found/.test(message)) {
-    return "omega sees no arithmetic to work with here. It does not know what words like Even, Odd or “divides” mean: take such a fact apart with obtain, and give the goal its number with use, first.";
+    return "omega sees no arithmetic to work with here. It works with whole numbers: adding, comparing, and multiplying by a particular number. Words like Even, Odd or “divides” have to be taken apart with obtain, and the goal given its number with use, first. A set membership has to be written as its property first, with show or change … at h.";
   }
   if (/^omega could not prove the goal/.test(first)) {
-    return "omega could not get the goal from the facts on the board. It knows adding, comparing and multiplying by a particular number. It does not multiply two letters, and it does not look inside a function.";
+    return "omega could not get the goal from the facts on the board. It knows adding, comparing and multiplying by a particular number. It does not multiply two letters, and it does not look inside a function. A set membership has to be written as its property first, with show or change … at h.";
   }
   if ((m = /^Tactic `decide` proved that the proposition\n\s*(.+)\nis false/.exec(message))) {
     return `decide checked it, and “${m[1].trim()}” is false.`;
