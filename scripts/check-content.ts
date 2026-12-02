@@ -73,7 +73,7 @@ if (flags.has("--no-lean")) {
       onLesson: (lesson, problems, n) => {
         for (const p of problems) console.log(`✖ ${p.file}: ${p.message}`);
         const some = (count: number, what: string) => (count ? `, ${count} ${what}${count === 1 ? "" : "s"}` : "");
-        if (!problems.length) console.log(`✔ ${lesson.file}: ${n.solutions} solution${n.solutions === 1 ? "" : "s"}${some(n.snippets, "snippet")}${some(n.signatures, "library name")}`);
+        if (!problems.length) console.log(`✔ ${lesson.file}: ${n.solutions} solution${n.solutions === 1 ? "" : "s"}${some(n.snippets, "snippet")}${some(n.signatures, "library name")}${some(n.steppers, "program stepper")}`);
       },
       onGallery: (problems, proofs) => {
         for (const p of problems) console.log(`✖ ${p.file}: ${p.message}`);
@@ -83,7 +83,7 @@ if (flags.has("--no-lean")) {
     failed += pass.problems.length;
     const c = pass.counts;
     console.log(
-      `Lean: ${c.lessons} lessons in ${Math.round((Date.now() - started) / 1000)} s. ${c.solutions} reference solutions, ${c.famous ? `${c.famous} famous proofs, ` : ""}${c.options} wrong options, ${c.snippets} snippets and ${c.signatures} library names checked; ` +
+      `Lean: ${c.lessons} lessons in ${Math.round((Date.now() - started) / 1000)} s. ${c.solutions} reference solutions, ${c.famous ? `${c.famous} famous proofs, ` : ""}${c.options} wrong options, ${c.snippets} snippets, ${c.signatures} library names and ${c.steppers} program steppers checked; ` +
         `${pass.problems.length} problem${pass.problems.length === 1 ? "" : "s"}. ${c.fragments} snippets are fragments (a proof state, a few tactic lines, an outline) and were not compiled.`,
     );
   } catch (e) {

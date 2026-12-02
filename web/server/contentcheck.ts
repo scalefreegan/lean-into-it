@@ -1,6 +1,6 @@
 // What `npm run check:content` does beyond loading content/ the way the app
 // does: every exercise's reference solution, every Lean snippet shown in
-// a lesson, and every proof in the Famous Proofs gallery is given to the real Lean. A lesson that shows Lean which Lean
+// a lesson, every program stepper (what it draws and the proof beside it) and every proof in the Famous Proofs gallery is given to the real Lean. A lesson that shows Lean which Lean
 // would refuse is a lesson that teaches something false.
 //
 // Solutions are judged exactly as a learner's answer is (checkExercise), so
@@ -12,6 +12,7 @@ import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { galleryExercise, type Content, type ContentProblem, type Exercise, type Lesson } from "../shared/content.ts";
 import { HEADER } from "../shared/proof.ts";
+import { stepperLean } from "../shared/stepper.ts";
 import type { CheckReply } from "../shared/wire.ts";
 import { checkExercise } from "./check.ts";
 import type { LeanDiagnostic, LeanServer } from "./lean/lsp.ts";
@@ -261,7 +262,7 @@ export function whyNot(reply: CheckReply): string {
 
 export interface LeanPass {
   problems: ContentProblem[];
-  counts: { lessons: number; solutions: number; options: number; snippets: number; signatures: number; fragments: number; famous: number };
+  counts: { lessons: number; solutions: number; options: number; snippets: number; signatures: number; fragments: number; famous: number; steppers: number };
 }
 
 export interface LeanPassOptions {
@@ -270,7 +271,7 @@ export interface LeanPassOptions {
   /** Check only these lesson ids. */
   only?: string[];
   /** Called as each lesson finishes. */
-  onLesson?: (lesson: Lesson, problems: ContentProblem[], counts: { solutions: number; snippets: number; signatures: number }) => void;
+  onLesson?: (lesson: Lesson, problems: ContentProblem[], counts: { solutions: number; snippets: number; signatures: number; steppers: number }) => void;
   /** Called when the Famous Proofs gallery is checked (it is not, with `only`). */
   onGallery?: (problems: ContentProblem[], proofs: number) => void;
 }
@@ -332,9 +333,29 @@ export async function checkSnippets(lean: LeanServer, raw: string): Promise<{ pr
   return { problems, ...counts };
 }
 
-/** The Lean pass: every reference solution and every compilable snippet. */
+/** A program stepper against Lean: the program, the value of every call it
+ *  draws, the property at every call (true, or false where it shows it
+ *  failing) and the proof beside it (web/shared/stepper.ts `stepperLean`).
+ *  The stepper's own evaluator drew them; Lean has to agree. */
+export async function checkStepper(lean: LeanServer, params: Record<string, unknown>): Promise<string[]> {
+  const where = `program stepper \`${String(params.call)}\``;
+  const src = stepperLean(params);
+  if (typeof src !== "string") return [`${where}: ${src.error}`];
+  const source = HEADER + src;
+  const lines = source.split("\n");
+  try {
+    const result = await lean.check("exercise", source);
+    return result.diagnostics
+      .filter((d) => d.severity === "error" || (d.severity === "warning" && /\bsorry\b/.test(d.message)))
+      .map((d) => `${where}: Lean refuses \`${lines[d.start.line]?.trim() ?? ""}\`: ${oneLine(d.message)}`);
+  } catch (e) {
+    return [`${where}: ${failure(e)}`];
+  }
+}
+
+/** The Lean pass: every reference solution, every compilable snippet and every program stepper. */
 export async function checkWithLean(lean: LeanServer, content: Content, opts: LeanPassOptions): Promise<LeanPass> {
-  const pass: LeanPass = { problems: [], counts: { lessons: 0, solutions: 0, options: 0, snippets: 0, signatures: 0, fragments: 0, famous: 0 } };
+  const pass: LeanPass = { problems: [], counts: { lessons: 0, solutions: 0, options: 0, snippets: 0, signatures: 0, fragments: 0, famous: 0, steppers: 0 } };
   for (const lesson of content.lessons) {
     if (opts.only?.length && !opts.only.includes(lesson.id)) continue;
     const found: ContentProblem[] = [];
@@ -357,8 +378,15 @@ export async function checkWithLean(lean: LeanServer, content: Content, opts: Le
     } catch (e) {
       problem(`its Lean snippets were not checked: ${(e as Error).message}`);
     }
+    let steppers = 0;
+    for (const block of lesson.blocks) {
+      if (block.type !== "widget" || block.widget !== "program-stepper") continue;
+      (await checkStepper(lean, block.params)).forEach(problem);
+      steppers++;
+    }
+    pass.counts.steppers += steppers;
     pass.problems.push(...found);
-    opts.onLesson?.(lesson, found, { solutions: lesson.exercises.length, snippets: seen.snippets, signatures: seen.signatures });
+    opts.onLesson?.(lesson, found, { solutions: lesson.exercises.length, snippets: seen.snippets, signatures: seen.signatures, steppers });
   }
   // The Famous Proofs: each proof judged as an exercise's solution is.
   if (content.gallery?.length && !opts.only?.length) {

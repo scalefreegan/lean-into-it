@@ -12,6 +12,7 @@ import { parseTerm, unboundedNear } from "./limits.ts";
 import { readArrows } from "./arrows.ts";
 import { readSetDiagram } from "./setdiagram.ts";
 import { evaluate as evalExpr, parseExpr } from "./expr.ts";
+import { MAX_NODES, readStepper } from "./stepper.ts";
 
 // The catalogue of widgets a lesson may embed and exercise kinds it may
 // declare, with the parameters each accepts. This file is the single source
@@ -103,10 +104,18 @@ export const WIDGET_KEYS = ["type"] as const;
  *  not reuse these names. */
 export const EXERCISE_KEYS = ["id", "kind", "title", "concept"] as const;
 
-export type WidgetType = "proof-state" | "move-list" | "plot" | "number-line" | "square-of-sum" | "truth-table" | "induction-dominoes" | "informal-formal" | "epsilon-delta" | "secant-tangent" | "riemann-sum" | "sequence-limit" | "set-diagram" | "function-arrows";
+export type WidgetType = "proof-state" | "move-list" | "plot" | "number-line" | "square-of-sum" | "truth-table" | "induction-dominoes" | "informal-formal" | "epsilon-delta" | "secant-tangent" | "riemann-sum" | "sequence-limit" | "set-diagram" | "function-arrows" | "program-stepper";
 
 /** At most this many curves on one plot: each has its own line style. */
 export const MAX_CURVES = 4;
+
+const LISTS = `def len : List ℕ → ℕ
+  | [] => 0
+  | _ :: xs => len xs + 1
+
+def app : List ℕ → List ℕ → List ℕ
+  | [], ys => ys
+  | x :: xs, ys => x :: app xs ys`;
 
 const pair = (v: unknown): [number, number] | null => (Array.isArray(v) && v.length === 2 ? (v as [number, number]) : null);
 
@@ -392,6 +401,50 @@ export const WIDGETS: Record<WidgetType, WidgetSpec> = {
       const count = typeof p.count === "number" ? p.count : 8;
       const start = typeof p.start === "number" ? p.start : 0;
       return typeof p.gap === "number" && (p.gap < start || p.gap >= start + count - 1) ? [`\`gap\` must be the number of a domino with another after it: ${start} to ${start + count - 2}`] : [];
+    },
+  },
+  "program-stepper": {
+    doc: `A small Lean program run one step at a time. Each call of the function is a node of a tree, drawn as it is entered and given its result when it returns: its arguments, the case of the definition it matched, and what it has become so far. With \`property\`, a statement about the function checked at every call; with \`proof\`, the induction proving it beside the tree, its case lit for the call selected: a base case is a leaf, a step case is a node whose induction hypothesis is the property at the call below it. Lean has computed every value shown and accepted the proof (check:content). Runs \`def\`s by cases on ℕ, Bool, lists and simple inductive types, up to ${MAX_NODES} calls.`,
+    params: {
+      program: { type: "text", required: true, doc: "The Lean definitions: `def`s by cases (`| [] => 0`) or by one body (`:= …`), and `inductive` types. Structural recursion only. A `theorem` here is left to Lean, for the proof." },
+      call: { type: "string", required: true, doc: "What to run, a function of the program applied to its arguments: `app [1, 2] [3]`, `mirror (.node .leaf 1 .leaf)`." },
+      follow: { type: "string[]", doc: "The functions whose calls are drawn, as `[rev, app]`. Default: the one `call` calls." },
+      property: { type: "string", doc: "A statement checked at each call of the function called (with `follow`, the first one it names), its variables that call's arguments in order, written as an exercise's statement is: `(xs ys : List ℕ) : len (app xs ys) = len xs + len ys`. It may fail at some calls, which are marked." },
+      proof: { type: "text", doc: "A proof of `property` by `induction x with`, one `| case … =>` per line, shown beside the tree. Lean must accept it." },
+      caption: { type: "string", doc: "One line shown under the stepper." },
+    },
+    examples: [
+      { program: LISTS, call: "len [5, 7, 9]", caption: "Step through it: each call waits for the one below it, then adds 1." },
+      {
+        program: LISTS,
+        call: "app [1, 2] [3]",
+        property: "(xs ys : List ℕ) : len (app xs ys) = len xs + len ys",
+        proof: "induction xs with\n| nil => simp [app, len]\n| cons x xs ih =>\n  simp [app, len, ih]\n  omega",
+        caption: "The call on [] is the base case, nil; each call on x :: xs is the step, cons, and its ih is the property at the call below it.",
+      },
+      {
+        program: `${LISTS}\n\ndef rev : List ℕ → List ℕ\n  | [] => []\n  | x :: xs => app (rev xs) [x]`,
+        call: "rev [1, 2, 3]",
+        follow: ["rev", "app"],
+        caption: "rev waits for the reverse of the rest, then app puts the first element at the end, one call at a time.",
+      },
+      {
+        program: "def total : List ℕ → ℕ\n  | [] => 0\n  | x :: xs => x + total xs\n\ndef sumAcc : List ℕ → ℕ → ℕ\n  | [], acc => acc\n  | x :: xs, acc => sumAcc xs (acc + x)",
+        call: "sumAcc [1, 2, 3] 0",
+        property: "(xs : List ℕ) (acc : ℕ) : sumAcc xs acc = total xs",
+        caption: "The plain statement holds where acc is 0 and fails at every call below: the accumulator has moved. The proof needs acc + total xs.",
+      },
+      {
+        program: "inductive BTree where\n  | leaf : BTree\n  | node : BTree → ℕ → BTree → BTree\n\ndef size : BTree → ℕ\n  | .leaf => 0\n  | .node l _ r => size l + 1 + size r\n\ndef mirror : BTree → BTree\n  | .leaf => .leaf\n  | .node l x r => .node (mirror r) x (mirror l)",
+        call: "mirror (.node (.node .leaf 1 .leaf) 2 .leaf)",
+        property: "(t : BTree) : size (mirror t) = size t",
+        proof: "induction t with\n| leaf => rfl\n| node l x r ihl ihr =>\n  simp [mirror, size, ihl, ihr]\n  omega",
+        caption: "A tree's node has two subtrees, so its case has two induction hypotheses, one for each call below it.",
+      },
+    ],
+    check: (p) => {
+      const s = readStepper(p);
+      return typeof s === "string" ? [s] : [];
     },
   },
   "square-of-sum": {

@@ -9,7 +9,7 @@ gives a bead's full brief, and the PR that closes a bead moves its row from
 Remaining to Done in this file. `.beads/issues.jsonl` is the exported copy of
 the beads that git tracks.
 
-Last updated 2026-12-01.
+Last updated 2026-12-02.
 
 ## Done
 
@@ -45,7 +45,8 @@ Landed in the first PR, the foundation slice:
   "The whole of rev" (`lii-dvy.10`) proves `app` associative, the two
   statements that specify reverse (one element, the reverse of a join),
   reversing twice as a consequence, and that any function meeting the two
-  is `rev`. Not yet: the program stepper.
+  is `rev`. The program stepper came later (below); no lesson of the
+  track uses it yet.
 - Level 3 written (`lii-dvy.5`): "The real numbers", "Identities",
   "Solving equations", "Inequalities", "Chains", "Absolute value and
   distance", "Functions, increasing and bounded", and on the Lean track
@@ -429,6 +430,27 @@ Landed in the first PR, the foundation slice:
   given nothing, they still end on it. Level 2's Even and Level 4's
   functions no longer hear about sets, held to Lean's real messages in
   `web/server/lean.test.ts`.
+- Program stepper (`lii-53v.4`), widget `program-stepper`: a small Lean
+  program run a step at a time, each call a node of a tree, entered and
+  then given its result, with the case it matched lit in the program and
+  what it has become so far; back, forward, start, end and the arrow keys.
+  With `property`, a statement checked at every call, both sides' values
+  shown and a failure marked; with `proof`, the induction beside the tree,
+  the selected call's case lit, a base case a leaf and a step case a node
+  whose induction hypotheses link to the calls below it (two for a tree).
+  The trace comes from a small evaluator (`web/shared/stepper.ts`), not
+  from Lean's `#eval`: it steps with no round trip and runs no Lean in the
+  learner's document. It reads `def`s by cases or by one body on ℕ, Bool,
+  lists and the program's own inductive types (structural recursion, Lean's
+  ℕ arithmetic, first matching case), holds every argument and result to
+  the declared types, and refuses anything else. Lean decides what it
+  shows: `npm run check:content` and `web/server/contentcheck.test.ts`
+  have Lean accept every drawn call's value (`rfl`), the property or its
+  negation at every call (`decide`) and the proof, with no `sorry`. Five
+  Gallery examples: len, append with its length proof, reverse following
+  rev and app, an accumulator whose plain statement fails below the top,
+  and a tree's mirror. The trace's nodes have a kind ("call"), so a loop
+  with its state and invariant can be added for Level 7.
 - The owner's own tailnet (`lii-pnz`): with `LEAN_PUBLIC_HOST` set, Vite's
   `allowedHosts` and `localHost()` also accept that Tailscale name; unset,
   only localhost, as before. Under that name a request must come from an
@@ -608,8 +630,8 @@ Landed in the first PR, the foundation slice:
   sum; and a link to the Playground. What is on offer is data in
   `web/shared/lab.ts`; tests hold it to the curriculum (every move has an
   example), to the registry, and to Lean (every example is accepted). The
-  Tutor is told the page and the example open. Not yet, with its own
-  bead: the program stepper (`lii-53v.4`).
+  Tutor is told the page and the example open. The program stepper
+  (`lii-53v.4`) is in the Gallery, not among the Lab's explorers.
 - Famous Proofs gallery (`lii-kqz.2`, `#/lab/famous`): five classic proofs
   from `content/gallery.yaml` (the square root of 2 is irrational, there are
   infinitely many primes, Cantor's diagonal argument, the odd numbers add up
@@ -860,10 +882,4 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-1 bead in 1 area. "Needs" lists beads that must land first.
-
-### Widgets (epic `lii-53v`)
-
-| Bead | Title | P | Needs |
-|---|---|---|---|
-| `lii-53v.4` | Program stepper | 3 | |
+None. The epics `lii-53v`, `lii-dvy` and `lii-dvy.12` are left open only until their last children close.

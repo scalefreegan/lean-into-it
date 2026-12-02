@@ -1,0 +1,1031 @@
+// The program stepper's evaluator (widget `program-stepper`, lii-53v.4).
+//
+// A small interpreter for the Lean the programs track writes: definitions by
+// cases (`| [] => 0` / `| x :: xs => …`) or by one body, on ℕ, Bool, lists
+// and simple inductive types, with if-then-else, + - * / % ^ ++ :: and the
+// comparisons. It runs a call and keeps a trace: every call of a followed
+// function is a node of a tree, entered and left in order, so the widget can
+// step forward and back through it.
+//
+// Why an evaluator and not Lean's own #eval: the widget steps with no round
+// trip to Lean, in lessons, the Gallery and the Lab alike, and runs no Lean
+// in the learner's document. Lean still decides what is shown:
+// `stepperLean` writes every drawn call's value, the property at every node
+// and the induction proof beside the tree as Lean, and check:content and
+// lean.test.ts have Lean accept it. An evaluator that disagreed with Lean
+// would fail there, not in front of a learner.
+//
+// The trace leaves room for loops (Level 7): a node has a `kind`, "call"
+// today; a loop would be a node of its own kind whose steps carry the state
+// and the invariant at each pass, with no change to how steps are walked.
+
+export type Value = number | boolean | readonly Value[] | Ctor;
+export interface Ctor {
+  type: string;
+  ctor: string;
+  args: readonly Value[];
+}
+
+// ---------------------------------------------------------------- tokens
+
+interface Tok {
+  kind: "num" | "id" | "sym";
+  text: string;
+}
+
+const SYMBOLS = ["=>", ":=", "::", "++", "->", "<=", ">=", "==", "!=", "&&", "||", "(", ")", "[", "]", ",", "|", ":", "+", "-", "*", "/", "%", "^", "=", "≠", "<", "≤", ">", "≥", "→", "∧", "∨", "¬", "!"];
+const KEYWORDS = new Set(["if", "then", "else", "def", "inductive", "where", "match", "with", "fun", "let", "do", "theorem", "lemma", "deriving"]);
+
+class StepperError extends Error {}
+const fail = (message: string): never => {
+  throw new StepperError(message);
+};
+
+function lex(text: string): Tok[] {
+  const out: Tok[] = [];
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i]!;
+    if (/\s/.test(c)) {
+      i++;
+      continue;
+    }
+    const num = /^\d+/.exec(text.slice(i));
+    if (num) {
+      out.push({ kind: "num", text: num[0] });
+      i += num[0].length;
+      continue;
+    }
+    // A name, perhaps dotted (`BTree.node`), or a constructor written `.node`.
+    const id = /^\.?[\p{L}_][\p{L}\p{N}_'!?]*(?:\.[\p{L}_][\p{L}\p{N}_'!?]*)*/u.exec(text.slice(i));
+    if (id) {
+      out.push({ kind: "id", text: id[0] });
+      i += id[0].length;
+      continue;
+    }
+    const sym = SYMBOLS.find((s) => text.startsWith(s, i));
+    if (!sym) fail(`cannot read \`${c}\``);
+    out.push({ kind: "sym", text: sym! });
+    i += sym!.length;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- expressions
+
+export type Expr =
+  | { k: "num"; n: number }
+  | { k: "bool"; b: boolean }
+  | { k: "var"; name: string }
+  | { k: "list"; items: Expr[] }
+  | { k: "app"; fn: string; args: Expr[] }
+  | { k: "bin"; op: string; l: Expr; r: Expr }
+  | { k: "not"; e: Expr }
+  | { k: "if"; c: Expr; t: Expr; e: Expr };
+
+/** Lean's binding powers: [left, right]. Left-associative ops bind their right side one tighter. */
+const INFIX: Record<string, [number, number]> = {
+  "||": [30, 31],
+  "∨": [30, 30],
+  "&&": [35, 36],
+  "∧": [35, 35],
+  "=": [50, 51],
+  "≠": [50, 51],
+  "==": [50, 51],
+  "!=": [50, 51],
+  "<": [50, 51],
+  "≤": [50, 51],
+  "<=": [50, 51],
+  ">": [50, 51],
+  "≥": [50, 51],
+  ">=": [50, 51],
+  "++": [65, 66],
+  "+": [65, 66],
+  "-": [65, 66],
+  "::": [67, 67],
+  "*": [70, 71],
+  "/": [70, 71],
+  "%": [70, 71],
+  "^": [75, 75],
+};
+const SAME: Record<string, string> = { "<=": "≤", ">=": "≥", "!=": "≠", "==": "=" };
+
+class Parser {
+  i = 0;
+  toks: Tok[];
+  constructor(toks: Tok[]) {
+    this.toks = toks;
+  }
+  peek(): Tok | undefined {
+    return this.toks[this.i];
+  }
+  is(text: string): boolean {
+    const t = this.peek();
+    return !!t && t.text === text && (t.kind === "sym" || KEYWORDS.has(text));
+  }
+  take(text: string): void {
+    if (!this.is(text)) fail(`expected \`${text}\`${this.peek() ? ` before \`${this.peek()!.text}\`` : " at the end"}`);
+    this.i++;
+  }
+  done(): boolean {
+    return this.i >= this.toks.length;
+  }
+
+  expr(min = 0): Expr {
+    let left: Expr;
+    if (this.is("if")) {
+      this.i++;
+      const c = this.expr();
+      this.take("then");
+      const t = this.expr();
+      this.take("else");
+      return { k: "if", c, t, e: this.expr() };
+    } else if (this.is("¬") || this.is("!")) {
+      this.i++;
+      left = { k: "not", e: this.expr(40) };
+    } else left = this.application();
+    for (;;) {
+      const t = this.peek();
+      if (!t || t.kind !== "sym" || !INFIX[t.text]) break;
+      const [lbp, rbp] = INFIX[t.text]!;
+      if (lbp < min) break;
+      this.i++;
+      const op = SAME[t.text] ?? t.text;
+      left = { k: "bin", op, l: left, r: this.expr(rbp) };
+    }
+    return left;
+  }
+
+  startsPrimary(): boolean {
+    const t = this.peek();
+    if (!t) return false;
+    if (t.kind === "num") return true;
+    if (t.kind === "id") return !KEYWORDS.has(t.text);
+    return t.text === "(" || t.text === "[";
+  }
+
+  application(): Expr {
+    const head = this.primary();
+    if (head.k !== "var") return head;
+    const args: Expr[] = [];
+    while (this.startsPrimary()) args.push(this.primary());
+    return args.length ? { k: "app", fn: head.name, args } : head;
+  }
+
+  primary(): Expr {
+    const t = this.peek();
+    if (!t) return fail("an expression ends too early");
+    if (t.kind === "num") {
+      this.i++;
+      return { k: "num", n: Number(t.text) };
+    }
+    if (t.kind === "id" && !KEYWORDS.has(t.text)) {
+      this.i++;
+      if (t.text === "true" || t.text === "false") return { k: "bool", b: t.text === "true" };
+      return { k: "var", name: t.text };
+    }
+    if (t.text === "(") {
+      this.i++;
+      const e = this.expr();
+      this.take(")");
+      return e;
+    }
+    if (t.text === "[") {
+      this.i++;
+      const items: Expr[] = [];
+      if (!this.is("]")) {
+        items.push(this.expr());
+        while (this.is(",")) {
+          this.i++;
+          items.push(this.expr());
+        }
+      }
+      this.take("]");
+      return { k: "list", items };
+    }
+    return fail(`\`${t.text}\` cannot start an expression here`);
+  }
+}
+
+/** An expression in the stepper's Lean. */
+export function parseExpr(text: string): Expr {
+  const p = new Parser(lex(text));
+  const e = p.expr();
+  if (!p.done()) fail(`unexpected \`${p.peek()!.text}\``);
+  return e;
+}
+
+// ---------------------------------------------------------------- program
+
+type Pat =
+  | { k: "any" }
+  | { k: "var"; name: string }
+  | { k: "num"; n: number }
+  | { k: "succ"; p: Pat; plus: number }
+  | { k: "bool"; b: boolean }
+  | { k: "nil" }
+  | { k: "cons"; h: Pat; t: Pat }
+  | { k: "ctor"; ctor: CtorInfo; args: Pat[] };
+
+export interface Case {
+  /** The patterns as written, for display: `x :: xs, ys`. */
+  text: string;
+  pats: Pat[];
+  rhs: Expr;
+  /** The program line it starts on (0-based). */
+  line: number;
+}
+
+export interface Def {
+  name: string;
+  /** Names of the binders before the colon, then one argument per arrow. */
+  params: string[];
+  arity: number;
+  /** Each argument's type, then the result's, as written. */
+  types: string[];
+  result: string;
+  cases: Case[] | null;
+  body: Expr | null;
+  line: number;
+}
+
+interface CtorInfo {
+  type: string;
+  name: string;
+  /** Each field's type, as written. */
+  fields: string[];
+}
+
+export interface Program {
+  defs: Map<string, Def>;
+  /** Constructors by `Type.name`. */
+  ctors: Map<string, CtorInfo>;
+  /** Inductive type name → its constructors in order. */
+  types: Map<string, CtorInfo[]>;
+}
+
+/** Lean text with comments blanked, line breaks kept. */
+function uncommented(text: string): string {
+  let out = "";
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const two = text.slice(i, i + 2);
+    if (two === "/-") {
+      depth++;
+      i++;
+    } else if (depth && two === "-/") {
+      depth--;
+      i++;
+    } else if (!depth && two === "--") while (i + 1 < text.length && text[i + 1] !== "\n") i++;
+    else if (!depth || text[i] === "\n") out += text[i];
+  }
+  return out;
+}
+
+/** Split at commas not inside brackets. */
+function topSplit(toks: Tok[], sep: string): Tok[][] {
+  const parts: Tok[][] = [[]];
+  let depth = 0;
+  for (const t of toks) {
+    if (t.kind === "sym" && (t.text === "(" || t.text === "[")) depth++;
+    if (t.kind === "sym" && (t.text === ")" || t.text === "]")) depth--;
+    if (depth === 0 && t.kind === "sym" && t.text === sep) parts.push([]);
+    else parts[parts.length - 1]!.push(t);
+  }
+  return parts;
+}
+
+const text = (toks: Tok[]) => toks.map((t) => t.text).join(" ").replace(/\( /g, "(").replace(/ \)/g, ")").replace(/\[ /g, "[").replace(/ \]/g, "]").replace(/ ,/g, ",");
+
+/** `(a b : T) (c : U)` → names and types, in order. Reads from p.i while a `(` comes. */
+function binders(p: Parser): { name: string; type: string }[] {
+  const out: { name: string; type: string }[] = [];
+  while (p.is("(")) {
+    p.i++;
+    const names: string[] = [];
+    while (p.peek()?.kind === "id" && !p.is(":")) names.push(p.toks[p.i++]!.text);
+    p.take(":");
+    const start = p.i;
+    let depth = 0;
+    while (!p.done() && !(depth === 0 && p.is(")"))) {
+      if (p.is("(")) depth++;
+      if (p.is(")")) depth--;
+      p.i++;
+    }
+    const type = text(p.toks.slice(start, p.i));
+    p.take(")");
+    if (!names.length) fail("a binder `( : T)` with no name");
+    for (const name of names) out.push({ name, type });
+  }
+  return out;
+}
+
+/** The types an arrow type takes, in order: `List ℕ → ℕ → ℕ` takes two. */
+function arrowArgs(toks: Tok[]): string[] {
+  const parts = topSplit(
+    toks.map((t) => (t.text === "->" ? { ...t, text: "→" } : t)),
+    "→",
+  );
+  return parts.slice(0, -1).map(text);
+}
+
+/** The program's declarations: each starts on a line with no indentation. */
+function declarations(source: string): { text: string; line: number }[] {
+  const lines = uncommented(source).split("\n");
+  const out: { text: string; line: number }[] = [];
+  for (const [n, raw] of lines.entries()) {
+    if (!raw.trim()) {
+      if (out.length) out[out.length - 1]!.text += "\n";
+      continue;
+    }
+    const top = !/^\s/.test(raw) && !/^(deriving|termination_by|decreasing_by)\b/.test(raw) && !raw.startsWith("|");
+    if (top && !(out.length && /^@\[[^\]]*\]\s*$/.test(out[out.length - 1]!.text.trim()))) out.push({ text: raw, line: n });
+    else if (out.length) out[out.length - 1]!.text += "\n" + raw;
+    else fail("the program must start with a declaration (`def` or `inductive`) at the start of a line");
+  }
+  return out;
+}
+
+/** Read a program: its `def`s and `inductive`s. A `theorem` or `lemma` is
+ *  left for Lean (it may be what the shown proof uses) and not run. */
+export function parseProgram(source: string): Program {
+  const program: Program = { defs: new Map(), ctors: new Map(), types: new Map() };
+  const defs: { name: string; header: Tok[]; caseLines: { text: string; line: number }[]; body: Tok[] | null; line: number }[] = [];
+  for (const decl of declarations(source)) {
+    // An attribute (`@[simp]`) changes nothing the stepper runs.
+    const attribute = /^@\[[^\]]*\]\s*/.exec(decl.text)?.[0] ?? "";
+    const lines = decl.text.slice(attribute.length).split("\n");
+    const line0 = decl.line + (attribute.match(/\n/g)?.length ?? 0);
+    const first = lines[0]!.trim();
+    const keyword = /^[a-z_]+/.exec(first)?.[0] ?? "";
+    if (keyword === "theorem" || keyword === "lemma") continue;
+    if (lines.some((l) => /^\s*(termination_by|decreasing_by)\b/.test(l))) fail("the stepper runs structural recursion only: no `termination_by` or `decreasing_by`");
+    if (keyword === "inductive") {
+      const m = /^inductive\s+([\p{L}_][\p{L}\p{N}_']*)\s*(?::\s*Type\s*)?(?:where)?\s*$/u.exec(first);
+      if (!m) fail(`cannot read \`${first}\`: write \`inductive Name where\`, then one \`| ctor …\` line per constructor`);
+      const type = m![1]!;
+      if (program.types.has(type) || program.defs.has(type)) fail(`\`${type}\` is declared twice`);
+      const ctors: CtorInfo[] = [];
+      for (const line of lines.slice(1)) {
+        const t = line.trim();
+        if (!t || /^deriving\b/.test(t)) continue;
+        if (!t.startsWith("|")) fail(`in \`${type}\`, cannot read \`${t}\``);
+        const p = new Parser(lex(t.slice(1)));
+        const name = p.peek();
+        if (name?.kind !== "id") fail(`in \`${type}\`, a constructor needs a name: \`${t}\``);
+        p.i++;
+        const fields = binders(p).map((b) => b.type);
+        if (p.is(":")) {
+          p.i++;
+          const rest = p.toks.slice(p.i);
+          fields.push(...arrowArgs(rest));
+          const result = text(rest).split("→").pop()!.trim();
+          if (result !== type) fail(`the constructor \`${name!.text}\` must make a \`${type}\`, not \`${result}\``);
+        } else if (!p.done()) fail(`in \`${type}\`, cannot read \`${t}\``);
+        const info = { type, name: name!.text, fields };
+        ctors.push(info);
+        program.ctors.set(`${type}.${info.name}`, info);
+      }
+      if (!ctors.length) fail(`\`${type}\` has no constructors`);
+      program.types.set(type, ctors);
+      continue;
+    }
+    if (keyword !== "def") fail(`the stepper runs \`def\` and \`inductive\` only, not \`${first.split(/\s/)[0]}\``);
+    // The header runs up to `:=`, or up to the first `|` line.
+    const caseAt = lines.findIndex((l, i) => i > 0 && l.trim().startsWith("|"));
+    const headerText = (caseAt < 0 ? lines : lines.slice(0, caseAt)).join("\n");
+    const toks = lex(headerText);
+    const assign = toks.findIndex((t) => t.text === ":=");
+    const header = assign < 0 ? toks : toks.slice(0, assign);
+    const body = assign < 0 ? null : toks.slice(assign + 1);
+    if ((caseAt < 0) === (body === null)) fail(`\`${first}\`: a definition is either \`:= body\` or a list of \`| cases => …\`, one of the two`);
+    const caseLines: { text: string; line: number }[] = [];
+    if (caseAt >= 0)
+      for (const [i, l] of lines.slice(caseAt).entries()) {
+        if (l.trim().startsWith("|")) caseLines.push({ text: l.trim().slice(1), line: line0 + caseAt + i });
+        else if (l.trim()) caseLines[caseLines.length - 1]!.text += " " + l.trim();
+      }
+    const name = header[1]?.text;
+    if (!name || header[1]!.kind !== "id") fail(`\`${first}\`: \`def\` needs a name`);
+    defs.push({ name: name!, header: header.slice(2), caseLines, body, line: line0 });
+  }
+  // Signatures first, so a case may name a function defined below it.
+  for (const d of defs) {
+    if (program.defs.has(d.name) || program.types.has(d.name)) fail(`\`${d.name}\` is declared twice`);
+    const p = new Parser(d.header);
+    const bound = binders(p);
+    const named = bound.map((b) => b.name);
+    p.take(":");
+    const after = p.toks.slice(p.i);
+    const arrowTypes = arrowArgs(after);
+    const arrows = arrowTypes.length;
+    if (d.body && arrows) fail(`\`${d.name}\`: with \`:=\` its arguments are named before the colon, as \`(xs : List ℕ)\``);
+    const result = text(topSplit(after.map((t) => (t.text === "->" ? { ...t, text: "→" } : t)), "→").pop()!);
+    program.defs.set(d.name, { name: d.name, params: named, arity: named.length + arrows, types: [...bound.map((b) => b.type), ...arrowTypes], result, cases: null, body: null, line: d.line });
+  }
+  for (const def of program.defs.values())
+    for (const type of [...def.types, def.result])
+      if (!knownType(program, type)) fail(`\`${def.name}\`: the stepper runs ℕ, Bool, lists and the program's own inductive types, not \`${type}\``);
+  for (const d of defs) {
+    const def = program.defs.get(d.name)!;
+    if (d.body) {
+      def.body = parseExpr(text(d.body));
+      continue;
+    }
+    const arrows = def.arity - def.params.length;
+    def.cases = d.caseLines.map(({ text: t, line }) => {
+      const toks = lex(t);
+      const arrow = toks.findIndex((x) => x.text === "=>");
+      if (arrow < 0) fail(`\`${d.name}\`: a case needs \`=>\`: \`| ${t}\``);
+      const pats = topSplit(toks.slice(0, arrow), ",");
+      if (pats.length !== arrows) fail(`\`${d.name}\` takes ${arrows} argument${arrows === 1 ? "" : "s"} by cases, and \`| ${text(toks.slice(0, arrow))}\` has ${pats.length}`);
+      return { text: text(toks.slice(0, arrow)), pats: pats.map((q) => toPattern(program, parseExpr(text(q)))), rhs: parseExpr(text(toks.slice(arrow + 1))), line };
+    });
+  }
+  return program;
+}
+
+/** A type as written, without the brackets round it. */
+const bare = (type: string): string => {
+  const t = type.replace(/\s+/g, " ").trim();
+  return /^\(.*\)$/.test(t) ? bare(t.slice(1, -1)) : t;
+};
+
+function knownType(program: Program, type: string): boolean {
+  const t = bare(type);
+  if (/^(ℕ|Nat|Bool)$/.test(t)) return true;
+  const list = /^List (.+)$/.exec(t);
+  return list ? knownType(program, list[1]!) : program.types.has(t);
+}
+
+/** Whether a value is one of the type: the evaluator has no types of its own, so each call's arguments and result are held to the definition's. */
+function conforms(type: string, v: Value): boolean {
+  const t = bare(type);
+  if (/^(ℕ|Nat)$/.test(t)) return typeof v === "number";
+  if (t === "Bool") return typeof v === "boolean";
+  const list = /^List (.+)$/.exec(t);
+  if (list) return Array.isArray(v) && v.every((x) => conforms(list[1]!, x));
+  return typeof v === "object" && !Array.isArray(v) && (v as Ctor).type === t;
+}
+
+function ctorOf(program: Program, name: string): CtorInfo | null {
+  if (name.startsWith(".")) {
+    const all = [...program.ctors.values()].filter((c) => c.name === name.slice(1));
+    if (all.length > 1) fail(`\`${name}\` could be a constructor of ${all.map((c) => c.type).join(" or ")}: write \`${all[0]!.type}${name}\``);
+    if (!all.length) fail(`no constructor \`${name}\``);
+    return all[0]!;
+  }
+  return program.ctors.get(name) ?? null;
+}
+
+function toPattern(program: Program, e: Expr): Pat {
+  switch (e.k) {
+    case "num":
+      return { k: "num", n: e.n };
+    case "bool":
+      return { k: "bool", b: e.b };
+    case "var": {
+      if (e.name === "_") return { k: "any" };
+      const c = e.name.includes(".") ? ctorOf(program, e.name) : null;
+      if (c) {
+        if (c.fields.length) fail(`the pattern \`${e.name}\` needs its ${c.fields.length} fields`);
+        return { k: "ctor", ctor: c, args: [] };
+      }
+      if (e.name.includes(".")) fail(`no constructor \`${e.name}\``);
+      return { k: "var", name: e.name };
+    }
+    case "list":
+      return e.items.reduceRight<Pat>((t, h) => ({ k: "cons", h: toPattern(program, h), t }), { k: "nil" });
+    case "bin":
+      if (e.op === "::") return { k: "cons", h: toPattern(program, e.l), t: toPattern(program, e.r) };
+      if (e.op === "+" && e.r.k === "num") return { k: "succ", p: toPattern(program, e.l), plus: e.r.n };
+      break;
+    case "app": {
+      const c = ctorOf(program, e.fn);
+      if (!c) break;
+      if (c.fields.length !== e.args.length) fail(`the pattern \`${e.fn}\` needs ${c.fields.length} fields, not ${e.args.length}`);
+      return { k: "ctor", ctor: c, args: e.args.map((a) => toPattern(program, a)) };
+    }
+  }
+  return fail(`\`${showExpr(e)}\` is not a pattern the stepper reads`);
+}
+
+function match(p: Pat, v: Value, out: [string, Value][]): boolean {
+  switch (p.k) {
+    case "any":
+      return true;
+    case "var":
+      out.push([p.name, v]);
+      return true;
+    case "num":
+      return v === p.n;
+    case "succ":
+      return typeof v === "number" && v >= p.plus && match(p.p, v - p.plus, out);
+    case "bool":
+      return v === p.b;
+    case "nil":
+      return Array.isArray(v) && v.length === 0;
+    case "cons":
+      return Array.isArray(v) && v.length > 0 && match(p.h, v[0]!, out) && match(p.t, v.slice(1), out);
+    case "ctor": {
+      if (!isCtor(v) || v.type !== p.ctor.type || v.ctor !== p.ctor.name) return false;
+      return p.args.every((a, i) => match(a, v.args[i]!, out));
+    }
+  }
+}
+
+// ---------------------------------------------------------------- values
+
+const isCtor = (v: Value): v is Ctor => typeof v === "object" && !Array.isArray(v);
+
+export function sameValue(a: Value, b: Value): boolean {
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => sameValue(x, b[i]!));
+  if (isCtor(a)) return isCtor(b) && !Array.isArray(b) && a.type === b.type && a.ctor === b.ctor && a.args.every((x, i) => sameValue(x, b.args[i]!));
+  return a === b;
+}
+
+/** A value as Lean would write it: `[1, 2]`, `.node .leaf 1 .leaf`, or with
+ *  `lean`, in full (`BTree.node BTree.leaf 1 BTree.leaf`), for Lean to read. */
+export function showValue(v: Value, lean = false, nested = false): string {
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  if (Array.isArray(v)) return `[${v.map((x) => showValue(x, lean)).join(", ")}]`;
+  const c = v as Ctor;
+  const head = lean ? `${c.type}.${c.ctor}` : `.${c.ctor}`;
+  if (!c.args.length) return head;
+  const s = `${head} ${c.args.map((a) => showValue(a, lean, true)).join(" ")}`;
+  return nested ? `(${s})` : s;
+}
+
+/** The constructor a value is made with, by the name an induction's case uses. */
+export function caseName(v: Value): string {
+  if (typeof v === "number") return v === 0 ? "zero" : "succ";
+  if (typeof v === "boolean") return String(v);
+  if (Array.isArray(v)) return v.length ? "cons" : "nil";
+  return (v as Ctor).ctor;
+}
+
+// ---------------------------------------------------------------- showing expressions
+
+const PREC: Record<string, number> = Object.fromEntries(Object.entries(INFIX).map(([op, [l]]) => [op, l]));
+
+/** An expression as Lean text, with variables replaced by values from `env`
+ *  and the calls in `fill` by what they came to. */
+export function showExpr(e: Expr, env?: ReadonlyMap<string, Value>, fill?: (e: Expr) => Value | undefined, min = 0): string {
+  const filled = fill?.(e);
+  if (filled !== undefined) return wrapValue(filled, min);
+  const go = (x: Expr, m: number) => showExpr(x, env, fill, m);
+  switch (e.k) {
+    case "num":
+      return String(e.n);
+    case "bool":
+      return String(e.b);
+    case "var":
+      return env?.has(e.name) ? wrapValue(env.get(e.name)!, min) : e.name;
+    case "list":
+      return `[${e.items.map((x) => go(x, 0)).join(", ")}]`;
+    case "app": {
+      const s = `${e.fn} ${e.args.map((a) => go(a, 1024)).join(" ")}`;
+      return min > 1000 ? `(${s})` : s;
+    }
+    case "not": {
+      const s = `¬${go(e.e, 40)}`;
+      return min > 40 ? `(${s})` : s;
+    }
+    case "if": {
+      const s = `if ${go(e.c, 0)} then ${go(e.t, 0)} else ${go(e.e, 0)}`;
+      return min > 0 ? `(${s})` : s;
+    }
+    case "bin": {
+      const [l, r] = INFIX[e.op]!;
+      const s = `${go(e.l, l === r ? l + 1 : l)} ${e.op} ${go(e.r, r)}`;
+      return min > PREC[e.op]! ? `(${s})` : s;
+    }
+  }
+}
+
+function wrapValue(v: Value, min: number): string {
+  const s = showValue(v);
+  return min > 1000 && isCtor(v) && v.args.length ? `(${s})` : s;
+}
+
+// ---------------------------------------------------------------- running
+
+/** A call of a followed function: one node of the tree. */
+export interface CallNode {
+  id: number;
+  kind: "call";
+  fn: string;
+  args: Value[];
+  parent: number | null;
+  children: number[];
+  /** Which case of the definition matched, or null for a definition by one body. */
+  case: number | null;
+  /** The program line the matched case (or the definition) is on, 0-based. */
+  line: number;
+  /** The names the case's patterns gave, with their values. */
+  bindings: [string, Value][];
+  /** What the call becomes: the case's right-hand side. */
+  rhs: Expr;
+  /** The calls inside `rhs` that became children, by their place in it. */
+  filled: Map<Expr, number>;
+  result?: Value;
+}
+
+export type TraceNode = CallNode;
+
+export interface Step {
+  at: "enter" | "exit";
+  node: number;
+}
+
+export interface Trace {
+  program: Program;
+  nodes: TraceNode[];
+  steps: Step[];
+  value: Value;
+  /** The functions drawn as nodes. The property is about the first. */
+  follow: string[];
+}
+
+/** At most this many calls are drawn. */
+export const MAX_NODES = 40;
+/** Work done (every call, drawn or not) before the stepper gives up. */
+const BUDGET = 20000;
+const DEPTH = 300;
+
+interface Run {
+  program: Program;
+  follow: Set<string>;
+  nodes: CallNode[];
+  steps: Step[];
+  work: number;
+  depth: number;
+  /** Only the property's evaluation runs untraced. */
+  traced: boolean;
+}
+
+function call(run: Run, def: Def, args: Value[], parent: CallNode | null, site: Expr | null): Value {
+  if (++run.work > BUDGET) fail(`the call takes more than ${BUDGET} steps; give it a smaller input`);
+  if (++run.depth > DEPTH) fail(`the calls nest more than ${DEPTH} deep; give it a smaller input`);
+  for (const [i, a] of args.entries()) if (!conforms(def.types[i]!, a)) fail(`\`${def.name}\` takes a \`${def.types[i]}\` there, and is given \`${showValue(a)}\``);
+  try {
+    let rhs: Expr;
+    let line = def.line;
+    let index: number | null = null;
+    const bindings: [string, Value][] = def.params.map((n, i) => [n, args[i]!]);
+    if (def.cases) {
+      const rest = args.slice(def.params.length);
+      index = def.cases.findIndex((c) => {
+        const got: [string, Value][] = [];
+        if (!c.pats.every((p, i) => match(p, rest[i]!, got))) return false;
+        bindings.push(...got);
+        return true;
+      });
+      if (index < 0) fail(`no case of \`${def.name}\` matches \`${def.name} ${args.map((a) => wrapValue(a, 1024)).join(" ")}\``);
+      rhs = def.cases[index]!.rhs;
+      line = def.cases[index]!.line;
+    } else rhs = def.body!;
+    const drawn = run.traced && run.follow.has(def.name);
+    let node: CallNode | null = null;
+    if (drawn) {
+      if (run.nodes.length >= MAX_NODES) fail(`the call makes more than ${MAX_NODES} calls to draw; give it a smaller input, or follow fewer functions`);
+      node = { id: run.nodes.length, kind: "call", fn: def.name, args, parent: parent?.id ?? null, children: [], case: index, line, bindings, rhs, filled: new Map() };
+      run.nodes.push(node);
+      if (parent) {
+        parent.children.push(node.id);
+        if (site) parent.filled.set(site, node.id);
+      }
+      run.steps.push({ at: "enter", node: node.id });
+    }
+    const value = evaluate(run, rhs, new Map(bindings), node ?? parent, node !== null);
+    if (!conforms(def.result, value)) fail(`\`${def.name}\` is declared to give a \`${def.result}\`, and gives \`${showValue(value)}\``);
+    if (node) {
+      node.result = value;
+      run.steps.push({ at: "exit", node: node.id });
+    }
+    return value;
+  } finally {
+    run.depth--;
+  }
+}
+
+const nat = (v: Value, op: string): number => (typeof v === "number" ? v : fail(`\`${op}\` needs numbers, and got \`${showValue(v)}\``));
+const truth = (v: Value, what: string): boolean => (typeof v === "boolean" ? v : fail(`${what} needs true or false, and got \`${showValue(v)}\``));
+const safe = (n: number): number => (Number.isSafeInteger(n) ? n : fail("a number grew too large to show"));
+
+/** `own`: this expression is the node's own right-hand side (not inside another function's body), so its calls are recorded as its children's places. */
+function evaluate(run: Run, e: Expr, env: Map<string, Value>, node: CallNode | null, own: boolean): Value {
+  const ev = (x: Expr) => evaluate(run, x, env, node, own);
+  switch (e.k) {
+    case "num":
+      return e.n;
+    case "bool":
+      return e.b;
+    case "list":
+      return e.items.map(ev);
+    case "var": {
+      if (env.has(e.name)) return env.get(e.name)!;
+      const def = run.program.defs.get(e.name);
+      if (def && def.arity === 0) return call(run, def, [], node, own ? e : null);
+      const c = e.name.includes(".") ? ctorOf(run.program, e.name) : null;
+      if (c && !c.fields.length) return { type: c.type, ctor: c.name, args: [] };
+      return fail(def ? `\`${e.name}\` needs ${def.arity} argument${def.arity === 1 ? "" : "s"}` : `\`${e.name}\` is not defined`);
+    }
+    case "app": {
+      const args = e.args.map(ev);
+      const def = run.program.defs.get(e.fn);
+      if (def) {
+        if (args.length !== def.arity) fail(`\`${e.fn}\` takes ${def.arity} argument${def.arity === 1 ? "" : "s"}, and is given ${args.length}`);
+        return call(run, def, args, node, own ? e : null);
+      }
+      const c = e.fn.includes(".") ? ctorOf(run.program, e.fn) : null;
+      if (c) {
+        if (args.length !== c.fields.length) fail(`\`${e.fn}\` takes ${c.fields.length} fields, and is given ${args.length}`);
+        return { type: c.type, ctor: c.name, args };
+      }
+      return fail(env.has(e.fn) ? `\`${e.fn}\` is a value, not a function` : `\`${e.fn}\` is not defined`);
+    }
+    case "not":
+      return !truth(ev(e.e), "`¬`");
+    case "if":
+      return truth(ev(e.c), "`if`") ? ev(e.t) : ev(e.e);
+    case "bin": {
+      if (e.op === "&&" || e.op === "∧") return truth(ev(e.l), `\`${e.op}\``) && truth(ev(e.r), `\`${e.op}\``);
+      if (e.op === "||" || e.op === "∨") return truth(ev(e.l), `\`${e.op}\``) || truth(ev(e.r), `\`${e.op}\``);
+      const l = ev(e.l);
+      const r = ev(e.r);
+      switch (e.op) {
+        case "=":
+          return sameValue(l, r);
+        case "≠":
+          return !sameValue(l, r);
+        case "::":
+          return Array.isArray(r) ? [l, ...r] : fail(`\`::\` puts an element on a list, and \`${showValue(r)}\` is not one`);
+        case "++":
+          return Array.isArray(l) && Array.isArray(r) ? [...l, ...r] : fail("`++` joins two lists");
+        case "+":
+          return safe(nat(l, "+") + nat(r, "+"));
+        // ℕ's subtraction stops at 0, its division rounds down and a division by 0 is 0, as in Lean.
+        case "-":
+          return Math.max(0, nat(l, "-") - nat(r, "-"));
+        case "*":
+          return safe(nat(l, "*") * nat(r, "*"));
+        case "/":
+          return nat(r, "/") === 0 ? 0 : Math.floor(nat(l, "/") / (r as number));
+        case "%":
+          return nat(r, "%") === 0 ? nat(l, "%") : nat(l, "%") % (r as number);
+        case "^":
+          return safe(nat(l, "^") ** nat(r, "^"));
+        case "<":
+          return nat(l, "<") < nat(r, "<");
+        case "≤":
+          return nat(l, "≤") <= nat(r, "≤");
+        case ">":
+          return nat(l, ">") > nat(r, ">");
+        case "≥":
+          return nat(l, "≥") >= nat(r, "≥");
+      }
+      return fail(`\`${e.op}\` is not something the stepper runs`);
+    }
+  }
+}
+
+/** Run `call` in `program`, drawing the calls of `follow` (default: the function called). */
+export function trace(program: Program, callText: string, follow?: readonly string[]): Trace {
+  const e = parseExpr(callText);
+  if (e.k !== "app" || !program.defs.has(e.fn)) fail(`\`call\` must be a function of the program applied to its arguments: \`${callText}\``);
+  const head = (e as { fn: string }).fn;
+  const names = follow?.length ? [...follow] : [head];
+  for (const f of names) if (!program.defs.has(f)) fail(`\`follow\`: \`${f}\` is not a function of the program`);
+  const run: Run = { program, follow: new Set(names), nodes: [], steps: [], work: 0, depth: 0, traced: true };
+  const value = evaluate(run, e, new Map(), null, false);
+  if (!run.nodes.length) fail(`\`${callText}\` makes no call to ${names.map((n) => `\`${n}\``).join(" or ")}`);
+  return { program, nodes: run.nodes, steps: run.steps, value, follow: names };
+}
+
+/** Evaluate an expression in the program, with names bound, drawing nothing. */
+export function evaluateIn(program: Program, e: Expr, env: ReadonlyMap<string, Value>): Value {
+  return evaluate({ program, follow: new Set(), nodes: [], steps: [], work: 0, depth: 0, traced: false }, e, new Map(env), null, false);
+}
+
+// ---------------------------------------------------------------- what a step shows
+
+export interface Frame {
+  /** The node this step is about. */
+  current: number;
+  at: "enter" | "exit";
+  /** Nodes on screen: entered by this step. */
+  shown: Set<number>;
+  /** Nodes that have returned by this step. */
+  done: Set<number>;
+}
+
+export function frameAt(t: Trace, i: number): Frame {
+  const at = Math.max(0, Math.min(i, t.steps.length - 1));
+  const shown = new Set<number>();
+  const done = new Set<number>();
+  for (const s of t.steps.slice(0, at + 1)) (s.at === "enter" ? shown : done).add(s.node);
+  return { current: t.steps[at]!.node, at: t.steps[at]!.at, shown, done };
+}
+
+/** A node's call as Lean text: `app [2] [3]`. */
+export const callText = (n: TraceNode): string => `${n.fn}${n.args.map((a) => ` ${wrapValue(a, 1024)}`).join("")}`;
+
+/** What a node's call has become by this frame: its right-hand side with the
+ *  names given their values and the calls that have returned replaced by
+ *  their results. */
+export function becomes(t: Trace, n: TraceNode, done: ReadonlySet<number>): string {
+  const byExpr = n.filled;
+  return showExpr(n.rhs, new Map(n.bindings), (e) => {
+    const child = byExpr.get(e);
+    return child !== undefined && done.has(child) ? t.nodes[child]!.result : undefined;
+  });
+}
+
+// ---------------------------------------------------------------- the property and the proof
+
+export interface Property {
+  /** The statement's binders, which name the called function's arguments in order. */
+  names: string[];
+  binders: string;
+  body: Expr;
+  bodyText: string;
+}
+
+/** `(xs ys : List ℕ) : len (app xs ys) = len xs + len ys`. */
+export function parseProperty(statement: string): Property {
+  const p = new Parser(lex(statement));
+  const bs = binders(p);
+  if (!bs.length) fail("`property` starts with its variables, as `(xs ys : List ℕ) :`");
+  const bindersText = text(p.toks.slice(0, p.i));
+  p.take(":");
+  const bodyToks = p.toks.slice(p.i);
+  const body = parseExpr(text(bodyToks));
+  return { names: bs.map((b) => b.name), binders: bindersText, body, bodyText: text(bodyToks) };
+}
+
+export interface Holds {
+  holds: boolean;
+  /** For a relation, both sides' values: `3 = 2 + 1`. */
+  sides: string | null;
+}
+
+/** The property at a node: its variables are the node's arguments. */
+export function holdsAt(program: Program, prop: Property, args: readonly Value[]): Holds {
+  const env = new Map(prop.names.map((n, i) => [n, args[i]!] as [string, Value]));
+  const holds = truth(evaluateIn(program, prop.body, env), "`property`");
+  const b = prop.body;
+  const relation = b.k === "bin" && ["=", "≠", "<", "≤", ">", "≥"].includes(b.op);
+  // Each side's value, shown with the arithmetic that is left: `len [1, 2] + len [3]` reads `2 + 1`.
+  const side = (x: Expr): string => {
+    if (x.k === "bin" && ["+", "-", "*"].includes(x.op)) return `${side(x.l)} ${x.op} ${side(x.r)}`;
+    return showValue(evaluateIn(program, x, env));
+  };
+  return { holds, sides: relation ? `${side(b.l)} ${b.op} ${side(b.r)}` : null };
+}
+
+export interface ProofCase {
+  /** `nil`, `cons`, `leaf`, `node`. */
+  name: string;
+  /** The line of the proof it is on (0-based). */
+  line: number;
+  /** The names after the case's fields: its induction hypotheses. */
+  hypotheses: string[];
+}
+
+export interface Induction {
+  /** The variable the induction is on, and its place among the property's names. */
+  variable: string;
+  index: number;
+  cases: ProofCase[];
+}
+
+/** Field count of the constructor a case names, for the variable's type. */
+function fieldCount(program: Program, type: string, name: string): { fields: number; recursive: number[] } | null {
+  const t = type.replace(/\s+/g, " ").trim();
+  if (/^(ℕ|Nat)$/.test(t)) return name === "zero" ? { fields: 0, recursive: [] } : name === "succ" ? { fields: 1, recursive: [0] } : null;
+  if (/^List\b/.test(t)) return name === "nil" ? { fields: 0, recursive: [] } : name === "cons" ? { fields: 2, recursive: [1] } : null;
+  const c = program.types.get(t)?.find((x) => x.name === name);
+  return c ? { fields: c.fields.length, recursive: c.fields.flatMap((f, i) => (f.trim() === t ? [i] : [])) } : null;
+}
+
+/** The constructors of a type, by the names an induction's cases use. */
+function caseNames(program: Program, type: string): string[] | null {
+  const t = type.replace(/\s+/g, " ").trim();
+  if (/^(ℕ|Nat)$/.test(t)) return ["zero", "succ"];
+  if (/^List\b/.test(t)) return ["nil", "cons"];
+  return program.types.get(t)?.map((c) => c.name) ?? null;
+}
+
+/** An `induction x with | c … => …` proof: which variable, and where each case is. */
+export function readInduction(program: Program, prop: Property, statement: string, proof: string): Induction {
+  const lines = proof.split("\n");
+  const first = lines.findIndex((l) => l.trim());
+  const m = /^induction\s+([\p{L}_][\p{L}\p{N}_']*)(?:\s+generalizing(?:\s+[\p{L}_][\p{L}\p{N}_']*)+)?\s+with\s*$/u.exec(lines[first]?.trim() ?? "");
+  if (!m) fail("`proof` must start `induction x with`, a case on each line after it, so its cases can be set beside the calls");
+  const variable = m![1]!;
+  const index = prop.names.indexOf(variable);
+  if (index < 0) fail(`\`proof\`: \`${variable}\` is not one of the property's variables`);
+  const type = binders(new Parser(lex(statement))).find((b) => b.name === variable)!.type;
+  const names = caseNames(program, type);
+  if (!names) fail(`\`proof\`: the stepper cannot take apart a \`${type}\``);
+  const cases: ProofCase[] = [];
+  for (const [i, l] of lines.entries()) {
+    const c = /^\s*\|\s*([\p{L}_][\p{L}\p{N}_']*)((?:\s+[\p{L}_][\p{L}\p{N}_']*)*)\s*=>/u.exec(l);
+    if (!c) continue;
+    const name = c[1]!;
+    const shape = fieldCount(program, type, name);
+    if (!shape) fail(`\`proof\`: a \`${type}\` has no case \`${name}\`; its cases are ${names!.join(", ")}`);
+    const bound = c[2]!.trim() ? c[2]!.trim().split(/\s+/) : [];
+    cases.push({ name, line: i, hypotheses: bound.slice(shape!.fields) });
+  }
+  const missing = names!.filter((n) => !cases.some((c) => c.name === n));
+  if (missing.length) fail(`\`proof\` has no case ${missing.map((n) => `\`${n}\``).join(" or ")}`);
+  return { variable, index, cases };
+}
+
+/** For a node, the proof's case its argument falls under, and which child call each induction hypothesis is about. */
+export function proofCaseAt(t: Trace, ind: Induction, n: TraceNode): { case: ProofCase; hypotheses: { name: string; node: number | null }[] } | null {
+  const arg = n.args[ind.index];
+  if (arg === undefined) return null;
+  const c = ind.cases.find((x) => x.name === caseName(arg));
+  if (!c) return null;
+  // The parts of the argument an induction hypothesis is about: the tail of a list, the predecessor, the subtrees.
+  const parts: Value[] = Array.isArray(arg) ? (arg.length ? [arg.slice(1)] : []) : typeof arg === "number" ? (arg > 0 ? [arg - 1] : []) : isCtor(arg as Value) ? (arg as Ctor).args.filter((a) => isCtor(a) && (a as Ctor).type === (arg as Ctor).type) : [];
+  const used = new Set<number>();
+  const hypotheses = c.hypotheses.map((name, i) => {
+    const part = parts[i];
+    const child = part === undefined ? undefined : n.children.find((k) => !used.has(k) && t.nodes[k]!.fn === n.fn && sameValue(t.nodes[k]!.args[ind.index]!, part));
+    if (child !== undefined) used.add(child);
+    return { name, node: child ?? null };
+  });
+  return { case: c, hypotheses };
+}
+
+// ---------------------------------------------------------------- the widget's parameters, read
+
+export interface Stepper {
+  trace: Trace;
+  property: Property | null;
+  induction: Induction | null;
+}
+
+/** Everything the widget needs from its parameters, or why it cannot be drawn. */
+export function readStepper(params: Record<string, unknown>): Stepper | string {
+  try {
+    if (typeof params.program !== "string" || typeof params.call !== "string") return "`program` and `call` are needed";
+    const program = parseProgram(params.program);
+    const follow = Array.isArray(params.follow) ? (params.follow as string[]) : undefined;
+    const t = trace(program, params.call, follow);
+    const head = t.follow[0]!;
+    let property: Property | null = null;
+    let induction: Induction | null = null;
+    if (typeof params.property === "string") {
+      property = parseProperty(params.property);
+      const arity = program.defs.get(head)!.arity;
+      if (property.names.length !== arity) return `\`property\` names ${property.names.length} variable${property.names.length === 1 ? "" : "s"}, and \`${head}\` takes ${arity} argument${arity === 1 ? "" : "s"}: they are its arguments, in order`;
+      for (const n of t.nodes.filter((x) => x.fn === head)) holdsAt(program, property, n.args);
+    }
+    if (typeof params.proof === "string") {
+      if (!property) return "`proof` proves the `property`, so it needs one";
+      induction = readInduction(program, property, params.property as string, params.proof);
+    }
+    return { trace: t, property, induction };
+  } catch (e) {
+    if (e instanceof StepperError) return e.message;
+    throw e;
+  }
+}
+
+/** The Lean that backs a stepper up: the program, every drawn call's value,
+ *  the property at every node of the called function (or its negation,
+ *  where the stepper shows it failing), and the proof. All of it must be
+ *  accepted, with no `sorry`. */
+export function stepperLean(params: Record<string, unknown>): string | { error: string } {
+  const s = readStepper(params);
+  if (typeof s === "string") return { error: s };
+  const out = [String(params.program).trimEnd(), ""];
+  const seen = new Set<string>();
+  for (const n of s.trace.nodes) {
+    const line = `example : ${n.fn}${n.args.map((a) => ` ${leanArg(a)}`).join("")} = ${showValue(n.result!, true)} := rfl`;
+    if (!seen.has(line)) out.push(line);
+    seen.add(line);
+  }
+  if (s.property) {
+    const head = s.trace.follow[0]!;
+    out.push("", `abbrev lii_property ${s.property.binders} : Prop := ${s.property.bodyText}`);
+    for (const n of s.trace.nodes.filter((x) => x.fn === head)) {
+      const holds = holdsAt(s.trace.program, s.property, n.args).holds;
+      const line = `example : ${holds ? "" : "¬ "}lii_property${n.args.map((a) => ` ${leanArg(a)}`).join("")} := by decide`;
+      if (!seen.has(line)) out.push(line);
+      seen.add(line);
+    }
+  }
+  if (typeof params.proof === "string") out.push("", `theorem lii_stepper_proof ${params.property} := by`, ...params.proof.trimEnd().split("\n").map((l) => `  ${l}`));
+  return out.join("\n") + "\n";
+}
+
+const leanArg = (v: Value): string => {
+  const s = showValue(v, true);
+  return isCtor(v) && v.args.length ? `(${s})` : s;
+};
