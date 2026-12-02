@@ -9,7 +9,7 @@ import { freshDb } from "../../scripts/tests/testdb.mjs";
 import { authorRepo, LESSON_FILE, withExercise } from "../../scripts/tests/authorrepo.mjs";
 import type { CheckReply, CheckRequest, PlaygroundReply, LeanStatus } from "../shared/wire.ts";
 import type { Exercise } from "../shared/content.ts";
-import { UNCHANGED, explain, whatIsLeft } from "../shared/explain.ts";
+import { UNCHANGED, around, explain, whatIsLeft } from "../shared/explain.ts";
 import { goalsText, sameGoals, unsolvedGoals, type Goal } from "../shared/goals.ts";
 import { LAB_FIRST_LINE, labSource, TACTIC_EXAMPLES } from "../shared/lab.ts";
 import { EXERCISES } from "../shared/registry.ts";
@@ -247,10 +247,22 @@ test("Level 4's refusals of show, change and omega get a true sentence, from Lea
     ["lean-4-sets-are-predicates", "one-more", "change a > 2 at ha\nomega", /set membership has to be written as its property first/],
     ["math-4-injective-surjective", "succ-injective", "intro a b h\nomega", /does not look inside a function/],
   ];
+  // Where there is no set, the membership advice is not given (Level 2's Even, Level 4's functions).
+  const noSet: [string, string, string][] = [
+    ["math-2-divisibility", "next-even", "omega"],
+    ["math-4-injective-surjective", "succ-injective", "intro a b h\nomega"],
+  ];
   for (const [lessonId, id, body, plain] of cases) {
     const reply = await checkExercise(leanServer(), find(lessonId, id), body);
     assert.ok(reply.error, `${id}: "${body}" should be refused`);
-    assert.match(explain(reply.error.message) ?? "(no plain sentence)", plain, `${id}: ${reply.error.message}`);
+    assert.match(explain(reply.error.message, around(find(lessonId, id).statement, reply.goals)) ?? "(no plain sentence)", plain, `${id}: ${reply.error.message}`);
+  }
+  for (const [lessonId, id, body] of noSet) {
+    const reply = await checkExercise(leanServer(), find(lessonId, id), body);
+    assert.ok(reply.error, `${id}: "${body}" should be refused`);
+    const said = explain(reply.error.message, around(find(lessonId, id).statement, reply.goals)) ?? "(no plain sentence)";
+    assert.match(said, /^omega /, `${id}: ${reply.error.message}`);
+    assert.doesNotMatch(said, /set membership/, `${id}: ${said}`);
   }
 });
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { suggestion, NOT_SPLITTABLE, UNCHANGED, explain, LEFT_FALSE, leftFalse, chainNotStrict, whatIsLeft } from "./explain.ts";
+import { suggestion, NOT_SPLITTABLE, UNCHANGED, around, explain, LEFT_FALSE, leftFalse, chainNotStrict, whatIsLeft } from "./explain.ts";
 
 // The messages are Lean 4.36's own, copied from a real run.
 
@@ -214,4 +214,22 @@ test("show's sentence gives the membership example only for a membership, and re
   assert.doesNotMatch(wrapped, /Errors for other goals/);
   assert.match(explain("'change' tactic failed, no goals unify with the given pattern.\n\nIn the first goal, the pattern\n  a > 3\nis not definitionally equal to the target\n  a > 2\n(Errors for other goals omitted)") ?? "", /^change restates the goal, or the fact after at, .* “a > 3” is not “a > 2” by definition/);
   assert.doesNotMatch(explain("omega could not prove the goal:\nNo usable constraints found.") ?? "", /nothing else|<, and =/);
+});
+
+test("omega's membership advice is given only where the statement or the goals have a set-builder membership", () => {
+  const none = "omega could not prove the goal:\nNo usable constraints found.";
+  const counter = "omega could not prove the goal:\na possible counterexample may satisfy the constraints\n  b ≥ 3";
+  // Nothing known of the proof: the advice is given, as before.
+  assert.match(explain(none) ?? "", /set membership has to be written/);
+  // Level 2's Even: no set anywhere.
+  const even = around("(n : ℕ) (h : Even n) : Even (n + 2)", [{ hypotheses: [{ names: ["n"], type: "ℕ" }, { names: ["h"], type: "Even n" }], target: "Even (n + 2)" }]);
+  assert.doesNotMatch(explain(none, even) ?? "", /set membership/);
+  assert.match(explain(none, even) ?? "", /taken apart with obtain/);
+  assert.doesNotMatch(explain(counter, even) ?? "", /set membership/);
+  assert.match(explain(counter, even) ?? "", /does not look inside a function\.$/);
+  // A membership in the statement, or only in a fact on the board.
+  assert.match(explain(none, around("(a : ℕ) (ha : a ∈ {n | n > 2}) : a + 1 > 3", null)) ?? "", /set membership has to be written/);
+  assert.match(explain(counter, around("(a : ℕ) : a > 0", [{ hypotheses: [{ names: ["hm"], type: "a ∈ {x : ℕ | x > 1}" }], target: "a > 0" }])) ?? "", /set membership has to be written/);
+  // A finite set listed out is not a set-builder membership.
+  assert.doesNotMatch(explain(none, around("(x : ℕ) (h : x ∈ ({1, 2} : Set ℕ)) : x < 3", null)) ?? "", /set membership/);
 });

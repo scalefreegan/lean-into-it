@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Exercise } from "../../shared/content.ts";
-import { UNCHANGED, explain } from "../../shared/explain.ts";
+import { UNCHANGED, around, explain } from "../../shared/explain.ts";
 import { namesIn, type Goal } from "../../shared/goals.ts";
 import { MOVES, misfit, moveLine, obtainMisfit, type Move } from "../../shared/moves.ts";
 import type { CheckReply } from "../../shared/wire.ts";
@@ -279,7 +279,7 @@ export function ProofBoard({ lessonId, exercise, solution, onSolved, ladder, mov
               </Button>
             </form>
           )}
-          {refusal && <Refusal className="mt-2" plain={`“${refusal.line}” ${refusal.raw === UNCHANGED ? "gets you no further here." : "does not work here."} ${explain(refusal.raw) ?? ""}`.trim()} raw={refusal.raw} />}
+          {refusal && <Refusal className="mt-2" plain={`“${refusal.line}” ${refusal.raw === UNCHANGED ? "gets you no further here." : "does not work here."} ${explain(refusal.raw, around(exercise.statement, now?.goals)) ?? ""}`.trim()} raw={refusal.raw} />}
         </div>
       )}
 

@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { explain } from "../../shared/explain.ts";
+import { around, explain } from "../../shared/explain.ts";
 import { negation, readAnswer, splitStatement, writeAnswer, type Side } from "../../shared/truefalse.ts";
 import type { CheckReply } from "../../shared/wire.ts";
 import { ApiError, check } from "../api/client.ts";
@@ -150,7 +150,7 @@ export function TrueOrFalse(props: ExerciseProps) {
                       .filter((d) => d.severity === "error")
                       .slice(0, 1)
                       .map((d, i) => (
-                        <Refusal key={i} plain={explain(d.message) ?? d.message.split("\n")[0]} raw={d.message} />
+                        <Refusal key={i} plain={explain(d.message, around(exercise.statement, null)) ?? d.message.split("\n")[0]} raw={d.message} />
                       ))}
                   </>
                 )}
