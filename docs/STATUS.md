@@ -418,6 +418,17 @@ Landed in the first PR, the foundation slice:
   message never names it), after what Levels 2-3 need. Held to Lean's real
   messages on Level 4 exercises in
   `web/server/lean.test.ts`.
+- Omega's membership advice only where there is a membership
+  (`lii-dvy.12.16`): the board, a typed proof, a fill-in and a true-or-false
+  hand `explain` the exercise's statement and the goals they have (the
+  board's before the move, a fill-in's at the gap, a typed proof's at the
+  caret, which after a refused last line are none; `around`,
+  `web/shared/explain.ts`), and both omega sentences end on the set advice
+  only when that text has a set given by its property ({n | …}, with or
+  without ∈, or setOf), so a statement A ⊆ B about such sets is enough;
+  given nothing, they still end on it. Level 2's Even and Level 4's
+  functions no longer hear about sets, held to Lean's real messages in
+  `web/server/lean.test.ts`.
 - The owner's own tailnet (`lii-pnz`): with `LEAN_PUBLIC_HOST` set, Vite's
   `allowedHosts` and `localHost()` also accept that Tailscale name; unset,
   only localhost, as before. Under that name a request must come from an
@@ -849,13 +860,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-3 beads in 3 areas. "Needs" lists beads that must land first.
-
-### Level 4 (epic `lii-dvy.12`)
-
-| Bead | Title | P | Needs |
-|---|---|---|---|
-| `lii-dvy.12.16` | Explain omega's refusals with the goal in view, so membership advice shows only where there is one | 3 | |
+2 beads in 2 areas. "Needs" lists beads that must land first.
 
 ### Widgets (epic `lii-53v`)
 

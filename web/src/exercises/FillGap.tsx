@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTutorWork } from "../tutor/store.ts";
 import { expandAt } from "../../shared/abbrev.ts";
-import { explain } from "../../shared/explain.ts";
+import { around, explain } from "../../shared/explain.ts";
 import { bodyLines, GAP, gapLine } from "../../shared/proof.ts";
 import type { CheckReply } from "../../shared/wire.ts";
 import { ApiError, check } from "../api/client.ts";
@@ -190,7 +190,7 @@ export function FillGap({ lessonId, exercise, solution, onSolved }: ExerciseProp
             )}
             {reply.refusal && <Notice tone="warn">{reply.refusal}</Notice>}
             {errors.map((d, i) => (
-              <Refusal key={i} plain={`${d.line === at ? "In the gap" : `With this in the gap, line ${(d.line as number) + 1} no longer works`}: ${/^unsolved goals/.test(d.message) ? "Lean can read that step, but it does not prove what it has to. Something is still left to show." : (explain(d.message) ?? d.message.split("\n")[0])}`} raw={d.message} />
+              <Refusal key={i} plain={`${d.line === at ? "In the gap" : `With this in the gap, line ${(d.line as number) + 1} no longer works`}: ${/^unsolved goals/.test(d.message) ? "Lean can read that step, but it does not prove what it has to. Something is still left to show." : (explain(d.message, around(exercise.statement, goals)) ?? d.message.split("\n")[0])}`} raw={d.message} />
             ))}
             {errors.length === 0 && reply.forbidden.length === 0 && !reply.refusal && (
               <Notice tone="warn">Lean can read that step, but the proof does not finish with it: something is still left to show.</Notice>

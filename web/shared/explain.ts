@@ -3,6 +3,8 @@
 // shown as Lean wrote it. The original message is always available beside
 // the explanation: reading Lean's own words is part of what is being learned.
 
+import type { Goal } from "./goals.ts";
+
 /** What the board reports, in place of a Lean message, for a move that Lean
  *  accepts but that changes nothing (`norm_num` on a goal it cannot touch). */
 export const UNCHANGED = "The move ran without error, and the proof state after it is the same as before it.";
@@ -65,8 +67,25 @@ export function whatIsLeft(message: string): string | null {
   return leftFalse(message) ? LEFT_FALSE : chainNotStrict(message);
 }
 
-/** A plain sentence for a Lean error, or null when there is none for it. */
-export function explain(message: string): string | null {
+/** A set given by its property, {n | n > 2} (Lean always prints the bar),
+ *  or setOf: what omega passes over without a word once something is a
+ *  member of it. With or without ∈: a statement A ⊆ B has its memberships
+ *  only after intro, and a typed proof's last line, when refused, has no
+ *  goals to show them. A set listed out, {1, 2}, has no bar. */
+const MEMBERSHIP = /\{[^{}|]*\||\bsetOf\b/;
+
+/** What `explain` may know beside Lean's message: the exercise's statement
+ *  and the facts and goals in view, as one text to search. */
+export function around(statement: string, goals: readonly Goal[] | null | undefined): string {
+  return [statement, ...(goals ?? []).flatMap((g) => [g.target, ...g.hypotheses.map((h) => h.type)])].join("\n");
+}
+
+const SET_ADVICE = " A set membership has to be written as its property first, with show or change … at h.";
+
+/** A plain sentence for a Lean error, or null when there is none for it.
+ *  `context` (from `around`) is what else is known of the proof; without
+ *  it, advice that only some proofs need is given anyway. */
+export function explain(message: string, context?: string): string | null {
   const first = message.split("\n")[0];
   let m: RegExpExecArray | null;
   if ((m = /^Tactic `apply` failed: could not unify the conclusion of `([^`]+)`\n\s*(.+)\nwith the goal\n\s*(.+)/.exec(message))) {
@@ -126,12 +145,14 @@ export function explain(message: string): string | null {
   // omega passes over a set membership wherever it is. With nothing else it
   // can read, Lean says "No usable constraints"; otherwise it shows a
   // counterexample that does not mention the membership. Lean's message never
-  // shows it, so both sentences end on it, after what Levels 2-3 need.
+  // shows it; so both sentences end on it, after what Levels 2-3 need, when
+  // the statement or the goals in view have a set given by its property (or
+  // nothing is known of them).
   if (/^omega could not prove the goal:\nNo usable constraints found/.test(message)) {
-    return "omega sees no arithmetic to work with here. It works with whole numbers: adding, comparing, and multiplying by a particular number. Words like Even, Odd or “divides” have to be taken apart with obtain, and the goal given its number with use, first. A set membership has to be written as its property first, with show or change … at h.";
+    return "omega sees no arithmetic to work with here. It works with whole numbers: adding, comparing, and multiplying by a particular number. Words like Even, Odd or “divides” have to be taken apart with obtain, and the goal given its number with use, first." + (context === undefined || MEMBERSHIP.test(context) ? SET_ADVICE : "");
   }
   if (/^omega could not prove the goal/.test(first)) {
-    return "omega could not get the goal from the facts on the board. It knows adding, comparing and multiplying by a particular number. It does not multiply two letters, and it does not look inside a function. A set membership has to be written as its property first, with show or change … at h.";
+    return "omega could not get the goal from the facts on the board. It knows adding, comparing and multiplying by a particular number. It does not multiply two letters, and it does not look inside a function." + (context === undefined || MEMBERSHIP.test(context) ? SET_ADVICE : "");
   }
   if ((m = /^Tactic `decide` proved that the proposition\n\s*(.+)\nis false/.exec(message))) {
     return `decide checked it, and “${m[1].trim()}” is false.`;
