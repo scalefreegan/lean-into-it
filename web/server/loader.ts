@@ -420,6 +420,8 @@ function parseExercise(e: unknown, concepts: string[], lessonGiven: string, leve
   // A fact the statement names must be usable: a forbid list that refuses its name would refuse every proof that uses it.
   const bound = [...str(e.statement).matchAll(/[({⦃[]([^:(){}⦃⦄[\]]+?):/g)].flatMap((m) => m[1].trim().split(/\s+/)).filter(Boolean);
   const clash = forbid.length ? forbiddenIn(bound.join(" "), forbid).filter((n) => n !== "try?") : [];
+  // An empty list would be read as no list at all, and set no limit: an author writing [] means none, which ALWAYS_ALLOWED cannot honour (lii-dvy.12.15).
+  if (Array.isArray(e.theorems) && e.theorems.length === 0) bad("theorems: [] would set no limit at all; list the theorems the proof may use, or leave theorems out");
   for (const t of strings(e.theorems)) if (!/^[\p{L}_*][\p{L}\p{N}_'.!?*]*$/u.test(t) || (t.includes("*") && !/[\p{L}\p{N}]/u.test(t))) bad(`theorems: ${t} is not a theorem's name, nor a pattern of one like Nat.*`);
   if (clash.length) bad(`its statement names ${clash.map((n) => `\`${n}\``).join(", ")}, which its own forbid list refuses, so no proof could use it: rename it, or let it through with +${clash[0]}`);
   if (!ok) return null;
