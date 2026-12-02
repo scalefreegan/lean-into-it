@@ -207,5 +207,11 @@ test("show's sentence gives the membership example only for a membership, and re
   assert.match(eq, /“0 \+ x = x” is not “x \+ 0 = x” by definition/);
   assert.doesNotMatch(eq, /membership/);
   assert.match(explain("`show` tactic failed, no goals unify with the given pattern.\n\nIn the first goal, the pattern\n  1 = 2\nis not definitionally equal to the target\n  P\n(Errors for other goals omitted)") ?? "", /^show restates the goal .* “1 = 2” is not “P” by definition\. Write/);
+  assert.doesNotMatch(explain("`show` tactic failed, pattern\n  x ∈ {1, 2}\nis not definitionally equal to target\n  x ∈ {1, 3}") ?? "", /membership/);
+  const wrapped = explain("`show` tactic failed, no goals unify with the given pattern.\n\nIn the first goal, the pattern\n  a + b + c =\n    c + b + a\nis not definitionally equal to the target\n  a ∈\n    {n | n > 2}\n(Errors for other goals omitted)") ?? "";
+  assert.match(wrapped, /“a \+ b \+ c = c \+ b \+ a” is not “a ∈ \{n \| n > 2\}” by definition/);
+  assert.match(wrapped, /that is x > 2/);
+  assert.doesNotMatch(wrapped, /Errors for other goals/);
+  assert.match(explain("'change' tactic failed, no goals unify with the given pattern.\n\nIn the first goal, the pattern\n  a > 3\nis not definitionally equal to the target\n  a > 2\n(Errors for other goals omitted)") ?? "", /^change restates the goal, or the fact after at, .* “a > 3” is not “a > 2” by definition/);
   assert.doesNotMatch(explain("omega could not prove the goal:\nNo usable constraints found.") ?? "", /nothing else|<, and =/);
 });

@@ -97,9 +97,11 @@ export function explain(message: string): string | null {
   // both. With several goals, show tries each and reports the first.
   if ((m = /^[`'](show|change)[`'] tactic failed, (?:no goals unify with the given pattern\.\n\nIn the first goal, the )?pattern\n\s*([\s\S]+?)\nis not definitionally equal to (?:the )?target\n\s*([\s\S]+?)(?:\n\(Errors for other goals omitted\))?\s*$/.exec(message))) {
     const what = m[1] === "show" ? "the goal" : "the goal, or the fact after at,";
-    const target = m[3].trim();
-    const example = /∈ \{/.test(target) ? " For a membership such as x ∈ {n | n > 2}, that is x > 2." : "";
-    return `${m[1]} restates ${what} as something that means the same by definition, and “${m[2].trim()}” is not “${target}” by definition. Write exactly what it says with its definitions unfolded, and nothing more.${example} A claim that follows from it but says something else has to be proved.`;
+    // Lean wraps a long expression over several indented lines; quote it on one.
+    const flat = (s: string) => s.trim().replace(/\s*\n\s*/g, " ");
+    const target = flat(m[3]);
+    const example = /∈ \{\S+ \|/.test(target) ? " For a membership such as x ∈ {n | n > 2}, that is x > 2." : "";
+    return `${m[1]} restates ${what} as something that means the same by definition, and “${flat(m[2])}” is not “${target}” by definition. Write exactly what it says with its definitions unfolded, and nothing more.${example} A claim that follows from it but says something else has to be proved.`;
   }
   if ((m = /^Tactic `rfl` failed: The left-hand side\n\s*(.+)\nis not definitionally equal to the right-hand side\n\s*(.+)/.exec(message))) {
     return `Lean cannot work “${m[1].trim()}” and “${m[2].trim()}” out to the same thing. rfl only finishes an equation whose two sides compute to something identical.`;

@@ -411,7 +411,8 @@ Landed in the first PR, the foundation slice:
   so, with what it may write (a membership's unfolded form, x > 2 for
   x ∈ {n | n > 2}); Lean says "target" for `change … at h` too, so that
   sentence names the goal or the fact; the membership example is given only
-  when the goal is one, and Lean's wording with several goals is read too.
+  when what is restated is a set-builder membership, a wrapped expression
+  is quoted on one line, and Lean's wording with several goals is read too.
   Both omega sentences end by saying a set membership has to be written as
   its property first (omega passes over one wherever it is, and Lean's
   message never names it), after what Levels 2-3 need. Held to Lean's real
