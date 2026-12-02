@@ -230,6 +230,11 @@ test("omega's membership advice is given only where the statement or the goals h
   // A membership in the statement, or only in a fact on the board.
   assert.match(explain(none, around("(a : ℕ) (ha : a ∈ {n | n > 2}) : a + 1 > 3", null)) ?? "", /set membership has to be written/);
   assert.match(explain(counter, around("(a : ℕ) : a > 0", [{ hypotheses: [{ names: ["hm"], type: "a ∈ {x : ℕ | x > 1}" }], target: "a > 0" }])) ?? "", /set membership has to be written/);
+  // A statement about sets with no ∈ in it: the memberships come after intro.
+  assert.match(explain(none, around(": {n : ℕ | ∃ k, n = 6 * k} ⊆ {n : ℕ | ∃ k, n = 3 * k}", [])) ?? "", /set membership has to be written/);
+  assert.match(explain(counter, around("(x : ℕ) (h : x ∈ setOf fun n => n > 3) : x > 3", null)) ?? "", /set membership has to be written/);
+  // Divides is ∣, not the set-builder's bar.
+  assert.doesNotMatch(explain(none, around("(n : ℕ) (h : 3 ∣ n) : 3 ∣ n + 3", null)) ?? "", /set membership/);
   // A finite set listed out is not a set-builder membership.
   assert.doesNotMatch(explain(none, around("(x : ℕ) (h : x ∈ ({1, 2} : Set ℕ)) : x < 3", null)) ?? "", /set membership/);
 });

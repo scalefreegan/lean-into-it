@@ -257,6 +257,16 @@ test("Level 4's refusals of show, change and omega get a true sentence, from Lea
     assert.ok(reply.error, `${id}: "${body}" should be refused`);
     assert.match(explain(reply.error.message, around(find(lessonId, id).statement, reply.goals)) ?? "(no plain sentence)", plain, `${id}: ${reply.error.message}`);
   }
+  // A typed proof passes the goals at the caret (TypedProof.tsx); after an
+  // omega refused on the last line Lean has none there, and the statement,
+  // a ⊆ between two sets given by their property, has no ∈ in it.
+  {
+    const ex = find("lean-4-sets-are-predicates", "sixes-in-threes");
+    const reply = await checkExercise(leanServer(), ex, "intro n hn\nomega", { line: 1, character: 5 });
+    assert.ok(reply.error, "sixes-in-threes: omega should be refused");
+    const said = explain(reply.error.message, around(ex.statement, reply.cursorGoals ?? reply.goals)) ?? "(no plain sentence)";
+    assert.match(said, /set membership has to be written as its property first/, said);
+  }
   for (const [lessonId, id, body] of noSet) {
     const reply = await checkExercise(leanServer(), find(lessonId, id), body);
     assert.ok(reply.error, `${id}: "${body}" should be refused`);

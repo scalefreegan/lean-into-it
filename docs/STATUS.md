@@ -420,9 +420,12 @@ Landed in the first PR, the foundation slice:
   `web/server/lean.test.ts`.
 - Omega's membership advice only where there is a membership
   (`lii-dvy.12.16`): the board, a typed proof, a fill-in and a true-or-false
-  hand `explain` the exercise's statement and the goals in view
-  (`around`, `web/shared/explain.ts`), and both omega sentences end on the
-  set advice only when that text has a set-builder membership (x ∈ {n | …});
+  hand `explain` the exercise's statement and the goals they have (the
+  board's before the move, a fill-in's at the gap, a typed proof's at the
+  caret, which after a refused last line are none; `around`,
+  `web/shared/explain.ts`), and both omega sentences end on the set advice
+  only when that text has a set given by its property ({n | …}, with or
+  without ∈, or setOf), so a statement A ⊆ B about such sets is enough;
   given nothing, they still end on it. Level 2's Even and Level 4's
   functions no longer hear about sets, held to Lean's real messages in
   `web/server/lean.test.ts`.

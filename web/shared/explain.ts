@@ -67,8 +67,12 @@ export function whatIsLeft(message: string): string | null {
   return leftFalse(message) ? LEFT_FALSE : chainNotStrict(message);
 }
 
-/** A set-builder membership, x ∈ {n | n > 2}: what omega passes over without a word. */
-const MEMBERSHIP = /∈ \{[^{}|]*\|/;
+/** A set given by its property, {n | n > 2} (Lean always prints the bar),
+ *  or setOf: what omega passes over without a word once something is a
+ *  member of it. With or without ∈: a statement A ⊆ B has its memberships
+ *  only after intro, and a typed proof's last line, when refused, has no
+ *  goals to show them. A set listed out, {1, 2}, has no bar. */
+const MEMBERSHIP = /\{[^{}|]*\||\bsetOf\b/;
 
 /** What `explain` may know beside Lean's message: the exercise's statement
  *  and the facts and goals in view, as one text to search. */
@@ -142,7 +146,8 @@ export function explain(message: string, context?: string): string | null {
   // can read, Lean says "No usable constraints"; otherwise it shows a
   // counterexample that does not mention the membership. Lean's message never
   // shows it; so both sentences end on it, after what Levels 2-3 need, when
-  // the statement or the goals in view have one (or nothing is known of them).
+  // the statement or the goals in view have a set given by its property (or
+  // nothing is known of them).
   if (/^omega could not prove the goal:\nNo usable constraints found/.test(message)) {
     return "omega sees no arithmetic to work with here. It works with whole numbers: adding, comparing, and multiplying by a particular number. Words like Even, Odd or “divides” have to be taken apart with obtain, and the goal given its number with use, first." + (context === undefined || MEMBERSHIP.test(context) ? SET_ADVICE : "");
   }
