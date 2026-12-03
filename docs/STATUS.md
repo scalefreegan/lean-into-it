@@ -9,7 +9,7 @@ gives a bead's full brief, and the PR that closes a bead moves its row from
 Remaining to Done in this file. `.beads/issues.jsonl` is the exported copy of
 the beads that git tracks.
 
-Last updated 2026-12-02.
+Last updated 2026-12-03.
 
 ## Done
 
@@ -443,14 +443,24 @@ Landed in the first PR, the foundation slice:
   learner's document. It reads `def`s by cases or by one body on ℕ, Bool,
   lists and the program's own inductive types (structural recursion, Lean's
   ℕ arithmetic, first matching case), holds every argument and result to
-  the declared types, and refuses anything else. Lean decides what it
-  shows: `npm run check:content` and `web/server/contentcheck.test.ts`
-  have Lean accept every drawn call's value (`rfl`), the property or its
-  negation at every call (`decide`) and the proof, with no `sorry`. Five
-  Gallery examples: len, append with its length proof, reverse following
-  rev and app, an accumulator whose plain statement fails below the top,
-  and a tree's mirror. The trace's nodes have a kind ("call"), so a loop
-  with its state and invariant can be added for Level 7.
+  the declared types, and refuses anything else (a `theorem` or `lemma`
+  written in `program` among them: it would reach Lean unread, so the
+  proof belongs in `proof`, held to the same `#eval`/IO/`native_decide`
+  refusals an exercise body is, proof.ts `escapesIn`). Lean decides what it
+  can: `npm run check:content` and `web/server/contentcheck.test.ts` have
+  Lean accept every drawn call's value (`rfl`), the property or its
+  negation at every call (`decide`), the proof with no `sorry`, and that
+  proof's axioms with nothing beyond the three of ordinary mathematics
+  (`#print axioms`). Lean does not check the tree's own printed text: the
+  property's sides with their numbers filled in, the "Running … gives …"
+  header, a call `follow` leaves undrawn though it feeds a drawn one's
+  argument, or which call an induction hypothesis is shown linked to
+  (`proofCaseAt`, a heuristic match, not Lean's own correspondence) — those
+  are `web/shared/stepper.test.ts`'s job, against the evaluator, not Lean's.
+  Five Gallery examples: len, append with its length proof, reverse
+  following rev and app, an accumulator whose plain statement fails below
+  the top, and a tree's mirror. The trace's nodes have a kind ("call"), so
+  a loop with its state and invariant can be added for Level 7.
 - The owner's own tailnet (`lii-pnz`): with `LEAN_PUBLIC_HOST` set, Vite's
   `allowedHosts` and `localHost()` also accept that Tailscale name; unset,
   only localhost, as before. Under that name a request must come from an

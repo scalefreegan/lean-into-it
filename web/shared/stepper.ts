@@ -12,12 +12,21 @@
 // in the learner's document. Lean still decides what is shown:
 // `stepperLean` writes every drawn call's value, the property at every node
 // and the induction proof beside the tree as Lean, and check:content and
-// lean.test.ts have Lean accept it. An evaluator that disagreed with Lean
-// would fail there, not in front of a learner.
+// contentcheck.test.ts have Lean accept it. An evaluator that disagreed with
+// Lean would fail there, not in front of a learner.
+//
+// A program's own text is the only thing of the author's that reaches Lean
+// unevaluated (the proof, beside it): so parseProgram reads every line of
+// it (a `theorem` or `lemma` is refused, not skipped: the proof belongs in
+// `proof`, which readStepper holds to the same escapesIn an exercise body
+// is held to), and stepperLean asks Lean to report the proof's axioms, held
+// to the same three as an exercise.
 //
 // The trace leaves room for loops (Level 7): a node has a `kind`, "call"
 // today; a loop would be a node of its own kind whose steps carry the state
 // and the invariant at each pass, with no change to how steps are walked.
+
+import { escapesIn } from "./proof.ts";
 
 export type Value = number | boolean | readonly Value[] | Ctor;
 export interface Ctor {
@@ -177,7 +186,9 @@ class Parser {
     if (!t) return fail("an expression ends too early");
     if (t.kind === "num") {
       this.i++;
-      return { k: "num", n: Number(t.text) };
+      const n = Number(t.text);
+      if (!Number.isSafeInteger(n)) fail(`\`${t.text}\` is too large a number for the stepper to use`);
+      return { k: "num", n };
     }
     if (t.kind === "id" && !KEYWORDS.has(t.text)) {
       this.i++;
@@ -358,7 +369,10 @@ export function parseProgram(source: string): Program {
     const line0 = decl.line + (attribute.match(/\n/g)?.length ?? 0);
     const first = lines[0]!.trim();
     const keyword = /^[a-z_]+/.exec(first)?.[0] ?? "";
-    if (keyword === "theorem" || keyword === "lemma") continue;
+    // A `theorem` or `lemma` here would reach Lean exactly as written,
+    // unread by this parser (and anything indented under it, unread too):
+    // the proof belongs in `proof`, which is read in full.
+    if (keyword === "theorem" || keyword === "lemma") fail(`the stepper does not run a \`${keyword}\` written in \`program\`: write the proof with \`proof\` instead`);
     if (lines.some((l) => /^\s*(termination_by|decreasing_by)\b/.test(l))) fail("the stepper runs structural recursion only: no `termination_by` or `decreasing_by`");
     if (keyword === "inductive") {
       const m = /^inductive\s+([\p{L}_][\p{L}\p{N}_']*)\s*(?::\s*Type\s*)?(?:where)?\s*$/u.exec(first);
@@ -645,6 +659,14 @@ export interface Trace {
   value: Value;
   /** The functions drawn as nodes. The property is about the first. */
   follow: string[];
+  /** The call run, as written: `call` may draw none, one or several of it
+   *  own calls as roots (`follow` leaving some functions undrawn), so this
+   *  is what a header must say was run, not any one node. */
+  call: string;
+  /** Nodes with no parent: `follow` can draw more than one call of a
+   *  function the top call makes, each its own root (a forest, not one
+   *  tree), so a drawing must walk every one of these, not node 0 alone. */
+  roots: number[];
 }
 
 /** At most this many calls are drawn. */
@@ -662,6 +684,13 @@ interface Run {
   depth: number;
   /** Only the property's evaluation runs untraced. */
   traced: boolean;
+}
+
+/** A binding a later one shadows (a case pattern reusing a parameter's
+ *  name) is dropped, keeping the one in scope: `new Map(bindings)` already
+ *  gives the later one priority, so this changes only what is shown. */
+function dedupeBindings(bindings: [string, Value][]): [string, Value][] {
+  return bindings.filter(([k], i) => !bindings.slice(i + 1).some(([k2]) => k2 === k));
 }
 
 function call(run: Run, def: Def, args: Value[], parent: CallNode | null, site: Expr | null): Value {
@@ -689,7 +718,7 @@ function call(run: Run, def: Def, args: Value[], parent: CallNode | null, site: 
     let node: CallNode | null = null;
     if (drawn) {
       if (run.nodes.length >= MAX_NODES) fail(`the call makes more than ${MAX_NODES} calls to draw; give it a smaller input, or follow fewer functions`);
-      node = { id: run.nodes.length, kind: "call", fn: def.name, args, parent: parent?.id ?? null, children: [], case: index, line, bindings, rhs, filled: new Map() };
+      node = { id: run.nodes.length, kind: "call", fn: def.name, args, parent: parent?.id ?? null, children: [], case: index, line, bindings: dedupeBindings(bindings), rhs, filled: new Map() };
       run.nodes.push(node);
       if (parent) {
         parent.children.push(node.id);
@@ -800,7 +829,8 @@ export function trace(program: Program, callText: string, follow?: readonly stri
   const run: Run = { program, follow: new Set(names), nodes: [], steps: [], work: 0, depth: 0, traced: true };
   const value = evaluate(run, e, new Map(), null, false);
   if (!run.nodes.length) fail(`\`${callText}\` makes no call to ${names.map((n) => `\`${n}\``).join(" or ")}`);
-  return { program, nodes: run.nodes, steps: run.steps, value, follow: names };
+  const roots = run.nodes.filter((n) => n.parent === null).map((n) => n.id);
+  return { program, nodes: run.nodes, steps: run.steps, value, follow: names, call: showExpr(e), roots };
 }
 
 /** Evaluate an expression in the program, with names bound, drawing nothing. */
@@ -876,11 +906,13 @@ export function holdsAt(program: Program, prop: Property, args: readonly Value[]
   const holds = truth(evaluateIn(program, prop.body, env), "`property`");
   const b = prop.body;
   const relation = b.k === "bin" && ["=", "≠", "<", "≤", ">", "≥"].includes(b.op);
-  // Each side's value, shown with the arithmetic that is left: `len [1, 2] + len [3]` reads `2 + 1`.
-  const side = (x: Expr): string => {
-    if (x.k === "bin" && ["+", "-", "*"].includes(x.op)) return `${side(x.l)} ${x.op} ${side(x.r)}`;
-    return showValue(evaluateIn(program, x, env));
-  };
+  // Each side's value, shown with the +, - and * that are left visible, in
+  // Lean's own brackets: `len [1, 2] + len [3]` reads `2 + 1`, and
+  // `(len xs + 1) * 2`, where the brackets matter, keeps them. Anything
+  // that is not one of those three operators is filled in with its value.
+  const ARITH = new Set(["+", "-", "*"]);
+  const fill = (x: Expr): Value | undefined => (x.k === "bin" && ARITH.has(x.op) ? undefined : evaluateIn(program, x, env));
+  const side = (x: Expr): string => showExpr(x, env, fill);
   return { holds, sides: relation ? `${side(b.l)} ${b.op} ${side(b.r)}` : null };
 }
 
@@ -898,6 +930,9 @@ export interface Induction {
   variable: string;
   index: number;
   cases: ProofCase[];
+  /** The column every case line starts at: a `|` written deeper (a `cases`
+   *  or `match` inside a case's own tactics) is not one of these cases. */
+  indent: number;
 }
 
 /** Field count of the constructor a case names, for the variable's type. */
@@ -929,8 +964,13 @@ export function readInduction(program: Program, prop: Property, statement: strin
   const type = binders(new Parser(lex(statement))).find((b) => b.name === variable)!.type;
   const names = caseNames(program, type);
   if (!names) fail(`\`proof\`: the stepper cannot take apart a \`${type}\``);
+  // Every case is written at one column, the first case's: a line indented
+  // further is inside that case's own tactics (a nested `cases` or `match`
+  // with `|` lines of its own), not another case of this induction.
+  const indent = /^ */.exec(lines.slice(first + 1).find((l) => l.trim()) ?? "")![0].length;
   const cases: ProofCase[] = [];
   for (const [i, l] of lines.entries()) {
+    if (i <= first || /^ */.exec(l)![0].length !== indent) continue;
     const c = /^\s*\|\s*([\p{L}_][\p{L}\p{N}_']*)((?:\s+[\p{L}_][\p{L}\p{N}_']*)*)\s*=>/u.exec(l);
     if (!c) continue;
     const name = c[1]!;
@@ -941,7 +981,7 @@ export function readInduction(program: Program, prop: Property, statement: strin
   }
   const missing = names!.filter((n) => !cases.some((c) => c.name === n));
   if (missing.length) fail(`\`proof\` has no case ${missing.map((n) => `\`${n}\``).join(" or ")}`);
-  return { variable, index, cases };
+  return { variable, index, cases, indent };
 }
 
 /** For a node, the proof's case its argument falls under, and which child call each induction hypothesis is about. */
@@ -953,9 +993,16 @@ export function proofCaseAt(t: Trace, ind: Induction, n: TraceNode): { case: Pro
   // The parts of the argument an induction hypothesis is about: the tail of a list, the predecessor, the subtrees.
   const parts: Value[] = Array.isArray(arg) ? (arg.length ? [arg.slice(1)] : []) : typeof arg === "number" ? (arg > 0 ? [arg - 1] : []) : isCtor(arg as Value) ? (arg as Ctor).args.filter((a) => isCtor(a) && (a as Ctor).type === (arg as Ctor).type) : [];
   const used = new Set<number>();
+  // Without `generalizing`, an induction hypothesis is about the same call
+  // with every other argument held fixed: a child call where one of those
+  // also moved (an accumulator, say) is not what the hypothesis names.
+  const matches = (k: number, part: Value) => {
+    const kid = t.nodes[k]!;
+    return !used.has(k) && kid.fn === n.fn && sameValue(kid.args[ind.index]!, part) && kid.args.every((a, i) => i === ind.index || sameValue(a, n.args[i]!));
+  };
   const hypotheses = c.hypotheses.map((name, i) => {
     const part = parts[i];
-    const child = part === undefined ? undefined : n.children.find((k) => !used.has(k) && t.nodes[k]!.fn === n.fn && sameValue(t.nodes[k]!.args[ind.index]!, part));
+    const child = part === undefined ? undefined : n.children.find((k) => matches(k, part));
     if (child !== undefined) used.add(child);
     return { name, node: child ?? null };
   });
@@ -988,6 +1035,11 @@ export function readStepper(params: Record<string, unknown>): Stepper | string {
     }
     if (typeof params.proof === "string") {
       if (!property) return "`proof` proves the `property`, so it needs one";
+      // The proof sits in a `by` block of its own, so the same ways a
+      // tactic block can step outside a proof (an exercise body is held to
+      // them too, proof.ts) are refused here: `#eval`, `native_decide`, …
+      const escape = escapesIn(params.proof)[0];
+      if (escape) return `\`proof\`: “${escape.name}” is a way to step outside a proof, so it is refused here as it would be in an exercise's body.`;
       induction = readInduction(program, property, params.property as string, params.proof);
     }
     return { trace: t, property, induction };
@@ -997,10 +1049,16 @@ export function readStepper(params: Record<string, unknown>): Stepper | string {
   }
 }
 
+/** The name the proof's axiom report is asked about, so a checker can find
+ *  that line without reparsing the source. */
+export const AXIOM_CHECK = "#print axioms lii_stepper_proof";
+
 /** The Lean that backs a stepper up: the program, every drawn call's value,
  *  the property at every node of the called function (or its negation,
- *  where the stepper shows it failing), and the proof. All of it must be
- *  accepted, with no `sorry`. */
+ *  where the stepper shows it failing), and the proof, with a report of
+ *  what axioms it rests on. All of it must be accepted, with no `sorry`,
+ *  and the proof's axioms must be the three of ordinary mathematics
+ *  (ALLOWED_AXIOMS, proof.ts: checkStepper holds the report to them). */
 export function stepperLean(params: Record<string, unknown>): string | { error: string } {
   const s = readStepper(params);
   if (typeof s === "string") return { error: s };
@@ -1021,7 +1079,7 @@ export function stepperLean(params: Record<string, unknown>): string | { error: 
       seen.add(line);
     }
   }
-  if (typeof params.proof === "string") out.push("", `theorem lii_stepper_proof ${params.property} := by`, ...params.proof.trimEnd().split("\n").map((l) => `  ${l}`));
+  if (typeof params.proof === "string") out.push("", `theorem lii_stepper_proof ${params.property} := by`, ...params.proof.trimEnd().split("\n").map((l) => `  ${l}`), "", AXIOM_CHECK);
   return out.join("\n") + "\n";
 }
 

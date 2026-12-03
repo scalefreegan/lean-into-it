@@ -1,5 +1,5 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { becomes, callText, frameAt, holdsAt, proofCaseAt, readStepper, showValue, type Stepper, type TraceNode } from "../../shared/stepper.ts";
+import { becomes, callText, frameAt, holdsAt, proofCaseAt, readStepper, showValue, type Induction, type Stepper, type TraceNode } from "../../shared/stepper.ts";
 import { Button, cx, Notice } from "../ui.tsx";
 import { str } from "./params.ts";
 import type { WidgetProps } from "./types.ts";
@@ -25,6 +25,10 @@ function span(lines: string[], from: number, isCase: (l: string) => boolean): Se
 }
 
 const isCaseLine = (l: string) => /^\s*\|/.test(l);
+/** A case of the proof's own induction: a `|` at its cases' column. A `|`
+ *  written deeper, inside a case's own tactics (a nested `cases` or
+ *  `match`), is not one, and must not cut the case's highlighting short. */
+const isProofCaseLine = (ind: Induction) => (l: string) => /^\s*\|/.test(l) && /^ */.exec(l)![0].length === ind.indent;
 
 function StepperView({ s, program, proof, caption }: { s: Stepper; program: string; proof: string | null; caption: string }) {
   const t = s.trace;
@@ -50,9 +54,12 @@ function StepperView({ s, program, proof, caption }: { s: Stepper; program: stri
   const lit = span(programLines, focus.line, isCaseLine);
   const proofLines = proof?.replace(/\s+$/, "").split("\n") ?? [];
   const inProof = s.induction && focus.fn === head ? proofCaseAt(t, s.induction, focus) : null;
-  const proofLit = inProof ? span(proofLines, inProof.case.line, isCaseLine) : new Set<number>();
+  const proofLit = inProof ? span(proofLines, inProof.case.line, isProofCaseLine(s.induction!)) : new Set<number>();
   const holds = (n: TraceNode) => (s.property && n.fn === head ? holdsAt(t.program, s.property, n.args) : null);
-  const finished = f.done.has(0);
+  // `follow` may leave some of the top call's own calls undrawn, so the
+  // tree can be a forest (several roots, not one): finished is the whole
+  // trace stepped through, not any one node done.
+  const finished = i === last;
 
   const now = t.nodes[f.current]!;
   const said = f.at === "enter" ? `${callText(now)} is called.` : `${callText(now)} returns ${showValue(now.result!)}.`;
@@ -94,7 +101,7 @@ function StepperView({ s, program, proof, caption }: { s: Stepper; program: stri
   return (
     <figure data-widget="program-stepper" className="max-w-5xl rounded-2xl border border-line-strong bg-panel p-4 shadow-sm sm:p-5" onKeyDown={onKey}>
       <p className="text-sm text-fg-2">
-        Running <span className="lean text-fg">{callText(t.nodes[0]!)}</span>
+        Running <span className="lean text-fg">{t.call}</span>
         {finished && (
           <>
             {" "}
@@ -136,7 +143,7 @@ function StepperView({ s, program, proof, caption }: { s: Stepper; program: stri
         </div>
         <div className="flex min-w-0 flex-col gap-3">
           <ul aria-label="The calls" data-tree>
-            {node(0, 0)}
+            {t.roots.map((r) => node(r, 0))}
           </ul>
           <div className="rounded-xl border border-line px-3 py-2 text-sm text-fg-2" data-focus>
             <p>

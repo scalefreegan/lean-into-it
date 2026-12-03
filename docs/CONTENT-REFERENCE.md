@@ -498,7 +498,7 @@ A small Lean program run one step at a time. Each call of the function is a node
 
 | Parameter | Value | |
 |---|---|---|
-| `program` (required) | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | The Lean definitions: `def`s by cases (`\| [] => 0`) or by one body (`:= …`), and `inductive` types. Structural recursion only. A `theorem` here is left to Lean, for the proof. |
+| `program` (required) | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | The Lean definitions: `def`s by cases (`\| [] => 0`) or by one body (`:= …`), and `inductive` types. Structural recursion only; no `theorem` or `lemma` here (write the proof with `proof`). |
 | `call` (required) | one line of text | What to run, a function of the program applied to its arguments: `app [1, 2] [3]`, `mirror (.node .leaf 1 .leaf)`. |
 | `follow` | a list of text: `[a, b]` | The functions whose calls are drawn, as `[rev, app]`. Default: the one `call` calls. |
 | `property` | one line of text | A statement checked at each call of the function called (with `follow`, the first one it names), its variables that call's arguments in order, written as an exercise's statement is: `(xs ys : List ℕ) : len (app xs ys) = len xs + len ys`. It may fail at some calls, which are marked. |

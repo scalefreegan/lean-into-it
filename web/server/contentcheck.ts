@@ -11,8 +11,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { galleryExercise, type Content, type ContentProblem, type Exercise, type Lesson } from "../shared/content.ts";
-import { HEADER } from "../shared/proof.ts";
-import { stepperLean } from "../shared/stepper.ts";
+import { ALLOWED_AXIOMS, HEADER } from "../shared/proof.ts";
+import { AXIOM_CHECK, stepperLean } from "../shared/stepper.ts";
 import type { CheckReply } from "../shared/wire.ts";
 import { checkExercise } from "./check.ts";
 import type { LeanDiagnostic, LeanServer } from "./lean/lsp.ts";
@@ -337,6 +337,20 @@ export async function checkSnippets(lean: LeanServer, raw: string): Promise<{ pr
  *  draws, the property at every call (true, or false where it shows it
  *  failing) and the proof beside it (web/shared/stepper.ts `stepperLean`).
  *  The stepper's own evaluator drew them; Lean has to agree. */
+/** Why the proof's axiom report (AXIOM_CHECK, stepper.ts) is not a clean
+ *  one, or null when there is nothing to say: no proof, or the report names
+ *  only the three axioms of ordinary mathematics. */
+function stepperAxiomProblem(diagnostics: LeanDiagnostic[], lines: string[], where: string): string | null {
+  const line = lines.indexOf(AXIOM_CHECK);
+  if (line < 0) return null;
+  const info = diagnostics.find((d) => d.severity === "info" && d.start.line === line);
+  if (!info) return `${where}: Lean stopped before it could report which axioms the proof rests on`;
+  if (info.message.trim() === "'lii_stepper_proof' does not depend on any axioms") return null;
+  const m = /^'lii_stepper_proof' depends on axioms: \[([\s\S]*)\]\s*$/.exec(info.message.trim());
+  const extra = (m ? m[1]!.split(",").map((a) => a.trim()).filter(Boolean) : []).filter((a) => !ALLOWED_AXIOMS.includes(a));
+  return extra.length ? `${where}: the proof rests on ${extra.join(", ")}, not just ordinary mathematics` : null;
+}
+
 export async function checkStepper(lean: LeanServer, params: Record<string, unknown>): Promise<string[]> {
   const where = `program stepper \`${String(params.call)}\``;
   const src = stepperLean(params);
@@ -345,9 +359,17 @@ export async function checkStepper(lean: LeanServer, params: Record<string, unkn
   const lines = source.split("\n");
   try {
     const result = await lean.check("exercise", source);
-    return result.diagnostics
+    const problems = result.diagnostics
       .filter((d) => d.severity === "error" || (d.severity === "warning" && /\bsorry\b/.test(d.message)))
       .map((d) => `${where}: Lean refuses \`${lines[d.start.line]?.trim() ?? ""}\`: ${oneLine(d.message)}`);
+    // Only when nothing else is already wrong: a failed or sorry'd proof
+    // is reported for that, not asked again about its axioms (which may
+    // well name sorryAx, already said in plainer words above).
+    if (problems.length === 0) {
+      const axiom = stepperAxiomProblem(result.diagnostics, lines, where);
+      if (axiom) problems.push(axiom);
+    }
+    return problems;
   } catch (e) {
     return [`${where}: ${failure(e)}`];
   }
