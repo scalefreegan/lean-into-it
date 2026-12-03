@@ -1,0 +1,221 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { WIDGETS } from "./registry.ts";
+import { AXIOM_CHECK, becomes, callText, frameAt, holdsAt, parseExpr, parseProgram, proofCaseAt, readInduction, readStepper, showExpr, showValue, stepperLean, trace, type Stepper, type Trace } from "./stepper.ts";
+
+// The program stepper's evaluator. That what it shows is what Lean computes
+// is checked against the real Lean in web/server/contentcheck.test.ts; here,
+// the trees, the stepping, and what it refuses.
+
+const [lenEx, appEx, revEx, accEx, treeEx] = WIDGETS["program-stepper"].examples;
+
+const read = (params: Record<string, unknown>): Stepper => {
+  const s = readStepper(params);
+  if (typeof s === "string") throw new Error(s);
+  return s;
+};
+/** Each call, indented under the call it is in, with its result. */
+const tree = (t: Trace): string[] => {
+  const depth = (id: number): number => (t.nodes[id]!.parent === null ? 0 : 1 + depth(t.nodes[id]!.parent!));
+  return t.nodes.map((n) => `${"  ".repeat(depth(n.id))}${callText(n)} = ${showValue(n.result!)}`);
+};
+
+test("length, append and reverse on a short list: the call tree and every value", () => {
+  assert.deepEqual(tree(read(lenEx!).trace), ["len [5, 7, 9] = 3", "  len [7, 9] = 2", "    len [9] = 1", "      len [] = 0"]);
+  assert.deepEqual(tree(read(appEx!).trace), ["app [1, 2] [3] = [1, 2, 3]", "  app [2] [3] = [2, 3]", "    app [] [3] = [3]"]);
+  // Following rev and app: app's calls sit under the rev call whose body made them, after the rev call below it.
+  assert.deepEqual(tree(read(revEx!).trace), [
+    "rev [1, 2, 3] = [3, 2, 1]",
+    "  rev [2, 3] = [3, 2]",
+    "    rev [3] = [3]",
+    "      rev [] = []",
+    "      app [] [3] = [3]",
+    "    app [3] [2] = [3, 2]",
+    "      app [] [2] = [2]",
+    "  app [3, 2] [1] = [3, 2, 1]",
+    "    app [2] [1] = [2, 1]",
+    "      app [] [1] = [1]",
+  ]);
+  // Following only rev, app runs unseen.
+  assert.deepEqual(tree(read({ ...revEx!, follow: undefined }).trace), ["rev [1, 2, 3] = [3, 2, 1]", "  rev [2, 3] = [3, 2]", "    rev [3] = [3]", "      rev [] = []"]);
+});
+
+test("stepping forward and back: each call is entered, then returns, and a step back undoes exactly one of those", () => {
+  const t = read(appEx!).trace;
+  assert.deepEqual(
+    t.steps.map((s) => `${s.at} ${callText(t.nodes[s.node]!)}`),
+    ["enter app [1, 2] [3]", "enter app [2] [3]", "enter app [] [3]", "exit app [] [3]", "exit app [2] [3]", "exit app [1, 2] [3]"],
+  );
+  const seen = (i: number) => {
+    const f = frameAt(t, i);
+    return { current: callText(t.nodes[f.current]!), shown: [...f.shown], done: [...f.done], now: becomes(t, t.nodes[f.current]!, f.done) };
+  };
+  assert.deepEqual(seen(0), { current: "app [1, 2] [3]", shown: [0], done: [], now: "1 :: app [2] [3]" });
+  assert.deepEqual(seen(2), { current: "app [] [3]", shown: [0, 1, 2], done: [], now: "[3]" });
+  assert.deepEqual(seen(4), { current: "app [2] [3]", shown: [0, 1, 2], done: [2, 1], now: "2 :: [3]" });
+  assert.deepEqual(seen(5).now, "1 :: [2, 3]");
+  // Back from 4 to 3: app [2] [3] has not returned yet.
+  assert.deepEqual(seen(3), { current: "app [] [3]", shown: [0, 1, 2], done: [2], now: "[3]" });
+  // Out of range is held to the ends.
+  assert.deepEqual([seen(-1).current, seen(99).current], ["app [1, 2] [3]", "app [1, 2] [3]"]);
+  // What a call becomes fills in the calls below it as they return.
+  const r = read(revEx!).trace;
+  const top = r.nodes[0]!;
+  assert.equal(becomes(r, top, new Set()), "app (rev [2, 3]) [1]");
+  assert.equal(becomes(r, top, new Set([1])), "app [3, 2] [1]");
+});
+
+test("the property at every call, with both sides' values, true or false", () => {
+  const s = read(appEx!);
+  assert.deepEqual(
+    s.trace.nodes.map((n) => holdsAt(s.trace.program, s.property!, n.args)),
+    [
+      { holds: true, sides: "3 = 2 + 1" },
+      { holds: true, sides: "2 = 1 + 1" },
+      { holds: true, sides: "1 = 0 + 1" },
+    ],
+  );
+  // The plain statement about an accumulator holds only where it is 0.
+  const acc = read(accEx!);
+  assert.deepEqual(
+    acc.trace.nodes.map((n) => `${callText(n)}: ${holdsAt(acc.trace.program, acc.property!, n.args).sides} ${holdsAt(acc.trace.program, acc.property!, n.args).holds}`),
+    ["sumAcc [1, 2, 3] 0: 6 = 6 true", "sumAcc [2, 3] 1: 6 = 5 false", "sumAcc [3] 3: 6 = 3 false", "sumAcc [] 6: 6 = 0 false"],
+  );
+  // A side's arithmetic is shown in Lean's own brackets, not joined blind:
+  // `2 * sum n = n * (n + 1)` must not read `2 * 6 = 3 * 3 + 1` (false as
+  // written; 3 * 3 + 1 is 10, not 12).
+  const p = parseProgram("def sum : ℕ → ℕ\n  | 0 => 0\n  | n + 1 => sum n + (n + 1)");
+  const prop = { names: ["n"], binders: "(n : ℕ)", body: parseExpr("2 * sum n = n * (n + 1)"), bodyText: "2 * sum n = n * (n + 1)" };
+  assert.deepEqual(holdsAt(p, prop, [3]), { holds: true, sides: "2 * 6 = 3 * (3 + 1)" });
+});
+
+test("the proof's cases beside the tree: [] is nil and a leaf, x :: xs is cons and its ih the call below; a tree's node has one per subtree", () => {
+  const s = read(appEx!);
+  const at = (st: Stepper, id: number) => {
+    const c = proofCaseAt(st.trace, st.induction!, st.trace.nodes[id]!)!;
+    return `${c.case.name}@${c.case.line} ${c.hypotheses.map((h) => `${h.name}→${h.node === null ? "none" : callText(st.trace.nodes[h.node]!)}`).join(" ")}`.trim();
+  };
+  assert.deepEqual([0, 1, 2].map((i) => at(s, i)), ["cons@2 ih→app [2] [3]", "cons@2 ih→app [] [3]", "nil@1"]);
+  // A base case has no children: the tree's leaves are the proof's base cases.
+  assert.ok(s.trace.nodes.every((n) => (n.children.length === 0) === (proofCaseAt(s.trace, s.induction!, n)!.hypotheses.length === 0)));
+  const t = read(treeEx!);
+  assert.deepEqual(tree(t.trace), ["mirror (.node (.node .leaf 1 .leaf) 2 .leaf) = .node .leaf 2 (.node .leaf 1 .leaf)", "  mirror .leaf = .leaf", "  mirror (.node .leaf 1 .leaf) = .node .leaf 1 .leaf", "    mirror .leaf = .leaf", "    mirror .leaf = .leaf"]);
+  // mirror calls the right subtree first; ihl is still the left one's.
+  assert.equal(at(t, 0), "node@2 ihl→mirror (.node .leaf 1 .leaf) ihr→mirror .leaf");
+  assert.equal(at(t, 1), "leaf@1");
+});
+
+test("Lean's ℕ and its matching: subtraction stops at 0, division by 0 is 0, the first case that fits wins, n + 1 patterns, and only the branch taken runs", () => {
+  const p = parseProgram(`def pred : ℕ → ℕ
+  | 0 => 0
+  | n + 1 => n
+
+def f : ℕ → ℕ
+  | 0 => 100
+  | 0 => 200
+  | n => 3 - n + 7 / 0 + 7 % 0
+
+def safe (n : ℕ) : ℕ := if n = 0 then 0 else 10 / n + pred n
+
+def g : ℕ → ℕ
+  | 0 => 1
+  | 1 => g 0
+  | n + 2 => g n + g (n + 1)`);
+  const v = (call: string) => showValue(trace(p, call).value);
+  assert.deepEqual([v("pred 5"), v("pred 0"), v("f 0"), v("f 5"), v("safe 0"), v("safe 5"), v("g 5")], ["4", "0", "100", "7", "0", "6", "8"]);
+  // Lean's precedence: x :: xs ++ ys is (x :: xs) ++ ys; a + b * c; application first.
+  assert.equal(showExpr(parseExpr("x :: xs ++ ys")), "x :: xs ++ ys");
+  assert.equal(showExpr(parseExpr("(x :: xs) ++ ys")), "x :: xs ++ ys");
+  assert.equal(showExpr(parseExpr("x :: (xs ++ ys)")), "x :: (xs ++ ys)");
+  assert.equal(showExpr(parseExpr("a - (b - c)")), "a - (b - c)");
+  assert.equal(showExpr(parseExpr("(a - b) - c")), "a - b - c");
+  assert.equal(showExpr(parseExpr("f (g x) y + 1")), "f (g x) y + 1");
+});
+
+test("what the stepper refuses, and why", () => {
+  const refused = (params: Record<string, unknown>) => readStepper(params) as string;
+  const lists = String(appEx!.program);
+  const cases: [Record<string, unknown>, RegExp][] = [
+    [{ program: "#eval 1", call: "f 1" }, /`def` and `inductive` only, not `#eval`/],
+    [{ program: lists, call: "len [1, 2" }, /expected `\]`/],
+    [{ program: lists, call: "[1, 2]" }, /`call` must be a function of the program/],
+    [{ program: lists, call: "nope [1]" }, /`call` must be a function of the program/],
+    [{ program: lists, call: "len [1]", follow: ["rev"] }, /`follow`: `rev` is not a function/],
+    [{ program: "def f : ℕ → ℕ\n  | 0 => 1", call: "f 3" }, /no case of `f` matches `f 3`/],
+    [{ program: "def f : ℤ → ℤ\n  | n => n", call: "f 3" }, /not `ℤ`/],
+    [{ program: "def f : ℕ → Bool\n  | n => n + n", call: "f 3" }, /`f` is declared to give a `Bool`, and gives `6`/],
+    [{ program: "def f : ℕ → ℕ\n  | n => f (n + 1)\ntermination_by n => 0", call: "f 0" }, /structural recursion only/],
+    [{ program: "def f : ℕ → ℕ\n  | n => f (n + 1)", call: "f 0" }, /more than 40 calls to draw/],
+    [{ program: lists, call: "len [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]" }, /more than 40 calls/],
+    [{ program: lists, call: "app [1] [2]", property: "(xs : List ℕ) : len xs = 0" }, /names 1 variable, and `app` takes 2/],
+    [{ program: lists, call: "app [1] [2]", property: "len xs = 0" }, /starts with its variables/],
+    [{ program: lists, call: "app [1] [2]", proof: "rfl" }, /needs one/],
+    [{ ...appEx!, proof: "simp" }, /must start `induction x with`/],
+    [{ ...appEx!, proof: "induction zs with\n| nil => rfl\n| cons x xs ih => rfl" }, /`zs` is not one of the property's variables/],
+    [{ ...appEx!, proof: "induction xs with\n| nil => rfl" }, /has no case `cons`/],
+    [{ ...appEx!, proof: "induction xs with\n| nil => rfl\n| cons x xs ih => rfl\n| zero => rfl" }, /a `List ℕ` has no case `zero`/],
+    // A `theorem` or `lemma` in `program` would reach Lean exactly as
+    // written, unread by this parser: refused outright, whatever it hides.
+    [{ program: "theorem t : True := trivial\n  axiom evil : False", call: "f 1" }, /does not run a `theorem` written in `program`/],
+    [{ program: "lemma t : True := trivial", call: "f 1" }, /does not run a `lemma` written in `program`/],
+    // A number too big to read reliably is refused, not silently rounded.
+    [{ program: lists, call: "len [99999999999999999999999999999999]" }, /is too large a number/],
+    // A proof may not step outside itself any more than an exercise's body may.
+    [{ ...appEx!, proof: "induction xs with\n| nil => rfl\n| cons x xs ih => rfl\n#eval 1" }, /“#eval” is a way to step outside a proof/],
+    [{ ...appEx!, proof: "induction xs with\n| nil => rfl\n| cons x xs ih => native_decide" }, /“native_decide” is a way to step outside a proof/],
+  ];
+  for (const [params, why] of cases) assert.match(refused(params), why, JSON.stringify(params));
+  // A call that is fine where the function it follows is the one inside.
+  assert.equal(typeof readStepper({ program: lists, call: "len (app [1] [2])", follow: ["app"] }), "object");
+});
+
+test("a trace can be a forest: `follow` can leave the top call's own function undrawn, and still draw every one of its calls", () => {
+  const p = parseProgram("def f : ℕ → ℕ\n  | n => n + 1\n\ndef g : ℕ → ℕ\n  | n => f n + f (n + 1)");
+  const t = trace(p, "g 1", ["f"]);
+  assert.equal(t.call, "g 1");
+  assert.equal(showValue(t.value), "5");
+  // Two separate calls to f, each its own root: not one call wrongly taken for the whole run.
+  assert.deepEqual(t.roots, [0, 1]);
+  assert.deepEqual(tree(t), ["f 1 = 2", "f 2 = 3"]);
+});
+
+test("an induction hypothesis, without `generalizing`, links only to a call where every other argument stayed the same", () => {
+  const s = read(accEx!);
+  const ind = readInduction(s.trace.program, s.property!, String(accEx!.property), "induction xs with\n| nil => rfl\n| cons x xs ih => rfl");
+  // sumAcc [1, 2, 3] 0's only child is sumAcc [2, 3] 1: the accumulator moved,
+  // so without generalizing the hypothesis is not about that call.
+  const top = s.trace.nodes[0]!;
+  assert.equal(proofCaseAt(s.trace, ind, top)!.hypotheses[0]!.node, null);
+});
+
+test("a case pattern that shadows a parameter's name is shown once, as the value now in scope", () => {
+  const p = parseProgram("def f (k : ℕ) : ℕ → ℕ\n  | k => k");
+  const t = trace(p, "f 9 1");
+  assert.deepEqual(t.nodes[0]!.bindings, [["k", 1]]);
+});
+
+test("the Lean that backs a stepper: every value drawn, the property (or its negation) at every call, and the proof", () => {
+  const src = stepperLean(accEx!) as string;
+  assert.match(src, /^def total : List ℕ → ℕ\n/);
+  for (const line of [
+    "example : sumAcc [1, 2, 3] 0 = 6 := rfl",
+    "example : sumAcc [] 6 = 6 := rfl",
+    "abbrev lii_property (xs : List ℕ) (acc : ℕ) : Prop := sumAcc xs acc = total xs",
+    "example : lii_property [1, 2, 3] 0 := by decide",
+    "example : ¬ lii_property [2, 3] 1 := by decide",
+  ])
+    assert.ok(src.split("\n").includes(line), line);
+  const tree = stepperLean(treeEx!) as string;
+  assert.ok(tree.includes("example : mirror (BTree.node BTree.leaf 1 BTree.leaf) = BTree.node BTree.leaf 1 BTree.leaf := rfl"));
+  assert.ok(tree.includes("theorem lii_stepper_proof (t : BTree) : size (mirror t) = size t := by\n  induction t with\n  | leaf => rfl"));
+  // A call drawn twice is checked once.
+  assert.equal(tree.split("\n").filter((l) => l === "example : mirror BTree.leaf = BTree.leaf := rfl").length, 1);
+  // The proof's axiom report, so a wrong-but-accepted proof resting on
+  // something made up (a bogus axiom, native_decide) is still refused.
+  assert.ok(tree.split("\n").includes(AXIOM_CHECK));
+  assert.ok(!(stepperLean(lenEx!) as string).includes("#print axioms"), "no proof, no axiom report to ask for");
+  assert.deepEqual(stepperLean({ program: "#eval 1", call: "f" }), { error: "the stepper runs `def` and `inductive` only, not `#eval`" });
+  // A `theorem` written in `program` would reach Lean exactly as written,
+  // unread by this parser: refused before any of it does.
+  assert.deepEqual(stepperLean({ program: "theorem t : True := trivial", call: "f" }), { error: "the stepper does not run a `theorem` written in `program`: write the proof with `proof` instead" });
+});

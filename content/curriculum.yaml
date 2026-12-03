@@ -309,8 +309,6 @@ levels:
         summary: The proof covers the specification and the model of the machine, and nothing outside them.
         concepts: [verified-promises]
         widgets: []
-    new_widgets:
-      - { id: program-stepper, does: "Runs a small Lean function a step at a time, showing its arguments, the call or loop it is in, and the invariant at each step." }
   - id: 8
     title: How large formalisations are built
     ladder: 4
