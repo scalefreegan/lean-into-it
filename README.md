@@ -115,7 +115,7 @@ npm run lint
 - [`docs/CONTENT-REFERENCE.md`](docs/CONTENT-REFERENCE.md): every widget, exercise kind and move, generated from the code.
 - [`CLAUDE.md`](CLAUDE.md): layout and rules for agents working on the code.
 
-Work is tracked with beads (`bd ready`, prefix `lii`); none is open at the moment.
+Work is tracked with beads (`bd ready`, prefix `lii`).
 
 ## Credits
 
