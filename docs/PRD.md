@@ -202,7 +202,8 @@ moves below the same as the file's.
   trees and structural induction; then imperative code with loops and
   mutable state, proved with invariants (Lean's tools for this are new
   and changing); what "verified" does and does not
-  promise. New widget: the program stepper.
+  promise. Widget: the program stepper (built, and in the Gallery; no
+  lesson uses it yet).
   Moves: `unfold`, `split`, `simp_all`.
 - **Level 8 — How large formalisations are built.** `lean`: Mathlib and
   how it grows; blueprints and dependency graphs; reading a statement you

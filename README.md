@@ -20,7 +20,7 @@
 
 ## Features
 
-This is an early build. [`docs/STATUS.md`](docs/STATUS.md) lists what is done and what remains.
+Everything planned for the first version is built, and Levels 0 to 4 of the curriculum are written; Levels 5 to 8 are outlined. [`docs/STATUS.md`](docs/STATUS.md) is the full record.
 
 <table>
   <tr>
@@ -62,12 +62,14 @@ This is an early build. [`docs/STATUS.md`](docs/STATUS.md) lists what is done an
       <img src="docs/screenshots/tutor.png" alt="The Tutor drawer open beside an exercise, with its three hint rungs" width="100%">
       <br><sub><i>The Tutor: a nudge, then the move, then the line.</i></sub>
       <h3>A Tutor</h3>
-      <p>An embedded Claude agent that sees your goal state and the last error, answers questions about the page, and gives hints one rung at a time. It never grades: the line it gives at the last rung is checked by Lean before you see it, and a proof solved with it counts as assisted. Planned: working alongside you in the Playground, and writing new lessons whose exercises must compile in Lean before they land.</p>
+      <p>An embedded Claude agent that sees your goal state and the last error, answers questions about the page, and gives hints one rung at a time. It never grades: the line it gives at the last rung is checked by Lean before you see it, and a proof solved with it counts as assisted. In the Playground it works alongside you, trying its own Lean in a sandboxed copy before it answers. Asked for more practice, it writes new exercises or a lesson, which land only after the loader and Lean accept every one.</p>
     </td>
   </tr>
 </table>
 
-There is also a Lab, where nothing is scored: every move with an example to run and change, explorers for functions, the number line and an identity from algebra, and a gallery of famous proofs (the square root of 2 is irrational, infinitely many primes, Cantor's diagonal argument, the odd numbers adding up to squares, pigeonhole), each in words beside its Lean, with its proof map. With an ElevenLabs key in `.env.local` (`ELEVENLABS_API_KEY=…`), Listen mode reads lessons, exercise claims and the Tutor's replies aloud and marks the word being read; without one, the Listen button says how to add it. Planned: more exercise kinds, more explorers, and a program stepper.
+There is also a Lab, where nothing is scored: every move with an example to run and change, explorers for functions, the number line and an identity from algebra, and a gallery of famous proofs (the square root of 2 is irrational, infinitely many primes, Cantor's diagonal argument, the odd numbers adding up to squares, pigeonhole), each in words beside its Lean, with its proof map. With an ElevenLabs key in `.env.local` (`ELEVENLABS_API_KEY=…`), Listen mode reads lessons, exercise claims and the Tutor's replies aloud and marks the word being read; without one, the Listen button says how to add it.
+
+Beyond proving, an exercise can ask you to fill a gap in a proof, to say whether a claim is true and then prove it or give a counterexample, or to predict the state a move leaves. Lessons embed widgets: plots and number lines, truth tables, set diagrams, function arrows, induction dominoes, limit explorers, a proof in words beside its Lean, and a program stepper that runs a small recursive function a call at a time beside the induction proof about it. The Gallery page shows every widget and exercise kind with examples. Field notes is where the Tutor maps a result in the news, with every claim sourced and what is claimed kept apart from what has been formally verified.
 
 ## How it works
 
@@ -107,13 +109,13 @@ npm run lint
 ```
 
 - [`docs/PRD.md`](docs/PRD.md): what it is and what was decided.
-- [`docs/STATUS.md`](docs/STATUS.md): what is done and what remains, by bead.
+- [`docs/STATUS.md`](docs/STATUS.md): what is done, by bead, and what remains.
 - [`docs/CONTENT.md`](docs/CONTENT.md): how lessons and exercises are written.
 - [`docs/DATA.md`](docs/DATA.md): what is stored where, and backup and restore.
 - [`docs/CONTENT-REFERENCE.md`](docs/CONTENT-REFERENCE.md): every widget, exercise kind and move, generated from the code.
 - [`CLAUDE.md`](CLAUDE.md): layout and rules for agents working on the code.
 
-Work is tracked with beads (`bd ready`, prefix `lii`).
+Work is tracked with beads (`bd ready`, prefix `lii`); none is open at the moment.
 
 ## Credits
 
