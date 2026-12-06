@@ -33,6 +33,7 @@ exercises:
     mode: typed
     says: If a tends to 0, then from some term on every term is within one tenth of 0.
     statement: "(a : ℕ → ℝ) (h : TendsTo a 0) : ∃ N : ℕ, ∀ n ≥ N, |a n - 0| < 1 / 10"
+    forbid: [simp, aesop, grind, exact?, apply?, hint]
     solution: |
       apply h
       norm_num
@@ -91,10 +92,10 @@ exercises:
     title: Where it breaks
     says: A proof that 1/(n + 1) tends to 0.
     steps:
-      - "We must show: for every ε > 0 there is an N such that every n ≥ N has 1/(n + 1) < ε."
+      - "We must show: for every ε > 0 there is an N such that every n ≥ N has 1/(n + 1) < ε. (The terms are positive, so a term's distance from 0 is the term itself.)"
       - For every n ≥ 10 we have 1/(n + 1) ≤ 1/11.
       - "So N = 10 will do for every ε > 0: from the term numbered 10 on, 1/(n + 1) < ε."
-      - An N has been found for every ε, so 1/(n + 1) tends to 0.
+      - So, by the definition, 1/(n + 1) tends to 0.
     flaw: 3
     why: "Being at most 1/11 puts a term below ε only when ε is more than 1/11. For ε = 1/100 the term numbered 10 is 1/11, well outside the band. N is chosen after ε is known, and a smaller ε needs a larger N. The claim is true, but this is not a proof of it."
   - id: not-tending
@@ -102,12 +103,12 @@ exercises:
     title: Failing to tend to L
     statement: "(a : ℕ → ℝ) (L : ℝ) : ∃ ε > 0, ∀ N : ℕ, ∃ n ≥ N, ε ≤ |a n - L|"
     options:
-      - There is a band round L that the sequence leaves again and again, however far along you look.
+      - There is a band round L with a term outside it however far along you look.
       - From some term on, every term is outside some band round L.
       - The sequence tends to a number other than L.
       - Some term of the sequence is different from L.
-    solution: There is a band round L that the sequence leaves again and again, however far along you look.
-    why: "This is what it means for a not to tend to L: each quantifier of the definition is turned round. The challenger now wins with one ε, and whatever N the prover names, some term at or after it is at least ε from L. The terms need not all stay away. They need only keep coming back out."
+    solution: There is a band round L with a term outside it however far along you look.
+    why: "This is what it means for a not to tend to L: each quantifier of the definition is turned round. The challenger now wins with one ε, and whatever N the prover names, some term at or after it is at least ε from L. The terms need not all stay outside. It is enough that, past any point, one of them is."
 ---
 
 *Sequences and their graphs* ended with a picture: the dots of 1/(n + 1) sink toward 0 and seem to settle there. This lesson says exactly what "settle" means. It is one sentence, and it is the sentence that the rest of this level, and the calculus of the next, is built from.
@@ -116,7 +117,7 @@ exercises:
 
 Take a number L and draw a band round it: everything within some distance ε of L. In *Absolute value and distance* you wrote "x is within ε of L" as |x − L| < ε.
 
-Here are the first five terms of 1/(n + 1), with a band of width 0.3 either side of 0.
+Here are the first five terms of 1/(n + 1), and a band round 0: everything within 0.3 of it.
 
 ```widget
 type: number-line
@@ -126,7 +127,7 @@ near: [0, 0.3]
 caption: "The first three terms are outside the band. The term numbered 3 is inside, and so is every term after it."
 ```
 
-A narrower band shuts more terms out. But for this sequence, however narrow you make it, only the first few are outside. From some term on, every one is in.
+A narrower band can shut more terms out. But for this sequence, however narrow you make it, only finitely many terms are outside, the first ones. From some term on, every one is in.
 
 > A sequence a **tends to** L when, however small a band round L you choose, the terms are inside it from some point on.
 
@@ -155,7 +156,7 @@ id: it-is-the-statement
 
 ## A game for two
 
-It helps to read the definition as a game. A **challenger** names ε, as small as they please. The **prover** must answer with an N. Then the challenger may point at any term from the N-th on, and the prover wins if it is within ε of L. The sequence tends to L when the prover can always win.
+It helps to read the definition as a game. A **challenger** names ε, as small as they please. The **prover** must answer with an N. Then the challenger may point at any term numbered N or more, and the prover wins if it is within ε of L. The sequence tends to L when the prover can always win.
 
 Move the slider. You are the challenger, and the picture answers with the first N that works among the terms it draws.
 
@@ -169,21 +170,23 @@ count: 60
 caption: "Make ε smaller and N grows. The picture only checks the terms it draws: that there is an N for every ε, and that it works for all the terms after it, takes a proof."
 ```
 
-When you are given that a sequence tends to a limit, you are the challenger. The fact is a "for every ε", so you may hand it any positive ε you like, and it gives back an N. Handing it a value is `apply`, as it was for any "for every" in Level 1. Lean then asks you to show that your ε is positive.
+When you are given that a sequence tends to a limit, you are the challenger. The fact is a "for every ε", so it will serve for any positive ε you like, and it gives back an N. The move is `apply`, as for any "for every" in Level 1: Lean reads your ε off the goal, here one tenth, and then asks you to show that it is positive.
 
 ```exercise
 id: name-a-band
 ```
 
-When you must prove a statement of that shape, you are the prover. The challenger has named one tenth. Which N answers it? The widget above will tell you. The lines after your answer turn the claim into arithmetic. They are the subject of the next lesson, and here your part is the number.
+When you must prove a statement of that shape, you are the prover. The challenger has named one tenth. Which N answers it? The widget above will tell you, with ε at 0.1. The lines after your answer are the subject of the next lesson, and here your part is the number. In words they say: n ≥ N holds among the real numbers too; the bars come off, since the term is positive; the fractions are cleared; and what is left is arithmetic.
 
 ```exercise
 id: find-n
 ```
 
+Any larger N would do as well. The prover needs an N that works, not the least one.
+
 ## Proving that a sequence tends to L
 
-A proof follows the quantifiers in order. The goal starts with "for every ε > 0", so the first move is `intro ε hε`{say: intro epsilon, h epsilon}: let the challenger's ε be given.
+A proof follows the quantifiers in order. The goal starts with "for every ε > 0", so the first move is `intro ε hε`{say: intro epsilon, h epsilon}: let the challenger's ε be given. In the editor, type `\e` then a space for ε.
 
 ```exercise
 id: after-intro
@@ -213,7 +216,7 @@ id: one-n-for-all
 
 ## When a sequence does not tend to L
 
-The sequence 1, −1, 1, −1, … does not tend to 1. Take the band of width 1 round 1. Every other term is −1, a distance 2 away, so however far along you go there is a term outside. The prover has no N to offer.
+The sequence 1, −1, 1, −1, … does not tend to 1. Take the band round 1 of everything within 1 of it. Every other term is −1, a distance 2 away, so however far along you go there is a term outside. The prover has no N to offer.
 
 That is the general shape. To say a sequence does not tend to L, turn each quantifier round.
 
@@ -226,6 +229,6 @@ Proving a statement like that can wait. For now, be able to read it.
 ## What you used
 
 - `TendsTo a L`{say: a tends to L} means: for every ε > 0 there is an N such that every n ≥ N has |a n − L| < ε.
-- Given that a sequence tends to L, you choose ε: `apply` the fact, then show your ε is positive.
+- Given that a sequence tends to L, you choose ε: `apply` the fact (Lean takes ε from the goal), then show that ε is positive.
 - To prove that a sequence tends to L: `intro ε hε`{say: intro epsilon, h epsilon}, then `use` an N, then `intro n hn`, then an inequality.
 - N is chosen after ε. One N for every ε would mean the terms equal L from some point on.

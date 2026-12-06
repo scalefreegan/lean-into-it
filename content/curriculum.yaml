@@ -145,7 +145,7 @@ levels:
       - id: math-5-limit-proofs
         track: math
         title: Proving a limit
-        summary: Choose N from ε on scratch paper, then write the proof forwards; 1/n tends to 0.
+        summary: Choose N from ε on scratch paper, then write the proof forwards; 1/(n + 1) tends to 0.
         concepts: [limit-proofs]
         widgets: [sequence-limit, informal-formal]
       - id: math-5-uniqueness
