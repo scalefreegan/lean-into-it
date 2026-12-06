@@ -22,6 +22,7 @@ web/shared/recognize.ts  kinds predict, read, match, flaw: goal states compared,
 web/shared/moves.ts      the proof board's moves; each writes one tactic line
 web/shared/explain.ts    Lean's error messages in plain words
 web/shared/leaneditor.ts the editor's colouring and completion rules (pure)
+web/shared/stepper.ts    the program stepper: a small evaluator for the lessons' subset of Lean, its trace, and the Lean that backs it (pure)
 web/shared/lab.ts        the Lab's data: an example per move (each checked by Lean in the tests), the explorers
 web/shared/reference.ts  docs/CONTENT-REFERENCE.md as text (scripts/gen-reference.ts writes it)
 web/shared/registry.ts   every widget and exercise kind, with its parameters (the loader checks lessons against it)

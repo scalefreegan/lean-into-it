@@ -9,7 +9,7 @@ gives a bead's full brief, and the PR that closes a bead moves its row from
 Remaining to Done in this file. `.beads/issues.jsonl` is the exported copy of
 the beads that git tracks.
 
-Last updated 2026-12-03.
+Last updated 2026-12-06.
 
 ## Done
 
@@ -459,7 +459,9 @@ Landed in the first PR, the foundation slice:
   are `web/shared/stepper.test.ts`'s job, against the evaluator, not Lean's.
   Five Gallery examples: len, append with its length proof, reverse
   following rev and app, an accumulator whose plain statement fails below
-  the top, and a tree's mirror. The trace's nodes have a kind ("call"), so
+  the top, and a tree's mirror. Where `follow` leaves the top call's own
+  function undrawn the tree is several trees, each drawn once its call is
+  entered. The trace's nodes have a kind ("call"), so
   a loop with its state and invariant can be added for Level 7.
 - The owner's own tailnet (`lii-pnz`): with `LEAN_PUBLIC_HOST` set, Vite's
   `allowedHosts` and `localHost()` also accept that Tailscale name; unset,
@@ -861,7 +863,7 @@ Landed in the first PR, the foundation slice:
   sets equal" forbids `calc` and `Trans`. Not judged where the app writes part of the proof (a fill,
   a counterexample). A fact named after a forbidden word is still refused
   by the text check.
-- Tests: 628, including every reference solution checked by the real Lean,
+- Tests: 644, including every reference solution checked by the real Lean,
   the grading refusals (`sorry`, a wrong move, a switched-off tactic, an
   error dressed up as a linter remark, an added axiom, a command smuggled
   into a proof, Lean stopped before its axiom report), the origin guard on
@@ -892,4 +894,6 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-None. The epics `lii-53v`, `lii-dvy` and `lii-dvy.12` are left open only until their last children close.
+None: every bead is closed, the epics included (2026-12-06). Levels 5 to 8
+are outlines in `content/curriculum.yaml` with no bead yet; writing one
+starts with a new bead, as Level 4 did (`lii-dvy.12`).
