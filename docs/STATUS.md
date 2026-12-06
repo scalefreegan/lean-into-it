@@ -889,12 +889,28 @@ Landed in the first PR, the foundation slice:
   progress; the Tutor's added; `lii-2zf.4`; the proof map's with it,
   `lii-8wq.2`), `CLAUDE.md`.
 
+Level 5, lesson by lesson (the level stays an outline, and so closed, until
+`lii-0lv.1.9`):
+
+- "Epsilon and N" (`lii-0lv.1.2`, `math-5-epsilon-n`): the definition of a
+  limit as the level's own `TendsTo` (in the lesson's `given`, the text the
+  epic `lii-0lv.1` fixes for every Level 5 lesson), read as three
+  quantifiers and as a game between a challenger and a prover. Nine
+  exercises: three `read` (the definition, the same quantifiers with N
+  first, and failing to tend to L), two proofs that use and meet the
+  definition, a `fill` that finds the N for ε = 1/10 on 1/(n + 1), a
+  `predict` on `intro ε hε`, the proof that a sequence constantly L tends
+  to L, and a `flaw` whose N is chosen before ε. Widgets: `number-line`
+  and `sequence-limit`. The fill's scaffold uses `rify` for the cast from
+  ℕ to ℝ without teaching it: how casts are handled is still
+  `lii-0lv.1.3`'s to decide.
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-37 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
+36 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -903,8 +919,7 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | Bead | Title | P | Needs |
 |---|---|---|---|
 | `lii-0lv.1.1` | Sequences and their graphs (`math-5-sequences`) | 2 |  |
-| `lii-0lv.1.2` | Epsilon and N (`math-5-epsilon-n`) | 2 |  |
-| `lii-0lv.1.3` | Proving a limit (`math-5-limit-proofs`) | 2 | `.1.2` |
+| `lii-0lv.1.3` | Proving a limit (`math-5-limit-proofs`) | 2 |  |
 | `lii-0lv.1.4` | Only one limit (`math-5-uniqueness`) | 2 | `.1.3` |
 | `lii-0lv.1.5` | Sums and products of limits (`math-5-sums-products`) | 2 | `.1.3`, `.1.4` |
 | `lii-0lv.1.6` | The squeeze theorem (`math-5-squeeze`) | 2 | `.1.3` |
