@@ -10,7 +10,9 @@
 //      is given to Lean with its reference solution, exactly as a learner's
 //      answer would be, and every choice of a fill-the-gap exercise that is
 //      not the solution must be refused; the Lean snippets of a lesson it
-//      touched must compile. Lean, not the agent, vouches for what it wrote.
+//      touched must compile, and so must every program stepper in it
+//      (web/shared/stepper.ts stepperLean, checked the same way check:content
+//      checks one). Lean, not the agent, vouches for what it wrote.
 //
 // WHICH LEAN. The Tutor's own: the sandboxed one (lean/lsp.ts tutorLean),
 // since all of this is Lean the model wrote. Where there is no sandbox the
@@ -21,17 +23,19 @@
 // is not sandboxed. So before Lean is asked anything, the Lean of a lesson
 // the turn touched is read by the word filter (web/shared/partner.ts
 // scratchProblems): no `#eval`, no IO, no macros, nothing that runs a
-// program or extends Lean. Only what the turn added counts: a person may
-// have written `#eval` in a lesson, and the Tutor may edit that lesson but
-// not add one more use of it (uses are counted, per name). That
-// filter reads words and is not a sandbox: the commit is the record of what
-// was written, and it is the owner's to read.
+// program or extends Lean. A program stepper's `program` and `proof` are
+// read by it too (stepperWords): they are not Lean fences, but they reach
+// Lean exactly the same, the next time check:content runs. Only what the
+// turn added counts: a person may have written `#eval` in a lesson, and
+// the Tutor may edit that lesson but not add one more use of it (uses are
+// counted, per name). That filter reads words and is not a sandbox: the
+// commit is the record of what was written, and it is the owner's to read.
 
 import fs from "node:fs";
 import path from "node:path";
 import type { Content, ContentProblem, Exercise, Lesson } from "../shared/content.ts";
 import { scratchProblems } from "../shared/partner.ts";
-import { checkSnippets, checkSolution, snippetsOf } from "./contentcheck.ts";
+import { checkSnippets, checkSolution, checkStepper, snippetsOf } from "./contentcheck.ts";
 import type { LeanServer } from "./lean/lsp.ts";
 
 /* ------------------------------ the loader's say ----------------------------- */
@@ -117,6 +121,17 @@ export function exerciseLean(e: Exercise): string {
   return `${e.given.trim() ? `${e.given.trim()}\n` : ""}example ${e.statement.replace(/\s+/g, " ").trim()} := by\n${indent(answers.join("\n"))}`;
 }
 
+/** A program stepper's Lean as one text the word filter can read: its
+ *  `program` (def/inductive text, read as any other declaration is), then
+ *  its `proof`, if it has one, under a placeholder statement. Not to be
+ *  confused with stepper.ts's own `stepperLean`, which is what is given to
+ *  Lean to check, not to the filter. */
+export function stepperWords(params: Record<string, unknown>): string {
+  const program = typeof params.program === "string" ? params.program.trim() : "";
+  const proof = typeof params.proof === "string" ? params.proof : "";
+  return proof.trim() ? `${program}\n\nexample : True := by\n${indent(proof)}` : program;
+}
+
 /** What the word filter refuses in a lesson: each name (`#eval`, `IO`,
  *  `macro` …) with how many times it is refused and where it was last seen. */
 export function refusedLean(lesson: Lesson, raw: string): Map<string, { count: number; message: string }> {
@@ -127,6 +142,7 @@ export function refusedLean(lesson: Lesson, raw: string): Map<string, { count: n
   for (const e of lesson.exercises) note(`exercise "${e.id}"`, exerciseLean(e));
   // Snippets Lean compiles (a fragment is only shown, never run).
   for (const s of snippetsOf(raw)) if (s.kind !== "fragment") note(`Lean snippet at line ${s.line}`, s.kind === "commands" ? s.text : indent(s.text));
+  for (const b of lesson.blocks) if (b.type === "widget" && b.widget === "program-stepper") note(`program stepper "${String(b.params.call)}"`, stepperWords(b.params));
   return found;
 }
 
@@ -161,10 +177,12 @@ export interface GateResult {
 export interface Checks {
   solution: (exercise: Exercise) => Promise<string[]>;
   snippets: (raw: string) => Promise<string[]>;
+  stepper: (params: Record<string, unknown>) => Promise<string[]>;
 }
 const checksWith = (lean: LeanServer): Checks => ({
   solution: async (exercise) => (await checkSolution(lean, exercise)).problems,
   snippets: async (raw) => (await checkSnippets(lean, raw)).problems,
+  stepper: async (params) => checkStepper(lean, params),
 });
 
 /** At most this many exercises are given to Lean in one turn: past it the turn is refused as too big to vouch for. */
@@ -213,6 +231,11 @@ export async function leanGate(lean: LeanServer, run: GateRun, ask: Checks = che
     }
     if (run.stopped?.()) return { problems, lessons, solutions };
     for (const message of await ask.snippets(raw)) problems.push({ file: lesson.file, message });
+    for (const block of lesson.blocks) {
+      if (block.type !== "widget" || block.widget !== "program-stepper") continue;
+      if (run.stopped?.()) return { problems, lessons, solutions };
+      for (const message of await ask.stepper(block.params)) problems.push({ file: lesson.file, message });
+    }
   }
   return { problems, lessons, solutions };
 }

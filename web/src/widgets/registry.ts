@@ -3,6 +3,7 @@ import { FunctionArrows } from "./FunctionArrows.tsx";
 import { MoveList } from "./MoveList.tsx";
 import { NumberLine } from "./NumberLine.tsx";
 import { Plot } from "./Plot.tsx";
+import { ProgramStepper } from "./ProgramStepper.tsx";
 import { ProofState } from "./ProofState.tsx";
 import { InductionDominoes } from "./InductionDominoes.tsx";
 import { InformalFormal } from "./InformalFormal.tsx";
@@ -30,4 +31,5 @@ export const WIDGET_COMPONENTS: Record<WidgetType, Widget> = {
   "sequence-limit": SequenceLimit,
   "set-diagram": SetDiagram,
   "function-arrows": FunctionArrows,
+  "program-stepper": ProgramStepper,
 };

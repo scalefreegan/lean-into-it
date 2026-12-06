@@ -7,9 +7,10 @@ import { after, test } from "node:test";
 import type { CheckReply } from "../shared/wire.ts";
 import type { Content } from "../shared/content.ts";
 import { speakableText, spokenBlocks } from "../shared/tts/speakable.ts";
-import { checkSnippets, checkWithLean, classify, coverage, spokenCoverage, declarations, lessonGiven, signatureName, snippetSource, snippetsOf, whyNot } from "./contentcheck.ts";
+import { checkSnippets, checkStepper, checkWithLean, classify, coverage, spokenCoverage, declarations, lessonGiven, signatureName, snippetSource, snippetsOf, whyNot } from "./contentcheck.ts";
 import { LeanServer, leanProblem } from "./lean/lsp.ts";
 import { loadContent } from "./loader.ts";
+import { WIDGETS } from "../shared/registry.ts";
 
 // `npm run check:content`: what it reads out of a lesson, and that the real
 // Lean refuses what is wrong. The lessons here are fixtures in a temporary
@@ -299,8 +300,22 @@ test("Lean accepts a sound lesson: its solutions, its wrong option, its snippets
   const seen: string[] = [];
   const pass = await checkWithLean(lean(), loadContent(dir), { dir, onLesson: (l, problems, n) => seen.push(`${l.id}:${problems.length}:${n.solutions}:${n.snippets}:${n.signatures}`) });
   assert.deepEqual(pass.problems, []);
-  assert.deepEqual(pass.counts, { lessons: 1, solutions: 2, options: 1, snippets: 2, signatures: 1, fragments: 2, famous: 0 });
+  assert.deepEqual(pass.counts, { lessons: 1, solutions: 2, options: 1, snippets: 2, signatures: 1, fragments: 2, famous: 0, steppers: 0 });
   assert.deepEqual(seen, ["good:0:2:2:1"]);
+});
+
+test("every program stepper in the registry is what Lean computes and proves; a wrong proof, or a program Lean cannot type, is refused", { skip }, async () => {
+  for (const example of WIDGETS["program-stepper"].examples) assert.deepEqual(await checkStepper(lean(), example), [], String(example.call));
+  const [, withProof] = WIDGETS["program-stepper"].examples;
+  const wrongProof = await checkStepper(lean(), { ...withProof, proof: "induction xs with\n| nil => simp [app, len]\n| cons x xs ih => rfl" });
+  assert.equal(wrongProof.length, 1, wrongProof.join("\n"));
+  assert.match(wrongProof[0]!, /^program stepper `app \[1, 2\] \[3\]`: Lean refuses `\| cons x xs ih => rfl`: /);
+  // The stepper runs a definition missing a case, as long as the call never needs it; Lean refuses the definition.
+  const partial = await checkStepper(lean(), { program: "def f : ℕ → ℕ\n  | 0 => 1", call: "f 0" });
+  assert.ok(partial.some((m) => /^program stepper `f 0`: Lean refuses `\| 0 => 1`: Missing cases/.test(m)), partial.join("\n"));
+  // A proof that leaves its work to sorry is refused too.
+  const sorried = await checkStepper(lean(), { ...withProof, proof: "induction xs with\n| nil => sorry\n| cons x xs ih => sorry" });
+  assert.ok(sorried.some((m) => /sorry/.test(m)), sorried.join("\n"));
 });
 
 test("Lean refuses a broken lesson, and each problem names the file, the exercise or line, and Lean's reason", { skip }, async () => {
@@ -463,7 +478,7 @@ test("the command fails on a broken reference solution, with Lean's error", { sk
   const out = run(made({ "bad.md": BAD }), "--lesson", "bad");
   assert.equal(out.code, 1, out.text);
   assert.match(out.text, /✖ lessons\/logic\/bad\.md: exercise "wrong": the reference solution is not accepted: Lean says, at line 1 of the solution: /);
-  assert.match(out.text, /Lean: 1 lessons in \d+ s\. 3 reference solutions, 1 wrong options, 1 snippets and 1 library names checked; 5 problems\./);
+  assert.match(out.text, /Lean: 1 lessons in \d+ s\. 3 reference solutions, 1 wrong options, 1 snippets, 1 library names and 0 program steppers checked; 5 problems\./);
   assert.match(out.text, /5 problems\.\n$/);
 });
 

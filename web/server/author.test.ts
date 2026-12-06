@@ -269,6 +269,10 @@ test("the word filter reads a lesson's Lean before Lean does: what runs a progra
   assert.deepEqual([...refusedLean(sly, "").keys()].sort(), ["#eval", "IO", "run_tac"]);
   // A lesson's compiled snippets are read too; a fragment is only shown.
   assert.deepEqual([...refusedLean({ ...lesson, exercises: [] }, "---\nid: x\n---\n\n```lean\n#eval 1 + 1\n```\n").keys()], ["#eval"]);
+  // A program stepper's program and proof are read too: they are not Lean
+  // fences, but they reach Lean exactly the same the next time check:content runs.
+  const stepper = { ...lesson, exercises: [], blocks: [{ type: "widget" as const, widget: "program-stepper" as const, params: { program: "def f : ℕ → ℕ\n  | n => n", call: "f 1", proof: "#eval 1" } }] };
+  assert.deepEqual([...refusedLean(stepper, "").keys()], ["#eval"]);
 });
 
 test("a writing run: Edit and Write exist, granted only under the copy's content/, with .git inside it denied", () => {
@@ -306,6 +310,7 @@ async function gated(change: (raw: string) => string, problems: Partial<Record<s
         snippets++;
         return problems.snippets ? [problems.snippets] : [];
       },
+      stepper: async () => [],
     };
     const result = await leanGate(null as unknown as LeanServer, { before, beforeFile: async (f) => (f === LESSON_FILE ? old : fs.readFileSync(path.join(repo.content, f), "utf8")), after: loadContent(repo.content), afterDir: repo.content, stopped }, ask);
     return { ...result, asked, snippets };
@@ -350,7 +355,7 @@ test("the word filter counts: Lean that runs a program is refused before Lean is
     const run = async (now: string) => {
       fs.writeFileSync(file, now);
       const asked: string[] = [];
-      const result = await leanGate(null as unknown as LeanServer, { before, beforeFile: async (f) => (f === LESSON_FILE ? old : fs.readFileSync(path.join(repo.content, f), "utf8")), after: loadContent(repo.content), afterDir: repo.content }, { solution: async (e) => (asked.push(e.id), []), snippets: async () => [] });
+      const result = await leanGate(null as unknown as LeanServer, { before, beforeFile: async (f) => (f === LESSON_FILE ? old : fs.readFileSync(path.join(repo.content, f), "utf8")), after: loadContent(repo.content), afterDir: repo.content }, { solution: async (e) => (asked.push(e.id), []), snippets: async () => [], stepper: async () => [] });
       return { problems: result.problems.map((p) => p.message), asked };
     };
     assert.deepEqual(await run(withExercise(old, { id: "one-more" })), { problems: [], asked: ["one-more"] });
