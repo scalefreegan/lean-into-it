@@ -894,6 +894,63 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-None: every bead is closed, the epics included (2026-12-06). Levels 5 to 8
-are outlines in `content/curriculum.yaml` with no bead yet; writing one
-starts with a new bead, as Level 4 did (`lii-dvy.12`).
+37 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
+2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
+planned in `content/curriculum.yaml`; the levels open in order.
+
+### Level 5: Sequences and limits (epic `lii-0lv.1`)
+
+| Bead | Title | P | Needs |
+|---|---|---|---|
+| `lii-0lv.1.1` | Sequences and their graphs (`math-5-sequences`) | 2 |  |
+| `lii-0lv.1.2` | Epsilon and N (`math-5-epsilon-n`) | 2 |  |
+| `lii-0lv.1.3` | Proving a limit (`math-5-limit-proofs`) | 2 | `.1.2` |
+| `lii-0lv.1.4` | Only one limit (`math-5-uniqueness`) | 2 | `.1.3` |
+| `lii-0lv.1.5` | Sums and products of limits (`math-5-sums-products`) | 2 | `.1.3`, `.1.4` |
+| `lii-0lv.1.6` | The squeeze theorem (`math-5-squeeze`) | 2 | `.1.3` |
+| `lii-0lv.1.7` | Bounded and monotone (`math-5-monotone`) | 2 | `.1.3` |
+| `lii-0lv.1.8` | Limits in Mathlib (`lean-5-tendsto`) | 2 | `.1.3` |
+| `lii-0lv.1.9` | Level 5 moves (specialize, choose, filter_upwards), and the level opened | 2 | the lessons above |
+
+### Level 6: Continuity, derivatives, integrals (epic `lii-0lv.2`)
+
+| Bead | Title | P | Needs |
+|---|---|---|---|
+| `lii-0lv.2.1` | Epsilon and delta (`math-6-epsilon-delta`) | 2 | `.1.3` |
+| `lii-0lv.2.2` | Continuity (`math-6-continuity`) | 2 | `.2.1` |
+| `lii-0lv.2.3` | The derivative (`math-6-derivative`) | 2 | `.2.1` |
+| `lii-0lv.2.4` | The rules, proved (`math-6-rules`) | 2 | `.2.3`, `.1.5` |
+| `lii-0lv.2.5` | The mean value theorem (`math-6-mean-value`) | 2 | `.2.2`, `.2.3` |
+| `lii-0lv.2.6` | Riemann sums and the integral (`math-6-integral`) | 2 | `.1.3` |
+| `lii-0lv.2.7` | The fundamental theorem (`math-6-fundamental-theorem`) | 2 | `.2.5`, `.2.6` |
+| `lii-0lv.2.8` | Calculus in Mathlib (`lean-6-calculus-api`) | 2 | `.2.4`, `.2.7`, `.1.8` |
+| `lii-0lv.2.9` | Level 6 moves (fun_prop, continuity), and the level opened | 2 | the lessons above, `.1.9` |
+
+### Level 7: Verified programs (epic `lii-0lv.3`)
+
+| Bead | Title | P | Needs |
+|---|---|---|---|
+| `lii-0lv.3.1` | Program stepper: recursion on something that shrinks (termination_by) | 2 |  |
+| `lii-0lv.3.2` | Decide how Level 7 proves a loop in the pinned Lean | 2 |  |
+| `lii-0lv.3.3` | Program stepper: a loop with its state and invariant | 2 | `.3.2` |
+| `lii-0lv.3.4` | What a specification leaves out (`programs-7-specifications`) | 2 |  |
+| `lii-0lv.3.5` | Sorted, and the same elements (`programs-7-sorted-permutation`) | 2 |  |
+| `lii-0lv.3.6` | Insertion sort, proved (`programs-7-insertion-sort`) | 2 | `.3.5` |
+| `lii-0lv.3.7` | Why it stops (`programs-7-termination`) | 2 | `.3.1` |
+| `lii-0lv.3.8` | Binary search (`programs-7-binary-search`) | 2 | `.3.1`, `.3.7` |
+| `lii-0lv.3.9` | Trees and structural induction (`programs-7-trees`) | 2 |  |
+| `lii-0lv.3.10` | Loops and invariants (`programs-7-loops`) | 2 | `.3.2`, `.3.3` |
+| `lii-0lv.3.11` | What verified means (`programs-7-what-verified-means`) | 2 | `.3.4`, `.3.10` |
+| `lii-0lv.3.12` | Level 7 moves (unfold, split, simp_all), and the level opened | 2 | the lessons above, `.2.9` |
+
+### Level 8: How large formalisations are built (epic `lii-0lv.4`)
+
+| Bead | Title | P | Needs |
+|---|---|---|---|
+| `lii-0lv.4.1` | Widget: blueprint-graph | 2 |  |
+| `lii-0lv.4.2` | How Mathlib is built (`lean-8-mathlib`) | 2 |  |
+| `lii-0lv.4.3` | Blueprints (`lean-8-blueprints`) | 2 | `.4.1` |
+| `lii-0lv.4.4` | Reading a statement you cannot yet prove (`lean-8-reading-statements`) | 2 |  |
+| `lii-0lv.4.5` | Automation and AI provers (`lean-8-automation`) | 2 |  |
+| `lii-0lv.4.6` | What a formal proof establishes (`logic-8-trust`) | 2 |  |
+| `lii-0lv.4.7` | Level 8 moves (apply?, aesop), and the level opened | 2 | the lessons above, `.3.12` |
