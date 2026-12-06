@@ -143,7 +143,8 @@ function StepperView({ s, program, proof, caption }: { s: Stepper; program: stri
         </div>
         <div className="flex min-w-0 flex-col gap-3">
           <ul aria-label="The calls" data-tree>
-            {t.roots.map((r) => node(r, 0))}
+            {/* Like a node's children, a root is drawn once its call has been entered. */}
+            {t.roots.filter((r) => f.shown.has(r)).map((r) => node(r, 0))}
           </ul>
           <div className="rounded-xl border border-line px-3 py-2 text-sm text-fg-2" data-focus>
             <p>

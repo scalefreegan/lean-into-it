@@ -177,6 +177,9 @@ test("a trace can be a forest: `follow` can leave the top call's own function un
   // Two separate calls to f, each its own root: not one call wrongly taken for the whole run.
   assert.deepEqual(t.roots, [0, 1]);
   assert.deepEqual(tree(t), ["f 1 = 2", "f 2 = 3"]);
+  // The second root is not yet called while the first runs: the widget draws only the roots a frame shows.
+  const rootsShown = (i: number) => t.roots.filter((r) => frameAt(t, i).shown.has(r));
+  assert.deepEqual([0, 1, 2, 3].map(rootsShown), [[0], [0], [0, 1], [0, 1]]);
 });
 
 test("an induction hypothesis, without `generalizing`, links only to a call where every other argument stayed the same", () => {
