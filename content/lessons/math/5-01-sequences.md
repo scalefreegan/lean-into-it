@@ -168,7 +168,7 @@ id: decreasing
 
 A sequence is **bounded above** when there is one number M that no term goes above. As with functions, M is named first, and then has to serve for every n. The first term of a is 1 and the terms only go down, so use 1.
 
-After `unfold a` the goal says that a fraction is at most 1. The library has the fact for that, `div_le_one_of_le₀`{say: div le one of le zero}: a fraction is at most 1 when its top is at most its bottom and its bottom is not negative. It is a fact about the ceiling 1 and no other. `apply` it and two goals come back, one for each condition, to be closed in turn. `norm_num` closes the first, and the second is a job for `positivity`.
+After `unfold a` the goal says that a fraction is at most 1. The library has the fact for that, `div_le_one_of_le₀`{say: div le one of le zero}: a fraction is at most 1 when its top is at most its bottom and its bottom is not negative. The small 0 that ends its name is typed `\0`{say: backslash zero} then a space. It is a fact about the ceiling 1 and no other. `apply` it and two goals come back, one for each condition, to be closed in turn. `norm_num` closes the first, and the second is a job for `positivity`.
 
 ```exercise
 id: bounded

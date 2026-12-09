@@ -49,6 +49,8 @@ export const ABBREVIATIONS: Record<string, string> = {
   dvd: "∣",
   inf: "∞",
   comp: "∘",
+  // The small zero that ends many library names (div_lt_comm₀).
+  "0": "₀",
 };
 
 /**
