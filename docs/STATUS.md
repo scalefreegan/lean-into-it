@@ -9,7 +9,7 @@ gives a bead's full brief, and the PR that closes a bead moves its row from
 Remaining to Done in this file. `.beads/issues.jsonl` is the exported copy of
 the beads that git tracks.
 
-Last updated 2026-12-06.
+Last updated 2026-12-09.
 
 ## Done
 
@@ -930,13 +930,28 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   and which could not be typed before; and the scaffold of "Epsilon and
   N"'s `find-n` now turns its fraction over with `div_lt_comm₀`, the
   fact this lesson teaches.
+- "Only one limit" (`lii-0lv.1.4`, `math-5-uniqueness`): a sequence has
+  at most one limit, proved in three steps that are each an exercise
+  first: a number smaller in size than every positive ε is 0, a point
+  within ε/2 of L and of M puts them within ε of each other (the
+  triangle inequality), and two limits are closer than any ε. It teaches
+  `specialize`, on a small example and then on a limit with ε/2 chosen
+  by the learner, and `max N K` with `le_max_left` and `le_max_right`.
+  Eight exercises: two `predict` (on `specialize h 2` and on
+  `specialize hL (ε / 2) (by linarith)`), five proofs, and a `flaw`
+  that takes n = N where the larger of N and K is needed. Widgets:
+  `number-line` for the detour, and `informal-formal` beside the proof
+  that two limits are closer than any ε. The route is through the lemma
+  about 0; the proof by contradiction with ε = |L − M|/2 is said in
+  prose. The last two exercises have the earlier results in their own
+  `given`, so no exercise can be closed by naming itself.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-34 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
+33 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -944,7 +959,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.1.4` | Only one limit (`math-5-uniqueness`) | 2 | `.1.3` |
 | `lii-0lv.1.5` | Sums and products of limits (`math-5-sums-products`) | 2 | `.1.3`, `.1.4` |
 | `lii-0lv.1.6` | The squeeze theorem (`math-5-squeeze`) | 2 | `.1.3` |
 | `lii-0lv.1.7` | Bounded and monotone (`math-5-monotone`) | 2 | `.1.3` |
