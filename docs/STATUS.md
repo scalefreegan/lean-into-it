@@ -892,6 +892,17 @@ Landed in the first PR, the foundation slice:
 Level 5, lesson by lesson (the level stays an outline, and so closed, until
 `lii-0lv.1.9`):
 
+- "Sequences and their graphs" (`lii-0lv.1.1`, `math-5-sequences`): a
+  sequence as a function `ℕ → ℝ`, with three in the lesson's `given`:
+  1/(n + 1), (−1)ⁿ and n². Nine exercises: a term's value, a `match` of
+  five sentences with their Lean, proofs that 1/(n + 1) is positive,
+  decreasing (`gcongr`) and bounded above (`div_le_one_of_le₀`), that
+  (−1)ⁿ repeats every two places, two `truefalse` refuted by a
+  counterexample ((−1)ⁿ is not increasing; n² does not stay under 100),
+  and a `read` of "from some term on". Widgets: `plot` and
+  `sequence-limit` (twice). No limit is defined: it ends on the dots of
+  1/(n + 1) sinking toward 0, where "Epsilon and N" begins. `(n : ℝ)` and
+  `↑n` are named, and no cast tactic is used.
 - "Epsilon and N" (`lii-0lv.1.2`, `math-5-epsilon-n`): the definition of a
   limit as the level's own `TendsTo` (in the lesson's `given`, the text the
   epic `lii-0lv.1` fixes for every Level 5 lesson), read as three
@@ -910,7 +921,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-36 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
+35 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -918,7 +929,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.1.1` | Sequences and their graphs (`math-5-sequences`) | 2 |  |
 | `lii-0lv.1.3` | Proving a limit (`math-5-limit-proofs`) | 2 |  |
 | `lii-0lv.1.4` | Only one limit (`math-5-uniqueness`) | 2 | `.1.3` |
 | `lii-0lv.1.5` | Sums and products of limits (`math-5-sums-products`) | 2 | `.1.3`, `.1.4` |
