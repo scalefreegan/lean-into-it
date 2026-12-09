@@ -915,13 +915,28 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   and `sequence-limit`. The fill's scaffold uses `rify` for the cast from
   ℕ to ℝ without teaching it: how casts are handled is still
   `lii-0lv.1.3`'s to decide.
+- "Proving a limit" (`lii-0lv.1.3`, `math-5-limit-proofs`): the scratch
+  work for N, backwards from 1/(n + 1) < ε, then the proof forwards.
+  Eight exercises: four tools each proved alone (`div_lt_comm₀` to turn
+  a fraction over, `exists_nat_gt` for a natural number above 1/ε,
+  `rify at hn`, and `abs_of_pos (by positivity)`), a `predict` on the
+  `obtain` that names N, the whole proof that 1/(n + 1) tends to 0, a
+  `fill` choosing N for 2/(n + 1), and a sequence constant from some
+  place on. Widgets: `sequence-limit`, and `informal-formal` beside the
+  whole proof. It settles the epic's decision on casts: `rify at h` is
+  the one move taught for passing from ℕ to ℝ, and the later lessons
+  keep to it. With it: the editor types `₀` (`\0` then a space,
+  `web/shared/abbrev.ts`), which the library names of this level end in
+  and which could not be typed before; and the scaffold of "Epsilon and
+  N"'s `find-n` now turns its fraction over with `div_lt_comm₀`, the
+  fact this lesson teaches.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-35 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
+34 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -929,7 +944,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.1.3` | Proving a limit (`math-5-limit-proofs`) | 2 |  |
 | `lii-0lv.1.4` | Only one limit (`math-5-uniqueness`) | 2 | `.1.3` |
 | `lii-0lv.1.5` | Sums and products of limits (`math-5-sums-products`) | 2 | `.1.3`, `.1.4` |
 | `lii-0lv.1.6` | The squeeze theorem (`math-5-squeeze`) | 2 | `.1.3` |

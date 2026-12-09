@@ -47,7 +47,7 @@ exercises:
       intro n hn
       rify at hn
       rw [sub_zero, abs_of_pos (by positivity)]
-      rw [div_lt_div_iff₀ (by positivity) (by norm_num)]
+      rw [div_lt_comm₀ (by positivity) (by positivity)]
       linarith
     options:
       - "5"
@@ -176,7 +176,7 @@ When you are given that a sequence tends to a limit, you are the challenger. The
 id: name-a-band
 ```
 
-When you must prove a statement of that shape, you are the prover. The challenger has named one tenth. Which N answers it? The widget above will tell you, with ε at 0.1. The lines after your answer are the subject of the next lesson, and here your part is the number. In words they say: n ≥ N holds among the real numbers too; the bars come off, since the term is positive; the fractions are cleared; and what is left is arithmetic.
+When you must prove a statement of that shape, you are the prover. The challenger has named one tenth. Which N answers it? The widget above will tell you, with ε at 0.1. The lines after your answer are the subject of the next lesson, and here your part is the number. In words they say: n ≥ N holds among the real numbers too; the bars come off, since the term is positive; the fraction is turned over; and what is left is arithmetic.
 
 ```exercise
 id: find-n
