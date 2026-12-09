@@ -945,21 +945,33 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   about 0; the proof by contradiction with ε = |L − M|/2 is said in
   prose. The last two exercises have the earlier results in their own
   `given`, so no exercise can be closed by naming itself.
+- "Sums and products of limits" (`lii-0lv.1.5`, `math-5-sums-products`):
+  the limit of a sum by the ε/2 argument, typed in full, and the limit
+  of a product reached through a bound. Eight exercises: `n ≥ max N K`
+  taken back to `n ≥ N` (`le_of_max_le_left`), the sum law, a `flaw`
+  that divides by |c| in the constant multiple (c may be 0), a
+  convergent sequence bounded from some place on (ε = 1), a `fill` for
+  the term taken away and added back in |xy − LM|, a `fill` for the ε
+  asked of the second sequence in the product law (the closing
+  arithmetic is a theorem in that exercise's `given`), a `predict` on
+  `choose g hg using h`, and a proof that uses `choose` to make a place
+  N(k) for every band 1/(k + 1). Widgets: three `sequence-limit`, two
+  sequences and their sum. The constant multiple is not proved in Lean,
+  and the product law is a fill, not typed.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-33 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
-2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
+32 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
+2026-12-06. One bug outside the epic is listed last. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
 ### Level 5: Sequences and limits (epic `lii-0lv.1`)
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.1.5` | Sums and products of limits (`math-5-sums-products`) | 2 | `.1.3`, `.1.4` |
 | `lii-0lv.1.6` | The squeeze theorem (`math-5-squeeze`) | 2 | `.1.3` |
 | `lii-0lv.1.7` | Bounded and monotone (`math-5-monotone`) | 2 | `.1.3` |
 | `lii-0lv.1.8` | Limits in Mathlib (`lean-5-tendsto`) | 2 | `.1.3` |
@@ -1007,3 +1019,9 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-0lv.4.5` | Automation and AI provers (`lean-8-automation`) | 2 |  |
 | `lii-0lv.4.6` | What a formal proof establishes (`logic-8-trust`) | 2 |  |
 | `lii-0lv.4.7` | Level 8 moves (apply?, aesop), and the level opened | 2 | the lessons above, `.3.12` |
+
+### Bugs
+
+| Bead | Title | P | Needs |
+|---|---|---|---|
+| `lii-u2i` | Fill exercise: the "At the gap" panel shows the answer when the gap is inside a term (seen on `math-5-limit-proofs` `which-n`) | 1 |  |
