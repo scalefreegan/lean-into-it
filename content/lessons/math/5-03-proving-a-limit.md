@@ -134,7 +134,7 @@ count: 60
 caption: "When the picture finds an N, compare it with 1/ε. Any natural number above 1/ε is at or past it."
 ```
 
-The proof runs the other way: it starts from ε, names N, and arrives at 1/(n + 1) < ε. It needs four small things first, and each is an exercise. They are the lines that stood under your answer in *Epsilon and N*.
+The proof runs the other way: it starts from ε, names N, and arrives at 1/(n + 1) < ε. It needs four small things first, and each is an exercise. Three of them are the lines that stood under your answer in *Epsilon and N*; the fourth is how N is found when ε is not a number you know.
 
 ## Four tools
 
@@ -228,7 +228,7 @@ Apart from the name of the sequence, every other line of the proof stayed as it 
 
 ## When no arithmetic is needed
 
-Last, a sequence about which almost nothing is known: only that from place K on, every term is L. Its early terms may be anything at all, and the limit does not care, since the definition only speaks of the terms from some place on. Here the recipe for N ignores ε altogether. The steps are those of the constant sequence in *Epsilon and N*, with one change: the fact `h` now needs to be told that n ≥ K before it gives the equation, so it is `h n hn`.
+Last, a sequence about which almost nothing is known: only that from place K on, every term is L. Its early terms may be anything at all, and the limit does not care, since the definition only speaks of the terms from some place on. Here the recipe for N ignores ε altogether. The steps are those of the constant sequence in *Epsilon and N*, with two changes: N is now K, not 0, and the fact `h` needs to be told that n ≥ K before it gives the equation, so it is `h n hn`.
 
 ```exercise
 id: constant-from-k
