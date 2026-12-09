@@ -849,6 +849,41 @@ test("fill the gap: the state shown is what the missing step has to prove", { sk
   assert.deepEqual(target(await checkExercise(leanServer(), bullet, "exact hQ")), ["P"]);
   // A gap that is a term has no state of its own: the start of its line.
   assert.deepEqual(target(await checkExercise(leanServer(), termFill, "")), ["|x + 1| ≤ |x| + 1"]);
+  // A gap inside a move with no move inside it: Lean's state there is the
+  // one the move leaves, which shows what the fill did. The state before the
+  // line is shown, with the gap empty and with a choice in it.
+  const witness = { ...typedFill, statement: ": ∃ n : ℕ, n > 3", proof: "use <gap>\nnorm_num", solution: "4", options: ["2", "4"] };
+  assert.deepEqual(target(await checkExercise(leanServer(), witness, "")), ["∃ n, n > 3"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), witness, "2")), ["∃ n, n > 3"]);
+  const named = { ...typedFill, statement: "(ε : ℝ) : ∃ N : ℕ, 2 / ε < N", proof: "obtain ⟨N, hN⟩ := exists_nat_gt (<gap>)\nuse N", solution: "2 / ε" };
+  const unnamed = await checkExercise(leanServer(), named, "");
+  assert.deepEqual(target(unnamed), ["∃ N, 2 / ε < ↑N"]);
+  assert.deepEqual(unnamed.cursorGoals?.[0].hypotheses.map((h) => h.type), ["ℝ"]);
+  // The same with the move over two lines: the start of the gap's line is
+  // inside the move too, and the state is the one the move starts from.
+  const wrapped = await checkExercise(leanServer(), { ...named, proof: "obtain ⟨N, hN⟩ :=\n  exists_nat_gt (<gap>)\nuse N" }, "");
+  assert.deepEqual(target(wrapped), ["∃ N, 2 / ε < ↑N"]);
+  assert.deepEqual(wrapped.cursorGoals?.[0].hypotheses.map((h) => h.type), ["ℝ"]);
+  // Under a bullet: that case alone, as it was before the move.
+  const cased = await checkExercise(leanServer(), { ...named, statement: "(ε : ℝ) : (∃ N : ℕ, 2 / ε < N) ∧ True", proof: "constructor\n· obtain ⟨N, hN⟩ := exists_nat_gt (<gap>)\n  use N\n· trivial" }, "");
+  assert.deepEqual(target(cased), ["∃ N, 2 / ε < ↑N"]);
+  assert.deepEqual(cased.cursorGoals?.[0].hypotheses.map((h) => h.type), ["ℝ"]);
+  // A term gap whose fill is a proof after `by`: the link it proves, as for a gap after `by`.
+  const byTerm = { ...choiceFill, proof: choiceFill.proof.replace("by <gap>", "<gap>"), solution: `by ${choiceFill.solution}`, options: [] };
+  assert.notEqual(byTerm.proof, choiceFill.proof);
+  assert.deepEqual(target(await checkExercise(leanServer(), byTerm, "")), ["x + y ≤ 2 + 3"]);
+  // Every fill exercise of the lessons: the state at the empty gap is the
+  // state beside every choice (or beside the solution, where the fill is
+  // typed). A state that showed the reference fill would differ from them.
+  for (const { lesson, e } of fills) {
+    const empty = (await checkExercise(leanServer(), e, "")).cursorGoals;
+    assert.ok(empty?.length, `${lesson.id} ${e.id} shows no state at its gap`);
+    for (const fill of e.options.length ? e.options : [e.solution]) {
+      const beside = (await checkExercise(leanServer(), e, fill)).cursorGoals ?? [];
+      // A choice Lean cannot read at all leaves no state; the page keeps the empty gap's.
+      if (beside.length) assert.ok(sameGoals(empty!, beside), `${lesson.id} ${e.id}: the state beside "${fill}" is not the state at the empty gap`);
+    }
+  }
 });
 
 test("fill the gap: a fill stays in its gap, and a choice must be one on offer", { skip }, async () => {

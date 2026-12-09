@@ -958,6 +958,23 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   N(k) for every band 1/(k + 1). Widgets: three `sequence-limit`, two
   sequences and their sum. The constant multiple is not proved in Lean,
   and the product law is a fill, not typed.
+- A fill exercise no longer shows its answer beside the proof (`lii-u2i`).
+  For a gap inside a move with no move within it (`use <gap>`,
+  `obtain ⟨N, hN⟩ := exists_nat_gt (<gap>)`) Lean's state at the gap is the
+  one the move leaves, and with the reference fill in place the "At the
+  gap" panel showed the answer: `find-n` in "Epsilon and N" showed 10 and
+  `which-n` in "Proving a limit" showed 2 / ε; `choose-split` and
+  `either-way` showed the cases their fills make. `gapView`
+  (`web/server/check.ts`) now asks for each state twice, with the
+  reference fill and with `sorry`, and reads the panel's state only where
+  the two agree: at the gap, else at the start of its line (past a
+  bullet), else at the start of a line above (a gap on a later line of a
+  move). Remembered per exercise; if Lean fails on the `sorry` proof no
+  state is shown that time. A test holds every fill exercise of the
+  lessons to it: the state at the empty gap is the state beside each
+  choice. Known and left: in `refine ⟨<gap>, ?_⟩` the state is the same
+  whatever the fill, so it is shown, though it is the state after the
+  move.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
@@ -965,7 +982,7 @@ in the repo (`lii-2zf.5`).
 ## Remaining
 
 32 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
-2026-12-06. One bug outside the epic is listed last. "Needs" lists beads that must land first. Each level's lessons are
+2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
 ### Level 5: Sequences and limits (epic `lii-0lv.1`)
@@ -1019,9 +1036,3 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-0lv.4.5` | Automation and AI provers (`lean-8-automation`) | 2 |  |
 | `lii-0lv.4.6` | What a formal proof establishes (`logic-8-trust`) | 2 |  |
 | `lii-0lv.4.7` | Level 8 moves (apply?, aesop), and the level opened | 2 | the lessons above, `.3.12` |
-
-### Bugs
-
-| Bead | Title | P | Needs |
-|---|---|---|---|
-| `lii-u2i` | Fill exercise: the "At the gap" panel shows the answer when the gap is inside a term (seen on `math-5-limit-proofs` `which-n`) | 1 |  |

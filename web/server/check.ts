@@ -79,22 +79,75 @@ export async function checkExercise(lean: LeanServer, exercise: Exercise, answer
   if (isFixed(exercise.kind)) return checkFixed(exercise, answer);
   if (exercise.kind !== "fill") return checkBody(lean, exercise, answer, answer, cursor, undefined, map && exercise.kind === "prove");
   const fill = answer.trim();
-  // What the missing step has to prove is the state where the gap starts.
-  // Where the gap is part of a term Lean has no state there, and the state
-  // at the start of its line is shown instead.
-  const gap = gapPosition(exercise.proof)!;
-  const lineStart = { line: gap.line, character: /^\s*/.exec(bodyLines(exercise.proof)[gap.line])![0].length };
+  // What the missing step has to prove is the state where the gap starts,
+  // or failing that at the start of its line: wherever Lean has a state that
+  // does not depend on what is in the gap (`gapView`).
+  const { at, otherwise } = await gapView(lean, exercise);
   if (!fill) {
-    // Nothing in the gap yet. The state there does not depend on what goes
+    // Nothing in the gap yet. The state shown does not depend on what goes
     // in, so it is read with the reference fill in place; only the state is
     // kept, and an empty gap is never solved.
-    const reply = await checkBody(lean, exercise, fillBody(exercise.proof, exercise.solution), "", gap, lineStart);
+    const reply = await checkBody(lean, exercise, fillBody(exercise.proof, exercise.solution), "", at, otherwise);
     return { ...refuse(null), cursorGoals: reply.cursorGoals };
   }
   const wrong = fillProblem(fill);
   if (wrong) return refuse(wrong);
   if (exercise.options.length && !exercise.options.includes(fill)) return refuse("That is not one of the choices.");
-  return checkBody(lean, exercise, fillBody(exercise.proof, fill), fill, gap, lineStart);
+  return checkBody(lean, exercise, fillBody(exercise.proof, fill), fill, at, otherwise);
+}
+
+/** Where a fill exercise's state is read: `at`, and `otherwise` when Lean has none there. Neither: no state is shown. */
+type GapView = { at?: Position; otherwise?: Position };
+
+/** Per fill exercise (its statement, definitions, proof and solution): where its state is read. */
+const gapViews = new Map<string, GapView>();
+
+/**
+ * Where to read the state shown beside a fill exercise, so that it never
+ * depends on what is in the gap. The state a step starts from does not. But
+ * inside a move that has no moves of its own within it (`use <gap>`,
+ * `obtain ⟨N, hN⟩ := f (<gap>)`) Lean answers with the state the move
+ * leaves, which shows what the fill did, and with the reference fill in
+ * place that is the answer. So each place is asked about twice, with the
+ * reference fill and with `sorry`, and is used only where the two states
+ * are the same: first the gap; then (where Lean has no state at the gap, as
+ * for a term) the start of the gap's line, past a bullet; then, for a gap
+ * on a later line of a move, the start of each line above. Remembered: an
+ * exercise's proof does not change while the server runs its content. If
+ * Lean fails on the `sorry` proof nothing is shown this time, and nothing
+ * is remembered.
+ */
+async function gapView(lean: LeanServer, exercise: Exercise): Promise<GapView> {
+  const key = JSON.stringify([exercise.statement, exercise.given, exercise.proof, exercise.solution]);
+  const known = gapViews.get(key);
+  if (known) return known;
+  const gap = gapPosition(exercise.proof)!;
+  const lines = bodyLines(exercise.proof);
+  const filled = fillBody(exercise.proof, exercise.solution);
+  // A fill that is a proof after `by` has a state at the gap; so must what stands in for it.
+  const blank = fillBody(exercise.proof, /^by\b/.test(exercise.solution.trim()) ? "by sorry" : "sorry");
+  const stateAt = async (body: string, at: Position) => (await checkBody(lean, exercise, body, "", at)).cursorGoals ?? [];
+  const view: GapView = {};
+  try {
+    // The same source again costs Lean no elaboration: two proofs are elaborated, however many places are asked about.
+    const atGap = await stateAt(filled, gap);
+    const steady = sameGoals(atGap, await stateAt(blank, gap));
+    if (steady) view.at = gap;
+    if (!steady || !atGap.length) {
+      for (let line = gap.line; line >= 0; line--) {
+        const start = { line, character: /^\s*(?:·\s*)?/.exec(lines[line])![0].length };
+        if (!sameGoals(await stateAt(filled, start), await stateAt(blank, start))) continue;
+        if (steady) view.otherwise = start;
+        else view.at = start;
+        break;
+      }
+    }
+  } catch (e) {
+    if (e instanceof LeanAbandoned) throw e;
+    return {};
+  }
+  gapViews.set(key, view);
+  return view;
 }
 
 const refuse = (refusal: string | null): CheckReply => ({ solved: false, goals: [], cursorGoals: null, error: null, diagnostics: [], forbidden: [], refusal });
