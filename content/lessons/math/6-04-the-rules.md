@@ -5,7 +5,7 @@ track: math
 level: 6
 order: 4
 concepts: [derivative-rules]
-summary: The sum, product and chain rules, each from the definition and the limit laws of Level 5.
+summary: The sum and product rules from the definition and the limit laws; why the short proof of the chain rule fails.
 given: |
   def LimAt (f : ℝ → ℝ) (a L : ℝ) : Prop :=
     ∀ ε > 0, ∃ δ > 0, ∀ x, 0 < |x - a| → |x - a| < δ → |f x - L| < ε
@@ -82,17 +82,16 @@ exercises:
   - id: after-congr
     kind: predict
     title: What is left to show
-    says: The sum rule. h says the sum of the two difference quotients tends to f prime + g prime; lim_congr reduces the goal to an equation.
+    says: The sum rule. h says the sum of the two difference quotients tends to f prime + g prime; lim_congr turns the goal into something else.
     statement: "(f g : ℝ → ℝ) (f' g' a : ℝ) (hf : DerivAt f f' a) (hg : DerivAt g g' a) : DerivAt (fun x => f x + g x) (f' + g') a"
     before: |
       have h := lim_add hf hg
-      apply lim_congr _ h
-    move: intro x hx
+    move: apply lim_congr _ h
     options:
-      - "f g : ℝ → ℝ\nf' g' a : ℝ\nhf : DerivAt f f' a\nhg : DerivAt g g' a\nh : LimAt (fun x ↦ (f x - f a) / (x - a) + (g x - g a) / (x - a)) a (f' + g')\nx : ℝ\nhx : x ≠ a\n⊢ (f x - f a) / (x - a) + (g x - g a) / (x - a) = (f x + g x - (f a + g a)) / (x - a)"
-      - "f g : ℝ → ℝ\nf' g' a : ℝ\nhf : DerivAt f f' a\nhg : DerivAt g g' a\nh : LimAt (fun x ↦ (f x - f a) / (x - a) + (g x - g a) / (x - a)) a (f' + g')\nx : ℝ\nhx : x ≠ a\n⊢ |(f x + g x - (f a + g a)) / (x - a) - (f' + g')| < ε"
-      - "f g : ℝ → ℝ\nf' g' a : ℝ\nhf : DerivAt f f' a\nhg : DerivAt g g' a\nh : LimAt (fun x ↦ (f x - f a) / (x - a) + (g x - g a) / (x - a)) a (f' + g')\nx : ℝ\nhx : x ≠ a\n⊢ f x + g x = f a + g a"
-    solution: "f g : ℝ → ℝ\nf' g' a : ℝ\nhf : DerivAt f f' a\nhg : DerivAt g g' a\nh : LimAt (fun x ↦ (f x - f a) / (x - a) + (g x - g a) / (x - a)) a (f' + g')\nx : ℝ\nhx : x ≠ a\n⊢ (f x - f a) / (x - a) + (g x - g a) / (x - a) = (f x + g x - (f a + g a)) / (x - a)"
+      - "f g : ℝ → ℝ\nf' g' a : ℝ\nhf : DerivAt f f' a\nhg : DerivAt g g' a\nh : LimAt (fun x ↦ (f x - f a) / (x - a) + (g x - g a) / (x - a)) a (f' + g')\n⊢ ∀ (x : ℝ), x ≠ a → (f x - f a) / (x - a) + (g x - g a) / (x - a) = (f x + g x - (f a + g a)) / (x - a)"
+      - "f g : ℝ → ℝ\nf' g' a : ℝ\nhf : DerivAt f f' a\nhg : DerivAt g g' a\nh : LimAt (fun x ↦ (f x - f a) / (x - a) + (g x - g a) / (x - a)) a (f' + g')\n⊢ ∀ (x : ℝ), x ≠ a → (f x + g x - (f a + g a)) / (x - a) = (f x - f a) / (x - a) + (g x - g a) / (x - a)"
+      - "f g : ℝ → ℝ\nf' g' a : ℝ\nhf : DerivAt f f' a\nhg : DerivAt g g' a\nh : LimAt (fun x ↦ (f x - f a) / (x - a) + (g x - g a) / (x - a)) a (f' + g')\n⊢ ∀ (x : ℝ), 0 < |x - a| → (f x - f a) / (x - a) + (g x - g a) / (x - a) = (f x + g x - (f a + g a)) / (x - a)"
+    solution: "f g : ℝ → ℝ\nf' g' a : ℝ\nhf : DerivAt f f' a\nhg : DerivAt g g' a\nh : LimAt (fun x ↦ (f x - f a) / (x - a) + (g x - g a) / (x - a)) a (f' + g')\n⊢ ∀ (x : ℝ), x ≠ a → (f x - f a) / (x - a) + (g x - g a) / (x - a) = (f x + g x - (f a + g a)) / (x - a)"
   - id: sum-rule
     title: The sum rule
     mode: typed
@@ -141,7 +140,7 @@ exercises:
       - "As x tends to a, g x tends to g a, because a function with a derivative is continuous."
       - "So the first factor tends to f prime, the second to g prime, and their product to f prime · g prime."
     flaw: 2
-    why: "The split divides by g x − g a, which can be 0 for x as close to a as you like: for a constant g it is 0 for every x. There the first factor is not the slope of anything, and step 4's limit is about a function that is not defined. The rule is still true; its proof has to avoid that division."
+    why: "The split divides by g x − g a, which can be 0 for x as close to a as you like: for a constant g it is 0 for every x. There the first factor is not the slope of anything: it is not defined at those x, however close to a. Steps 3 and 4 are fine wherever the split makes sense; the trouble is the split. The rule is still true; its proof has to avoid that division."
   - id: polynomial
     title: A polynomial, by the rules
     mode: typed
@@ -180,7 +179,7 @@ exercises:
       exact h
 ---
 
-Nobody works out the derivative of x³ + 5x from ε and δ. They use rules: the derivative of a sum is the sum of the derivatives, there is a rule for products, and one for a function inside another. This lesson proves the rules, from the definition of *The derivative*, so that afterwards no ε is needed.
+Nobody works out the derivative of x³ + 5x from ε and δ. They use rules: the derivative of a sum is the sum of the derivatives, there is a rule for products, and one for a function inside another. This lesson proves the sum and product rules from the definition of *The derivative*, so that afterwards no ε is needed, and shows why the chain rule's short proof fails.
 
 ## The limit laws, for functions
 
@@ -197,25 +196,21 @@ The plan for each rule is the same. The derivative of f + g is the limit of a di
 
 ## The sum rule
 
-For x ≠ a, the difference quotient of f + g is
+For x ≠ a, the difference quotient of f + g, (f x + g x − (f a + g a)) divided by (x − a), is the quotient of f plus the quotient of g. The first tends to f prime and the second to g prime, so by `lim_add` the sum tends to f prime + g prime.
 
-(f x + g x − (f a + g a)) divided by (x − a),
-
-which is the quotient of f plus the quotient of g. The first tends to f prime and the second to g prime, so by `lim_add` the sum tends to f prime + g prime.
-
-In Lean, `have h := lim_add hf hg`{say: have h, from lim add h f h g} gives the limit of the sum of the two quotients. A `DerivAt`{say: deriv at} is a `LimAt`{say: lim at}, so `hf`{say: h f} and `hg`{say: h g} can be handed to `lim_add` as they are. Then `apply lim_congr _ h`{say: apply lim congr, blank, h} says: it is enough to show the two functions agree away from a. The blank is that fact, left as the new goal. Predict it after `intro x hx`{say: intro x, h x}.
+In Lean, `have h := lim_add hf hg`{say: have h, from lim add h f h g} gives the limit of the sum of the two quotients. A `DerivAt`{say: deriv at} is a `LimAt`{say: lim at}, so `hf`{say: h f} and `hg`{say: h g} can be handed to `lim_add` as they are. Then `apply lim_congr _ h`{say: apply lim congr, blank, h} says: it is enough to show the two functions agree away from a. The blank is that fact, left as the new goal. Predict it.
 
 ```exercise
 id: after-congr
 ```
 
-An equation of fractions over the same x − a. As in *The derivative*, restate it with `show`, writing it as the app prints it; then `ring` proves it. It needs no x − a ≠ 0, because both sides divide by the same thing.
+Take x and the fact x ≠ a with `intro x hx`{say: intro x, h x}. What is left is an equation of fractions over the same x − a, and `ring` proves it. It needs no x − a ≠ 0: nothing is cancelled. You can restate the goal with `show` first, as in *The derivative*, to see it written out, but `ring` does not need it.
 
 ```exercise
 id: sum-rule
 ```
 
-A constant times a function goes the same way, with `lim_mul` and `lim_const`: the quotient of c · f is c times the quotient of f. `lim_const a c`{say: lim const a c} is the constant c, tending to c at a.
+A constant times a function goes the same way, with `lim_mul` and `lim_const`: the quotient of c · f is c times the quotient of f. `lim_const a c`{say: lim const a c} is the constant c, tending to c at a. The limit has to come out exactly as the statement writes it, c times f prime, so the order of the factors matters: `lim_mul`{say: lim mul} of the constant first, then `hf`{say: h f}.
 
 ```exercise
 id: constant-multiple
@@ -227,11 +222,9 @@ The product rule says the derivative of f · g at a is f prime · g a + f a · g
 
 f x · g x − f a · g a = (f x − f a) · g x + f a · (g x − g a).
 
-Divide by x − a, and the quotient of f · g is
+Divide by x − a, and the quotient of f · g is the quotient of f times g x, plus f a times the quotient of g.
 
-(the quotient of f) times g x, plus f a times (the quotient of g).
-
-Now each piece has a limit. The quotient of f tends to f prime. g x tends to g a, because g has a derivative at a: that is `lim_at_self`, and it is why the rule needs it. f a is a constant, and the quotient of g tends to g prime. So the whole tends to f prime · g a + f a · g prime, by `lim_mul` twice and `lim_add` once.
+Now each piece has a limit. The quotient of f tends to f prime. g x tends to g a, because g has a derivative at a: that is `lim_at_self`, and it is why the rule needs it. f a is a constant, and the quotient of g tends to g prime. So the whole tends to f prime · g a + f a · g prime, by `lim_mul` twice and `lim_add` once. Keep the factors in that order, so that the limit is written as the statement writes it.
 
 Write the proof below. Once Lean accepts it, the same proof appears here both ways, a mathematician's sentences beside the Lean, each sentence lighting the lines that say it.
 
@@ -244,7 +237,7 @@ steps:
   - "3: So the sum tends to f prime · g a + f a · g prime."
   - "4-5: It is enough to show that this sum is the quotient of f · g, at every x other than a."
   - "6-7: Adding and taking away f a · g x, it is."
-caption: "The words leave out what Lean must say: which law gives which limit, and that a never matters."
+caption: "The words leave out what Lean must say: which law gives which limit, and in what order."
 ```
 
 ```exercise
@@ -259,7 +252,7 @@ The chain rule says: if g has derivative g prime at a and f has derivative f pri
 id: chain-flaw
 ```
 
-The rule is true. A correct proof avoids the division: it uses a function that equals the quotient of f where g x ≠ g a and equals f prime where g x = g a, and shows that function tends to f prime. That takes longer than a lesson. Mathlib proves the rule as `HasDerivAt.comp`{say: has deriv at dot comp}, for its own derivative, which *Calculus in Mathlib* meets.
+The rule is true. A correct proof avoids the division: it uses a function that equals the quotient of f where g x ≠ g a and equals f prime where g x = g a, and shows that function tends to f prime. Then the quotient of f after g is that function at x times the quotient of g, at every x ≠ a: where g x = g a both sides are 0. That takes longer than a lesson. Mathlib proves the rule as `HasDerivAt.comp`{say: has deriv at dot comp}, for its own derivative, which *Calculus in Mathlib* meets.
 
 ## No ε in sight
 
@@ -270,11 +263,7 @@ With the rules proved, a derivative is bookkeeping. Below, the exercise carries 
 - `rule_add`{say: rule add}: the sum rule.
 - `rule_mul`{say: rule mul}: the product rule.
 
-For x · x + 3x at a: x · x is a product of x with itself, 3x a product of the constant 3 with x, and the whole a sum. So
-
-`rule_add (rule_mul (rule_id a) (rule_id a)) (rule_mul (rule_const a 3) (rule_id a))`{say: rule add, of rule mul of rule i d and rule i d, and rule mul of rule const 3 and rule i d}
-
-gives the derivative 1 · a + a · 1 + (0 · a + 3 · 1). That is 2a + 3, though not written that way. Rewrite the goal's 2a + 3 into that form with `rw [show 2 * a + 3 = 1 * a + a * 1 + (0 * a + 3 * 1) by ring]`{say: rewrite, using 2 a plus 3 equals 1 a plus a 1 plus 0 a plus 3 times 1, by ring}, then `exact` it. `intro` is switched off: no ε this time.
+For x · x + 3x at a: x · x is a product of x with itself, 3x a product of the constant 3 with x, and the whole a sum. So `rule_add (rule_mul (rule_id a) (rule_id a)) (rule_mul (rule_const a 3) (rule_id a))`{say: rule add, of rule mul of rule i d and rule i d, and rule mul of rule const 3 and rule i d} gives the derivative 1 · a + a · 1 + (0 · a + 3 · 1). That is 2a + 3, though not written that way. Rewrite the goal's 2a + 3 into that form with `rw [show 2 * a + 3 = 1 * a + a * 1 + (0 * a + 3 * 1) by ring]`{say: rewrite, using 2 times a plus 3 equals 1 times a plus a times 1 plus 0 times a plus 3 times 1, by ring}, then `exact` it. `intro` is switched off: the rules do the work, not ε.
 
 ```widget
 type: secant-tangent
