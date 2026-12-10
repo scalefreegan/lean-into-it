@@ -104,9 +104,9 @@ exercises:
         show |-1 / ((n : ℝ) + 1)| < ε
         rw [h, abs_neg]
         exact hN
-    forbid: [grind, aesop, bound, polyrith, exact?, apply?, rw?, hint, exists_nat_gt, "*dist*", "*tendsto*", "*Tendsto*", "*Archimedean*", "*archimedean*"]
+    forbid: [simp, simpa, simp_all, grind, aesop, bound, polyrith, exact?, apply?, rw?, hint, exists_nat_gt, "*dist*", "*tendsto*", "*Tendsto*", "*Archimedean*", "*archimedean*"]
     solution: |
-      apply squeeze (fun n => -1 / ((n : ℝ) + 1)) _ (fun n => 1 / ((n : ℝ) + 1)) 0 neg_one_over one_over
+      apply squeeze _ _ _ 0 neg_one_over one_over
       · intro n
         gcongr
         exact Real.neg_one_le_sin n
@@ -158,9 +158,9 @@ exercises:
         (abs_le.mp (abs_neg_one_pow n).le).2
       theorem neg_one_le_sign (n : ℕ) : -1 ≤ (-1 : ℝ) ^ n :=
         (abs_le.mp (abs_neg_one_pow n).le).1
-    forbid: [grind, aesop, bound, polyrith, exact?, apply?, rw?, hint, exists_nat_gt, "*dist*", "*tendsto*", "*Tendsto*", "*Archimedean*", "*archimedean*"]
+    forbid: [simp, simpa, simp_all, grind, aesop, bound, polyrith, exact?, apply?, rw?, hint, exists_nat_gt, "*dist*", "*tendsto*", "*Tendsto*", "*Archimedean*", "*archimedean*"]
     solution: |
-      apply squeeze (fun n => -1 / ((n : ℝ) + 1)) _ (fun n => 1 / ((n : ℝ) + 1)) 0 neg_one_over one_over
+      apply squeeze _ _ _ 0 neg_one_over one_over
       · intro n
         gcongr
         exact neg_one_le_sign n
@@ -189,7 +189,7 @@ exercises:
       · linarith
 ---
 
-So far every limit was proved by finding an N for the sequence itself. For 1/(n + 1) that was easy. For sin n / (n + 1) it is not: nobody has a formula for where sin n is. But you do not need one. The sine of anything is between −1 and 1, so the term is between −1/(n + 1) and 1/(n + 1), and both of those tend to 0. A sequence caught between two that go to the same place has nowhere else to go.
+So far every limit was proved by finding an N for the sequence itself. For 1/(n + 1) that was easy. For the sine of n over n + 1 it looks harder: the sine of n wanders with no pattern. But you do not need to know where it is. The sine of anything is between −1 and 1, so the term is between −1/(n + 1) and 1/(n + 1), and both of those tend to 0. A sequence caught between two that go to the same place has nowhere else to go.
 
 That is the **squeeze theorem**, and it is how most limits are proved in practice.
 
@@ -242,7 +242,7 @@ The plan:
 1. `intro ε hε`{say: intro epsilon, h epsilon}.
 2. Get N from `ha` and K from `hc`. You can specialize and then `obtain`, or do both in one line: `obtain ⟨N, hN⟩ := ha ε hε`{say: obtain N and h N from h a at epsilon and h epsilon}.
 3. `use max N K`, then `intro n hn`.
-4. Specialize `hN` and `hK` at n, with `le_of_max_le_left hn`{say: l e of max l e left, h n} and `le_of_max_le_right hn`{say: l e of max l e right, h n}. Specialize `hab` and `hbc` at n as well, so that `linarith` has the two inequalities about this n in front of it.
+4. Specialize `hN` and `hK` at n, with `le_of_max_le_left hn`{say: l e of max l e left, h n} and `le_of_max_le_right hn`{say: l e of max l e right, h n}. Specialize `hab`{say: h a b} and `hbc`{say: h b c} at n as well, so that `linarith` has the two inequalities about this n in front of it.
 5. Take the bars off everywhere with `abs_lt`{say: abs L T}, split, and finish each half with `linarith`.
 
 ```exercise
@@ -263,23 +263,23 @@ Being bounded is not having a limit. The jaws have to close.
 
 ## Using it
 
-With the theorem in hand, a limit is proved in three parts: name the two outer sequences and say why each tends to L, then prove the lower bound, then prove the upper bound. No ε appears, and no N.
+With the theorem in hand, a limit is proved in three parts: give the facts that the two outer sequences tend to L, then prove the lower bound, then prove the upper bound. No ε appears, and no N.
 
 For sin n / (n + 1) the outer sequences are −1/(n + 1) and 1/(n + 1). Both tend to 0: the second is the limit from *Proving a limit*, and the first is the same sequence with its sign changed. They are given to you as `one_over`{say: one over} and `neg_one_over`{say: neg one over}, and the squeeze theorem as `squeeze`.
 
-The first line hands the goal to the theorem. It is long, because Lean has to be told what the outer sequences are:
+The first line hands the goal to the theorem:
 
 ```lean
-apply squeeze (fun n => -1 / ((n : ℝ) + 1)) _ (fun n => 1 / ((n : ℝ) + 1)) 0 neg_one_over one_over
+apply squeeze _ _ _ 0 neg_one_over one_over
 ```
 
-Read it from the left: the lower sequence, a blank `_` for the middle one (Lean fills it in from the goal), the upper sequence, the limit 0, and the two facts that the outer sequences tend to 0. What is left are two goals, the two bounds, each "for every n".
+The theorem takes the three sequences, then the limit, then the two facts about the outer sequences. An underscore `_`{say: } in a place leaves it for Lean to work out. Here it can: it reads the outer sequences off `neg_one_over`{say: neg one over} and `one_over`{say: one over}, and the middle one off the goal. What is left are two goals, the two bounds, each "for every n".
 
 Take the first. After `intro n` it says
 
 −1 / (n + 1) ≤ sin n / (n + 1)
 
-Both sides are something divided by the same positive number, so it is enough to compare the tops: −1 ≤ sin n. The move for "the same on both sides, so compare the parts that differ" is `gcongr`, from *Chains of inequalities*. It leaves −1 ≤ sin n, and the library has that as `Real.neg_one_le_sin`{say: real dot neg one l e sine}. The other bound is `Real.sin_le_one`{say: real dot sine l e one}. Each takes the number inside the sine, here n.
+Lean writes the sine as `Real.sin ↑n`{say: real dot sine of n as a real number}. Both sides are something divided by the same positive number, so it is enough to compare the tops: −1 ≤ sin n. The move for "the same on both sides, so compare the parts that differ" is `gcongr`, from *Chains*. It leaves −1 ≤ sin n, and the library has that as `Real.neg_one_le_sin`{say: real dot neg one l e sine}. The other bound is `Real.sin_le_one`{say: real dot sine l e one}. Each takes the number inside the sine, here n.
 
 ```exercise
 id: sine
@@ -297,7 +297,7 @@ Two limits, and the only thing that changed between the proofs was the name of t
 
 A limit is about what happens far along the sequence, and its first terms do not matter. So the squeeze should not need its bounds at every place. It is enough that they hold from some place M on.
 
-The proof changes in one way: n must now be past three places, M, N and K, and the place to give is `max M (max N K)`. Getting back from it works as in the product law. `le_of_max_le_left hn`{say: l e of max l e left, h n} gives n ≥ M, and `le_of_max_le_right hn`{say: l e of max l e right, h n} gives n ≥ max N K, which the same two facts take apart once more.
+The proof changes in one way: n must now be past three places, M, N and K, and the place to give is `max M (max N K)`{say: max of M and max N K}. Getting back from it works as in the product law. `le_of_max_le_left hn`{say: l e of max l e left, h n} gives n ≥ M, and `le_of_max_le_right hn`{say: l e of max l e right, h n} gives n ≥ max N K, which the same two facts take apart once more.
 
 ```exercise
 id: from-some-place
@@ -310,5 +310,5 @@ This is the form to remember. A bound that fails for the first hundred terms squ
 - `abs_lt`{say: abs L T} turns |t| < ε into −ε < t and t < ε, in a fact or in the goal. `rw [abs_lt] at hx hz ⊢`{say: rewrite abs L T at h x, h z and the goal} does several places in one line.
 - The squeeze theorem: if a and c tend to L and a n ≤ b n ≤ c n, then b tends to L. Ask both outer sequences for ε and give `max N K`.
 - The outer sequences must have the same limit.
-- To use it, name the outer sequences, then prove the two bounds. `gcongr` compares two fractions with the same bottom by their tops.
+- To use it, give the two facts about the outer sequences, then prove the two bounds. `gcongr` compares two fractions with the same bottom by their tops.
 - The bounds are only needed from some place on.
