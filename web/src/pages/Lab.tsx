@@ -115,7 +115,7 @@ function MoveReference() {
                   return (
                     <li key={t} data-lab-move={t} className="px-5 py-3">
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                        <code className="w-28 shrink-0 font-mono font-semibold text-fg">{t}</code>
+                        <code className="w-36 shrink-0 font-mono font-semibold text-fg">{t}</code>
                         <span className="min-w-0 flex-1 text-sm text-fg-2">{moveDoes(t)}</span>
                         {example && (
                           <Button aria-expanded={on} aria-label={on ? `Close the example of ${t}` : `Run an example of ${t}`} onClick={() => show(on ? null : t)}>

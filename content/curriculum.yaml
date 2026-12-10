@@ -117,9 +117,8 @@ levels:
   - id: 5
     title: Sequences and limits
     ladder: 4
-    status: outline
     summary: What it means for a sequence to converge, with epsilon and N you can drag.
-    moves: [specialize, choose, filter_upwards]
+    moves: [rify, specialize, choose, push, filter_upwards]
     concepts:
       - { id: sequences, title: "Sequences as functions of n", needs: [functions, natural-numbers] }
       - { id: limit-definition, title: "What tends to means: for every ε an N", needs: [sequences, forall, exists, absolute-value, inequalities] }

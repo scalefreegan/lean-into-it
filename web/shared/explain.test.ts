@@ -83,6 +83,11 @@ test("the Level 2 moves' refusals, from Lean's own messages", () => {
   assert.equal(explain("Tactic `decide` proved that the proposition\n  3 = 5\nis false"), "decide checked it, and “3 = 5” is false.");
   assert.match(explain("Expected type must not contain free variables\n  n + 1 ≠ 0\n\nHint: Use the `+revert` option") ?? "", /has a letter in it/);
   assert.match(explain("`simp` made no progress") ?? "", /^simp found nothing/);
+  // Lean v4.36.0's words for push Not with nothing to push, and for push not with a small n.
+  assert.match(explain("`push Not` made no progress at `h`") ?? "", /found no “not” to move/);
+  assert.match(explain("`push Bool.not` made no progress at `h`") ?? "", /capital N/);
+  // filter_upwards on a goal that is not an "eventually" (Lean v4.36.0).
+  assert.match(explain("Type mismatch\n  Filter.mp_mem h1 ?m.15\nhas type\n  ?m.20 ∈ Filter.atTop\nbut is expected to have type\n  ∀ (n : ℕ), 0 < f n") ?? "", /^filter_upwards proves a goal that says something holds eventually/);
   assert.match(explain("Tactic `rfl` failed: The left-hand side\n  0 + a\nis not definitionally equal to the right-hand side\n  a\n\na : ℕ\n⊢ 0 + a = a") ?? "", /“0 \+ a” and “a”/);
 });
 

@@ -28,7 +28,7 @@ one request made mid-interview; all answers below are final for v1):
 | Hint style | **Hint ladder.** Three rungs climbed only on request: a nudge about the idea, then the name of the move or lemma, then the exact line with an explanation. Using the last rung marks the exercise as **assisted**, so it comes back in review |
 | Visuals | All four as the app's main widgets: **live proof map**, **function and limit explorers**, **informal beside formal**, **program stepper**. Smaller ones (truth tables, number lines, induction dominoes) come along regardless |
 | Progress | **Mastery + spaced review**, the Fret Not model: mastery per concept and per tactic from exercise results, due items resurface in a short Review session at growing intervals, levels unlock as mastery builds, and a placement check lets the learner skip what they already know |
-| v1 curriculum | **Levels 0–3 fully written, 4–8 outlined** (see Curriculum); Level 4 written since, so now 0–4 written, 5–8 outlined |
+| v1 curriculum | **Levels 0–3 fully written, 4–8 outlined** (see Curriculum); Levels 4 and 5 written since, so now 0–5 written, 6–8 outlined |
 | Programs | **Functional first, loops later.** v1 proves things about small recursive functions written in Lean (numbers, lists, trees): state a specification as a theorem, test it, then prove it, and see how a test differs from a proof. Imperative code with loop invariants is an outlined later level |
 | Proof craft | **Woven in, plus a Famous Proofs gallery.** Every lesson shows how a mathematician would say the argument beside the Lean; short proof-craft lessons cover habits such as trying examples, working backwards and hunting counterexamples; the Lab has a gallery of classic proofs, each as informal beside formal with its proof map |
 | Exercises | All four kinds: **Prove it**, **Fill the gap**, **Predict and read**, **True or false**. All graded by Lean or by fixed answers |
@@ -116,7 +116,7 @@ one request made mid-interview; all answers below are final for v1):
 Each level lists its concepts by track and the moves it introduces. A move,
 once introduced, stays in the palette.
 
-Fully written (Levels 0–3 for v1; Level 4 after it, from its outline):
+Fully written (Levels 0–3 for v1; Levels 4 and 5 after it, from their outlines):
 
 - **Level 0 — What a proof is.**
   `logic`: claims, and the difference between evidence and proof (checking
@@ -169,6 +169,17 @@ Fully written (Levels 0–3 for v1; Level 4 after it, from its outline):
   exercise, as in Level 2; an exercise's `theorems` lists the library facts
   its proof may use. The outline also planned simp only; no lesson needed it.
   Moves: `show`, `change`, `rintro`, `ext`, `funext`, `refine`.
+- **Level 5 — Sequences and limits.** `math`: sequences as functions of
+  n; what "tends to" means, for every ε an N; epsilon-N proofs by hand;
+  uniqueness of limits; sums and products of limits; the squeeze theorem;
+  bounded monotone sequences and the completeness of the reals. `lean`:
+  Mathlib's `Tendsto`, limits as filters, and "eventually". Each lesson
+  states its own ε-N definition, `TendsTo`, so the learner reads every
+  quantifier; the last lesson proves it the same as Mathlib's. Widgets:
+  the sequence explorer with its ε band, graphs. Proofs are typed. A cast
+  from the natural numbers is moved with `rify`, and the deprecated
+  `push_neg` is replaced by `push Not`; both join the planned moves.
+  Moves: `rify`, `specialize`, `choose`, `push`, `filter_upwards`.
 
 Proof-craft lessons run through Levels 0–3: try small examples first; guess
 the pattern, then the statement; work backwards from the goal; look for a
@@ -182,12 +193,6 @@ and widgets), and the widgets still to build. The Path shows the plan; the
 Tutor writes a planned lesson on request. A test keeps the titles and
 moves below the same as the file's.
 
-- **Level 5 — Sequences and limits.** `math`: sequences as functions of
-  n; what "tends to" means, for every ε an N; epsilon-N proofs by hand;
-  uniqueness of limits; sums and products of limits; the squeeze theorem;
-  bounded monotone sequences. `lean`: Mathlib's `Tendsto`, limits as
-  filters.
-  Moves: `specialize`, `choose`, `filter_upwards`.
 - **Level 6 — Continuity, derivatives, integrals.** `math`: epsilon-delta
   limits of functions; continuity; the derivative as a limit of secant
   slopes; the rules of differentiation, proved; the mean value theorem;
@@ -331,7 +336,7 @@ that appear in prose have a pronunciation table.
 - Logins, several learners, a kids mode.
 - Imperative programs with loop invariants (outlined, Level 7); verifying
   code in other languages or with other tools.
-- Levels 5–8 as written lessons.
+- Levels 6–8 as written lessons.
 - Hosting Lean anywhere but this Mac.
 - Reading Lean code aloud token by token.
 

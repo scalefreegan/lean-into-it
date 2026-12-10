@@ -53,7 +53,7 @@ Landed in the first PR, the foundation slice:
   "Which numbers?"; 45 exercises. Board moves `ring`, `linarith`,
   `nlinarith`, `positivity`, `field_simp` and `gcongr`; `have`, `calc`
   with inequalities and `rw … at` are typed. A `ring` that does not finish
-  is reported as a refused move (Lean only remarks on it). The graphs and number lines came later (see below). Level 4 was written later (below); Levels 5 on are outlined.
+  is reported as a refused move (Lean only remarks on it). The graphs and number lines came later (see below). Levels 4 and 5 were written later (below); Levels 6 on are outlined.
 - The registry (`lii-53v.1`): `web/shared/registry.ts` is the one list of
   widgets and exercise kinds, with the parameters each takes. The loader
   checks every exercise and every ` ```widget ` block in a lesson against
@@ -398,7 +398,7 @@ Landed in the first PR, the foundation slice:
   `Function.cantor_surjective`, and every proof has `theorems: [Set.ext_iff]`:
   an empty `theorems` list set no limit at all, and is now refused (`lii-dvy.12.15`).
   While it was being written the level was an outline, so nothing could open
-  it (`lii-dvy.12.11`, which still holds for Levels 5–8). It opened with
+  it (`lii-dvy.12.11`, which still holds for Levels 6–8). It opened with
   its moves (`lii-dvy.12.10`): `show`, `change`, `rintro`, `ext`, `funext`
   and `refine`, each with a sentence and a Lab example Lean accepts. `show`
   and `change` joined the list because "Sets are predicates" teaches them
@@ -889,8 +889,8 @@ Landed in the first PR, the foundation slice:
   progress; the Tutor's added; `lii-2zf.4`; the proof map's with it,
   `lii-8wq.2`), `CLAUDE.md`.
 
-Level 5, lesson by lesson (the level stays an outline, and so closed, until
-`lii-0lv.1.9`):
+Level 5, lesson by lesson (the level was an outline, and so closed, until
+`lii-0lv.1.9` opened it, below):
 
 - "Sequences and their graphs" (`lii-0lv.1.1`, `math-5-sequences`): a
   sequence as a function `ℕ → ℝ`, with three in the lesson's `given`:
@@ -990,6 +990,23 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   statements; `Filter.eventually_atTop` (predict); and `filter_upwards`
   combining two eventual facts. Widgets: two `proof-state`, a squeeze
   state before and after the bridge.
+- Level 5 opened (`lii-0lv.1.9`): `content/curriculum.yaml` drops its
+  `status: outline`, so it opens when enough of Level 4 is mastered, its
+  proofs count towards mastery and review, and placement covers it. Its
+  moves are `rify`, `specialize`, `choose`, `push` and `filter_upwards`,
+  each with a sentence and a Lab example Lean accepts (`web/shared/lab.ts`),
+  and each coloured and offered by the editor. `rify` joins because
+  "Epsilon and N" teaches it and three later lessons use it; `push` (as
+  `push Not at h`) because "Bounded and monotone" teaches it in place of
+  `push_neg`, which the pinned Mathlib deprecates. PRD, README and
+  CONTENT.md say Levels 0 to 5 are written. Tests that used Level 5 as
+  their outline now use Level 6 (`function-limits`), and the loader's
+  "move with no Lab example" test a name the Lab will never have.
+  Plain words for two of the new moves' commonest failures: `push Not`
+  with nothing to push (or `push not`, small n), and `filter_upwards` on
+  a goal that is not an "eventually". A `rify` with nothing to do and a
+  `choose` without `using` are reported under other tactics' names
+  (`lii-0lv.1.10`).
 - A fill exercise no longer shows its answer beside the proof (`lii-u2i`).
   For a gap inside a move with no move within it (`use <gap>`,
   `obtain ⟨N, hN⟩ := exists_nat_gt (<gap>)`) Lean's state at the gap is the
@@ -1040,7 +1057,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-29 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
+30 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1048,7 +1065,8 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.1.9` | Level 5 moves (specialize, choose, filter_upwards), and the level opened | 2 | the lessons above |
+| `lii-198` | push_neg is deprecated: the Famous Proof still uses it, and lessons forbid it but not push | 3 | |
+| `lii-0lv.1.10` | Plain words for a rify with nothing to do, and choose without using | 3 | |
 
 ### Level 6: Continuity, derivatives, integrals (epic `lii-0lv.2`)
 
