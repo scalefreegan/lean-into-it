@@ -1033,7 +1033,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   secant slope of x² is 2a + h (truefalse); a predict on the goal once x is
   taken; the derivative of x² at a is 2a; a constant has derivative 0; a
   line m x + b has derivative m; differentiable implies continuous, as a
-  fill (the second job's δ, ε/(|f'| + 1)); and |x| has no derivative at 0.
+  fill (the second job's δ, ε/(|f'| + 1)); and |x| has no derivative at 0, a fill on the ε (1).
   `show` restates the goal with the definition's `fun` applied, which `rw`
   needs. Two `secant-tangent` widgets, x² at 1 and |x| at 0. Decided and
   recorded on the epic: later lessons reach Mathlib's `HasDerivAt` through
