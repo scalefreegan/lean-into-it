@@ -149,7 +149,7 @@ Landed in the first PR, the foundation slice:
   tangent's), `riemann-sum` (n rectangles, left, right or midpoint, beside
   the area) and `sequence-limit` (an ε band and the first N from which
   every term drawn stays inside). Each says it is a picture, not a proof.
-  In the Lab under Limits; no lesson yet (Levels 5 and 6 are outlines).
+  In the Lab under Limits; Level 5's lessons use `sequence-limit` now, and Level 6 is still an outline.
 - The content-check tests' Lean has the app's 20 s limit (`lii-z19`): with
   6 s an ordinary check timed out when the full suite loaded the machine.
 - Informal beside formal (`lii-53v.3`): the widget `informal-formal` sets a
@@ -996,7 +996,8 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   moves are `rify`, `specialize`, `choose`, `push` and `filter_upwards`,
   each with a sentence and a Lab example Lean accepts (`web/shared/lab.ts`),
   and each coloured and offered by the editor. `rify` joins because
-  "Epsilon and N" teaches it and three later lessons use it; `push` (as
+  "Proving a limit" teaches it ("Epsilon and N" already shows it inside a
+  fill) and "The squeeze theorem" uses it; `push` (as
   `push Not at h`) because "Bounded and monotone" teaches it in place of
   `push_neg`, which the pinned Mathlib deprecates. PRD, README and
   CONTENT.md say Levels 0 to 5 are written. Tests that used Level 5 as
@@ -1057,7 +1058,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-30 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
+30 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1066,7 +1067,7 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | Bead | Title | P | Needs |
 |---|---|---|---|
 | `lii-198` | push_neg is deprecated: the Famous Proof still uses it, and lessons forbid it but not push | 3 | |
-| `lii-0lv.1.10` | Plain words for a rify with nothing to do, and choose without using | 3 | |
+| `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
 
 ### Level 6: Continuity, derivatives, integrals (epic `lii-0lv.2`)
 

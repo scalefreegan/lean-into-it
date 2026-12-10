@@ -111,7 +111,7 @@ export function explain(message: string, context?: string): string | null {
   }
   // filter_upwards on a goal that is not an "eventually": Lean names the
   // library lemma it tried, which the learner never wrote.
-  if (/^Type mismatch\n\s*Filter\.mp_mem /.test(message)) {
+  if (/^Type mismatch\n\s*Filter\.mp_mem \S+ \?m\.\d+\n/.test(message)) {
     return "filter_upwards proves a goal that says something holds eventually, such as ∀ᶠ n in Filter.atTop, p n, from facts that say so too. This goal is not an “eventually”.";
   }
   if ((m = /^Type mismatch\n\s*(.+)\nhas type\n\s*(.+)\nbut is expected to have type\n\s*(.+)/i.exec(message))) {

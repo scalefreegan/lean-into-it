@@ -22,7 +22,7 @@ export const TYPED_ONLY: Record<string, string> = {
   change: "Say the goal, or with at h a fact, in another form that means the same.",
   specialize: "Use a “for every” fact for one value only: specialize h x replaces h with what it says about x.",
   choose: "Turn “for every x there is a y” into a function: choose g hg using h names the y for each x as g x.",
-  filter_upwards: "Prove an “eventually” goal from “eventually” facts, at one place n where all of them hold, with no place to name.",
+  filter_upwards: "Prove an “eventually” goal from “eventually” facts: the goal becomes one about any n from which all of them hold, with no place to name.",
   rify: "Move a fact about natural numbers into the real numbers, so linarith can use it beside facts about reals.",
   push: "With push Not at h, move a “not” inwards through “for every”, “there is” and the comparisons, changing each as it passes.",
 };
@@ -183,11 +183,11 @@ export const TACTIC_EXAMPLES: Record<string, TacticExample> = {
   },
   filter_upwards: {
     lean: "example (f : ℕ → ℝ) (h1 : ∀ᶠ n in Filter.atTop, 0 < f n) (h2 : ∀ᶠ n in Filter.atTop, f n < 1) : ∀ᶠ n in Filter.atTop, 0 < f n ∧ f n < 1 := by\n  filter_upwards [h1, h2] with n hn1 hn2\n  exact ⟨hn1, hn2⟩",
-    watch: "h1 and h2 hold from different places on. After filter_upwards the goal is about one n, with hn1 and hn2 saying both hold there. No place is named.",
+    watch: "h1 and h2 hold from different places on. After filter_upwards the goal is about an n, with hn1 and hn2 saying both hold there. No place is named.",
   },
   rify: {
     lean: "example (N n : ℕ) (hn : n ≥ N) (x : ℝ) (hx : x < N) : x < n := by\n  rify at hn\n  linarith",
-    watch: "hn is about natural numbers and the goal about reals. After rify at hn, hn reads (N : ℝ) ≤ n, in the reals. Delete the rify line: linarith fails.",
+    watch: "hn is about natural numbers and the goal about reals. After rify at hn, hn reads ↑N ≤ ↑n: N and n as real numbers. Delete the rify line: linarith fails.",
   },
   push: {
     lean: "example (f : ℕ → ℕ) (h : ¬∀ n, f n ≤ 10) : ∃ n, 10 < f n := by\n  push Not at h\n  exact h",
