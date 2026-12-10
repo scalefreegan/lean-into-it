@@ -36,14 +36,16 @@ exercises:
   - id: after-push
     kind: predict
     title: Push the not inwards
-    says: No term of a is above L − ε. Say that without "not".
-    statement: "(a : ℕ → ℝ) (L ε : ℝ) (hno : ¬∃ N, L - ε < a N) : ∀ N, a N ≤ L - ε"
+    says: Suppose no term of a is above L − ε. Say that without "not".
+    statement: "(a : ℕ → ℝ) (L ε : ℝ) (hleast : ∀ B, (∀ n, a n ≤ B) → L ≤ B) (hε : 0 < ε) : ∃ N, L - ε < a N"
+    before: |
+      by_contra hno
     move: push Not at hno
     options:
-      - "a : ℕ → ℝ\nL ε : ℝ\nhno : ∀ (N : ℕ), a N ≤ L - ε\n⊢ ∀ (N : ℕ), a N ≤ L - ε"
-      - "a : ℕ → ℝ\nL ε : ℝ\nhno : ∃ N, a N ≤ L - ε\n⊢ ∀ (N : ℕ), a N ≤ L - ε"
-      - "a : ℕ → ℝ\nL ε : ℝ\nhno : ∀ (N : ℕ), a N < L - ε\n⊢ ∀ (N : ℕ), a N ≤ L - ε"
-    solution: "a : ℕ → ℝ\nL ε : ℝ\nhno : ∀ (N : ℕ), a N ≤ L - ε\n⊢ ∀ (N : ℕ), a N ≤ L - ε"
+      - "a : ℕ → ℝ\nL ε : ℝ\nhleast : ∀ (B : ℝ), (∀ (n : ℕ), a n ≤ B) → L ≤ B\nhε : 0 < ε\nhno : ∀ (N : ℕ), a N ≤ L - ε\n⊢ False"
+      - "a : ℕ → ℝ\nL ε : ℝ\nhleast : ∀ (B : ℝ), (∀ (n : ℕ), a n ≤ B) → L ≤ B\nhε : 0 < ε\nhno : ∃ N, a N ≤ L - ε\n⊢ False"
+      - "a : ℕ → ℝ\nL ε : ℝ\nhleast : ∀ (B : ℝ), (∀ (n : ℕ), a n ≤ B) → L ≤ B\nhε : 0 < ε\nhno : ∀ (N : ℕ), a N < L - ε\n⊢ False"
+    solution: "a : ℕ → ℝ\nL ε : ℝ\nhleast : ∀ (B : ℝ), (∀ (n : ℕ), a n ≤ B) → L ≤ B\nhε : 0 < ε\nhno : ∀ (N : ℕ), a N ≤ L - ε\n⊢ False"
   - id: not-a-bound
     title: Anything lower is not a bound
     mode: typed
@@ -230,7 +232,7 @@ A "not" in front of "there is" is hard to use. The move `push Not at hno`{say: p
 id: after-push
 ```
 
-"There is no N with …" became "for every N, not …", and "not less than" became "at least". What the fact says now is that L − ε is an upper bound. So `hleast`{say: h least} applies to it: give it the number and the fact, with `have`, and you have something absurd when ε is positive, which `linarith` will say.
+"There is no N with …" became "for every N, not …", and "L − ε is not less than a N" became "a N is at most L − ε". What the fact says now is that L − ε is an upper bound. So `hleast`{say: h least} applies to it: give it the number and the fact, with `have`, and you have something absurd when ε is positive, which `linarith` will say.
 
 ```exercise
 id: not-a-bound
@@ -248,7 +250,7 @@ L − ε < a n ≤ L
 
 and that puts a n within ε of L.
 
-The two facts you proved are given as `later`{say: later} and `not_a_bound`{say: not a bound}. The plan:
+The two facts from above are given as `later`{say: later} and `not_a_bound`{say: not a bound}. The plan:
 
 1. `intro ε hε`{say: intro epsilon, h epsilon}.
 2. Get the N: `obtain ⟨N, hN⟩ := not_a_bound a L ε hleast hε`{say: obtain N and h N from not a bound}.
@@ -264,9 +266,13 @@ Look at what each hypothesis did. "Increasing" carried the lower bound from the 
 
 ## Increasing cannot be left out
 
+The theorem has two conditions: increasing, and bounded above. Here is a proof that uses only one of them.
+
 ```exercise
 id: every-bounded
 ```
+
+A ceiling alone does not make a sequence settle. It also has to be unable to come back down.
 
 ## Where L comes from
 
