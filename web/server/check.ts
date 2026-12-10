@@ -8,7 +8,7 @@ import { parseGoals, sameGoals, type Goal } from "../shared/goals.ts";
 import { UNCHANGED } from "../shared/explain.ts";
 import { withRemoved } from "../shared/interactive.ts";
 import { mapGoal, type StepGoals } from "../shared/proofmap.ts";
-import { assemble, axiomsOf, replayOf, usesOf, bodyLines, endOfBody, escapesIn, fillBody, fillProblem, gapPosition, judge, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Position, forbiddenIn } from "../shared/proof.ts";
+import { assemble, axiomsOf, replayOf, usesOf, bodyLines, endOfBody, escapesIn, fillBody, fillProblem, gapPosition, judge, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Position, forbiddenIn } from "../shared/proof.ts";
 import type { CheckReply, CheckRequest, GalleryRequest, LeanStatus, PlaygroundReply, PlaygroundRequest } from "../shared/wire.ts";
 import { galleryExercise, type Exercise } from "../shared/content.ts";
 import { isFixed, isReading, optionGoals, readPairing, sameState } from "../shared/recognize.ts";
@@ -104,8 +104,8 @@ const stepStart = (line: string) => /^\s*(?:[·.]\s+)?/.exec(line)![0].length;
 const idle = (line: string) => !line.trim() || line.trim().startsWith("--");
 
 /**
- * What a stretch of a proof does to the brackets around it, read by the
- * character (a bracket in a string or a comment counts too): `open`, how
+ * What a stretch of a proof does to the brackets around it (of `bareLines`,
+ * so a bracket in a string or a comment does not count): `open`, how
  * many it leaves open; `closed`, whether it closes one that was open before
  * it; `comma`, whether a comma in it stands outside every bracket it opens.
  */
@@ -122,6 +122,9 @@ function brackets(text: string): { open: number; closed: boolean; comma: boolean
   }
   return { open, closed, comma };
 }
+
+/** A proof's lines with its strings and comments blanked, every character where it was. */
+const bareLines = (proof: string) => bodyLines(lex(proof).bare);
 
 /** The proof from one place up to another. */
 function stretch(lines: string[], from: Position, to: Position): string {
@@ -152,9 +155,10 @@ export function gapPlaces(proof: string): Position[] {
   const gap = gapPosition(proof);
   if (!gap) return [];
   const lines = bodyLines(proof);
+  const bare = bareLines(proof);
   const places: Position[] = [gap];
   const add = (p: Position) => {
-    if (!places.some((q) => q.line === p.line && q.character === p.character) && !brackets(stretch(lines, p, gap)).closed) places.push(p);
+    if (!places.some((q) => q.line === p.line && q.character === p.character) && !brackets(stretch(bare, p, gap)).closed) places.push(p);
   };
   const before = lines[gap.line].slice(0, gap.character);
   for (const opener of [...before.matchAll(/(?:\bby|=>|<;>|;)\s+/g)].reverse()) add({ line: gap.line, character: opener.index + opener[0].length });
@@ -176,6 +180,8 @@ const MARK = `obtain ${HERE} : True := trivial`;
 const REACHED = `${HERE} = ${HERE}`;
 /** What stands in the gap: `sorry`, as a step or as a term, after a small proof about the mark. */
 const ASK = `(have lii_seen : ${REACHED} := (by rfl); sorry)`;
+/** What stands in a gap Lean would not read `ASK` in: a name, which Lean can at least read past. */
+const NAME = "lii_gap";
 
 /**
  * What the missing step of a fill exercise has to prove: Lean's state at
@@ -201,12 +207,14 @@ const ASK = `(have lii_seen : ${REACHED} := (by rfl); sorry)`;
  * the gap, outside every bracket opened after it. The comma starts the
  * next thing in that bracket, and a step that started at the place is over
  * (`⟨by simp, fun <gap> => …⟩`); with no bracket around the place, a comma
- * is the step's own (`use b, h.<gap>`).
+ * is the step's own (`use b, h.<gap>`). The state is then read again with
+ * a name in the gap: where a name goes `ASK` cannot be read at all, and
+ * what Lean makes of the lines after it is not the proof's.
  *
  * No fill is in what Lean reads, the reference one included, so the state
  * cannot give it away, and it is the same whatever is typed. It is
- * remembered: an exercise's proof does not change while the server runs its
- * content. Empty when no place will do: no state is shown. Nothing is
+ * remembered under the exercise's statement, definitions and proof, so an
+ * exercise that is edited is asked about again. Empty when no place will do: no state is shown. Nothing is
  * remembered when Lean cannot answer.
  */
 async function gapGoals(lean: LeanServer, exercise: Exercise): Promise<Goal[]> {
@@ -221,9 +229,10 @@ async function gapGoals(lean: LeanServer, exercise: Exercise): Promise<Goal[]> {
 
 async function findGapGoals(lean: LeanServer, exercise: Exercise): Promise<Goal[]> {
   const gap = gapPosition(exercise.proof)!;
-  const lines = bodyLines(fillBody(exercise.proof, ASK));
+  const [asking, named] = [bodyLines(fillBody(exercise.proof, ASK)), bodyLines(fillBody(exercise.proof, NAME))];
+  const bare = bareLines(exercise.proof);
   /** Lean on the proof with the mark at a place: the state there if a step starts there, and whether the gap is in its reach. */
-  const ask = async (place: Position): Promise<{ state: Goal[]; reached: boolean } | null> => {
+  const ask = async (place: Position, lines = asking): Promise<{ state: Goal[]; reached: boolean } | null> => {
     // At the start of a line the mark gets a line of its own, so every line
     // after it stays where it was (a `calc` moved along its line would lose
     // the links under it). Further along a line it goes before what follows,
@@ -254,10 +263,11 @@ async function findGapGoals(lean: LeanServer, exercise: Exercise): Promise<Goal[
     const at = await ask(place);
     if (!at) continue;
     if (!at.reached) {
-      const first = lines.findIndex((text) => !idle(text));
-      askable ??= (await ask({ line: first, character: stepStart(lines[first]) }))?.reached ?? false;
+      const first = asking.findIndex((text) => !idle(text));
+      askable ??= (await ask({ line: first, character: stepStart(asking[first]) }))?.reached ?? false;
       if (askable) continue;
-      if (brackets(stretch(lines, { line: 0, character: 0 }, place)).open && brackets(stretch(lines, place, gap)).comma) continue;
+      if (brackets(stretch(bare, { line: 0, character: 0 }, place)).open && brackets(stretch(bare, place, gap)).comma) continue;
+      return ((await ask(place, named)) ?? at).state;
     }
     return at.state;
   }

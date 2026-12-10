@@ -987,7 +987,7 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   the panel says there is nothing to show; when Lean cannot answer an
   empty gap, the check fails as any check does, and is tried again on
   the next. A test holds the nine fill exercises of the lessons to the
-  states read off their proofs. Seven independent reviews shaped this;
+  states read off their proofs. Eight independent reviews shaped this (the eighth approved it);
   the first three versions compared states and each showed a wrong
   goal in some layout. What it rests on: where Lean does not read the
   gap (a name, as in `intro <gap>` or `h.<gap>`; `rw [<gap>]`) the
@@ -997,11 +997,11 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   can give way to an earlier step of the same block, whose state lacks
   what the steps between added; a move whose later line is set in no
   further than its first, with a step of the same block between them
-  in the layout, could get that step's state; brackets and commas are
-  read by the character, strings and comments included; `conv` steps
+  in the layout, could get that step's state; `conv` steps
   are not found (the mark is not a `conv` step) and the step around
   them is used; a proof that Lean cannot finish in time with `sorry`
-  in the gap has no state, and costs the time limit on each view.
+  in the gap fails the check of its empty gap, shows no state beside a
+  fill, and costs the time limit on each view.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

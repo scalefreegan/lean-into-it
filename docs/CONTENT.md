@@ -257,7 +257,9 @@ and the step that mode is inside is used. Where Lean does not read what
 is in the gap (a name, as in `intro <gap>`, `fun <gap> =>` or `h.<gap>`;
 `rw [<gap>]`; `unfold <gap>`) it cannot say what the gap is in reach of:
 the nearest step start is used, except one inside a bracket with a comma
-between it and the gap (`⟨by simp, fun <gap> => …⟩`). And when a place is
+between it and the gap that is outside every bracket opened after it
+(`⟨by simp, fun <gap> => …⟩`), so a gap like that in a proof inside a
+bracket gets the state of the step around the bracket. And when a place is
 passed over, the next may be an earlier step of the same block, whose
 state is the gap's step's less what the steps between added. Where no
 place will do, no state is shown. `npm run check:content` does not look

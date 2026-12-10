@@ -972,6 +972,15 @@ test("fill the gap: the state shown is what the missing step has to prove", { sk
   const forall = { ...typedFill, statement: "(a : ℕ → ℝ) : (∀ n, 0 ≤ a n ∧ True) → 0 ≤ a 0", proof: "intro h\nhave key : ∀ n, 0 ≤ a n := fun n => (h n).<gap>\nexact key 0", solution: "1", options: [] };
   assert.equal((await checkExercise(leanServer(), forall, "1")).solved, true);
   assert.deepEqual((await checkExercise(leanServer(), forall, "")).cursorGoals?.[0].hypotheses.map((x) => x.names.join(" ")), ["a", "h"]);
+  // A bracket in a comment is not one of the proof's.
+  const noted = await checkExercise(leanServer(), { ...named, statement: "(ε : ℝ) : ∃ N : ℕ, 2 / ε < N", proof: "have t : True := trivial\nobtain ⟨N, hN⟩ := -- 1) choose N\n  exists_nat_gt (<gap>)\nuse N" }, "");
+  assert.deepEqual(target(noted), ["∃ N, 2 / ε < ↑N"]);
+  assert.deepEqual(noted.cursorGoals?.[0].hypotheses.map((x) => x.names.join(" ")), ["ε", "t"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...comma, proof: "-- the witness (b\nhave t : True := trivial\nuse b, h.<gap>" }, "")), ["∃ x, a = x"]);
+  // A name gap in a proof inside a bracket: read with a name in it, so the lines after it are still the proof's.
+  const pattern = { ...typedFill, statement: "(h : ∃ n : ℕ, n = 1) : (∃ m : ℕ, m = 1) ∧ True", proof: "exact And.intro (by\n  obtain ⟨n, <gap>⟩ := h\n  exact ⟨n, hn⟩) trivial", solution: "hn", options: [] };
+  assert.equal((await checkExercise(leanServer(), pattern, "hn")).solved, true);
+  assert.deepEqual(target(await checkExercise(leanServer(), pattern, "")), ["∃ m, m = 1"]);
   // Nor in `rw [<gap>]`: still the step after `by` on its line, when nothing between them says that proof is over.
   const rewrite = { ...typedFill, statement: "(x : ℝ) (h : x = 2) : x + 0 = 1 + 1", proof: "have h2 : x = 1 + 1 := by rw [<gap>]; norm_num\nsimpa using h2", solution: "h", options: [] };
   assert.equal((await checkExercise(leanServer(), rewrite, "h")).solved, true);
