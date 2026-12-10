@@ -937,6 +937,19 @@ test("fill the gap: the state shown is what the missing step has to prove", { sk
   // After `by` or `;` on the gap's line: the step there, not the line's first.
   assert.deepEqual(target(await checkExercise(leanServer(), { ...inner, proof: "have h : P := by exact <gap>\nexact ⟨hQ, h⟩" }, "")), ["P"]);
   assert.deepEqual(target(await checkExercise(leanServer(), { ...closes, proof: "constructor; exact <gap>\nexact hQ" }, "")), ["P", "Q"]);
+  // A proof inside a term that closed before the gap is a step, and not one the gap is in: the move's own start.
+  const args = { ...typedFill, statement: "(a b : ℝ) (ha : 0 < a) (hb : 0 < b) : 0 < a * b", proof: "exact mul_pos (by positivity) <gap>", solution: "hb", options: [] };
+  assert.deepEqual(target(await checkExercise(leanServer(), args, "")), ["0 < a * b"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...closes, proof: "exact ⟨by exact hP, <gap>⟩", solution: "hQ" }, "")), ["P ∧ Q"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...closes, statement: "(P Q : Prop) (hP : P) (hQ : Q) : Q ∧ P", proof: "have h : P ∧ Q := ⟨by exact hP, <gap>⟩\nexact ⟨h.2, h.1⟩", solution: "hQ" }, "")), ["Q ∧ P"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...typedFill, statement: "(x : ℝ) (h : x = 2) : x = 1 + 1", proof: "rw [show (1:ℝ) + 1 = 2 by norm_num, <gap>]", solution: "h", options: [] }, "")), ["x = 1 + 1"]);
+  const arms = await checkExercise(leanServer(), { ...typedFill, statement: "(P Q : Prop) (h : P ∨ Q) : Q ∨ P", proof: "exact match h with | .inl a => by exact Or.inr a | .inr b => <gap>", solution: "Or.inl b", options: [] }, "");
+  assert.deepEqual(arms.cursorGoals?.[0].hypotheses.map((x) => x.names.join(" ")), ["P Q", "h"]);
+  // The same when the closed proof is what the gap's line starts with.
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...closes, statement: "(P Q : Prop) (hQ : Q) : (P → P) ∧ Q", proof: "exact ⟨fun h => by\n  exact h, <gap>⟩", solution: "hQ" }, "")), ["(P → P) ∧ Q"]);
+  // A gap that is a name cannot say what is in reach of it: the start of its move, before the name is given.
+  const intro = await checkExercise(leanServer(), { ...typedFill, statement: "(P : Prop) : P → P", proof: "intro <gap>\nexact hp", solution: "hp", options: [] }, "");
+  assert.deepEqual(target(intro), ["P → P"]);
   // The state beside a typed fill is the empty gap's, right or wrong, and the marking step is in neither.
   const beside = await checkExercise(leanServer(), closes, "hQ");
   assert.equal(beside.solved, false);
@@ -950,16 +963,31 @@ test("fill the gap: the state shown is what the missing step has to prove", { sk
   const byTerm = { ...choiceFill, proof: choiceFill.proof.replace("by <gap>", "<gap>"), solution: `by ${choiceFill.solution}`, options: [] };
   assert.notEqual(byTerm.proof, choiceFill.proof);
   assert.deepEqual(target(await checkExercise(leanServer(), byTerm, "")), ["x + y ≤ 5"]);
-  // Every fill exercise of the lessons: the state at the empty gap is the
-  // state beside every choice, and beside `sorry`. A state that showed the
-  // reference fill, or what the fill did, would differ from one of them.
+  // Every fill exercise of the lessons shows a state, the same beside every
+  // choice, with nothing of the server's marking in it; and for the ones
+  // here, the state before the gap's step, which was read off the proofs by
+  // hand (four of them showed their answer before `lii-u2i`).
+  const expected: Record<string, string[]> = {
+    "logic-1-truth-tables neither": ["False", "False"],
+    "math-3-calc which-reason": ["x + y ≤ 2 + 3"],
+    "math-3-absolute-value add-one": ["|x + 1| ≤ |x| + 1"],
+    "math-3-cases choose-split": ["x ≤ |x|"],
+    "lean-4-sets-are-predicates either-way": ["{n | n = 2 ∨ n = 4} ⊆ {n | Even n}"],
+    "math-5-epsilon-n find-n": ["∃ N, ∀ n ≥ N, |1 / (↑n + 1) - 0| < 1 / 10"],
+    "math-5-limit-proofs which-n": ["∃ N, ∀ n ≥ N, |v n - 0| < ε"],
+    "math-5-sums-products product-split": ["|x * y - L * M| ≤ |x| * |y - M| + |M| * |x - L|"],
+    "math-5-sums-products product": ["∃ N, ∀ n ≥ N, |a n * b n - L * M| < ε"],
+  };
+  for (const name of Object.keys(expected)) assert.ok(fills.some(({ lesson, e }) => `${lesson.id} ${e.id}` === name), `${name} is no longer a fill exercise`);
   for (const { lesson, e } of fills) {
-    const empty = (await checkExercise(leanServer(), e, "")).cursorGoals;
-    assert.ok(empty?.length, `${lesson.id} ${e.id} shows no state at its gap`);
+    const name = `${lesson.id} ${e.id}`;
+    const empty = await checkExercise(leanServer(), e, "");
+    assert.ok(empty.cursorGoals?.length, `${name} shows no state at its gap`);
+    assert.ok(!JSON.stringify(empty).includes("lii_"), `${name} shows the server's marking`);
+    if (expected[name]) assert.deepEqual(target(empty), expected[name], name);
     for (const fill of [...e.options.filter((o) => o !== "sorry"), ...(e.options.length ? [] : ["sorry"])]) {
       const beside = (await checkExercise(leanServer(), e, fill)).cursorGoals ?? [];
-      // A choice Lean cannot read at all leaves no state; the page keeps the empty gap's.
-      if (beside.length) assert.ok(sameGoals(empty!, beside), `${lesson.id} ${e.id}: the state beside "${fill}" is not the state at the empty gap`);
+      assert.ok(sameGoals(empty.cursorGoals!, beside), `${name}: the state beside "${fill}" is not the state at the empty gap`);
     }
   }
 });

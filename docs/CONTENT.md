@@ -242,18 +242,21 @@ ordinary answer inside its gap; grading does not rest on that, since Lean
 checks the whole completed proof. `forbid` applies to the fill only; the
 proof around it may use anything. Beside the proof the learner sees what
 the missing step has to show: Lean's goals at the nearest place, at or
-before the gap, where a step starts. For a gap that is a whole step that
-is the gap; for a gap inside a move (`rw [<gap>] at h`, `use <gap>`,
-`exact fun x => <gap>`, a term in a `calc` link, a later line of a long
-move) it is the start of that move. Lean says where steps start; the
-server looks at the gap, after each `by`, `=>`, `<;>` and `;` before it on
-its line, the start of its line, and the start of each line above that is
-set in no further (eight places at most). The state is read from the proof
-with `sorry` in the gap, so it cannot give the fill away. A step only Lean's
-`conv` mode or another mode of its own reads is not found: the step that
-mode is inside is used. Where no place will do, no state is shown.
-`npm run check:content` does not look at this: open the exercise and read
-the panel.
+before the gap, where a step starts that the gap is in. For a gap that is
+a whole step that is the gap; for a gap inside a move (`rw [<gap>] at h`,
+`use <gap>`, `exact fun x => <gap>`, `exact f (by positivity) <gap>`, a
+term in a `calc` link, a later line of a long move) it is the start of
+that move. Lean says where steps start and whether the gap is in reach of
+one; the server looks at the gap, after each `by`, `=>`, `<;>` and `;`
+before it on its line, the start of its line, and the start of each line
+above that is set in no further (eight places at most). The state is read
+from the proof with `sorry` in the gap, so it cannot give the fill away.
+Two limits: a step that only a mode of Lean's own reads (`conv`) is not
+found, and the step that mode is inside is used; and for a gap that is a
+name (`intro <gap>`, `rintro n <gap>`) Lean cannot say what the gap is in
+reach of, so the nearest step start is used as it stands. Where no place
+will do, no state is shown. `npm run check:content` does not look at
+this: open the exercise and read the panel.
 Put the gap where a
 wrong answer fails on the gap's own line, not on a later one. The loader checks the shape; whether the solution compiles and
 the other options fail is checked by `npm test`, as for every solution.
