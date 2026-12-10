@@ -214,7 +214,7 @@ levels:
       - id: math-6-rules
         track: math
         title: The rules, proved
-        summary: The sum, product and chain rules, each from the definition and the limit laws of Level 5.
+        summary: The sum and product rules from the definition and the limit laws; why the short proof of the chain rule fails.
         concepts: [derivative-rules]
         widgets: [secant-tangent, informal-formal]
       - id: math-6-mean-value
