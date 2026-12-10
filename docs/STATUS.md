@@ -9,7 +9,7 @@ gives a bead's full brief, and the PR that closes a bead moves its row from
 Remaining to Done in this file. `.beads/issues.jsonl` is the exported copy of
 the beads that git tracks.
 
-Last updated 2026-12-09.
+Last updated 2026-12-10.
 
 ## Done
 
@@ -958,6 +958,16 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   N(k) for every band 1/(k + 1). Widgets: three `sequence-limit`, two
   sequences and their sum. The constant multiple is not proved in Lean,
   and the product law is a fill, not typed.
+- "The squeeze theorem" (`lii-0lv.1.6`, `math-5-squeeze`): seven
+  exercises. `abs_lt` on a fact (predict) and on three places at once
+  (`between`); the theorem from the definition, asking both outer
+  sequences for ε and giving `max N K`; a flaw (outer limits that
+  differ); two uses with no ε and no N, sin n / (n + 1) and
+  (−1)ⁿ / (n + 1), each `apply squeeze …` then `gcongr` and a bound
+  from the library or the exercise's `given` (`squeeze`, `one_over`,
+  `neg_one_over` carried there with their proofs); and the theorem
+  with its bounds holding only from a place M on. Widget: `plot`, sin
+  x / x between 1/x and −1/x.
 - A fill exercise no longer shows its answer beside the proof (`lii-u2i`).
   For a gap inside a move with no move within it (`use <gap>`,
   `obtain ⟨N, hN⟩ := exists_nat_gt (<gap>)`) Lean's state at the gap is the
@@ -1008,7 +1018,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-32 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
+31 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1016,7 +1026,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.1.6` | The squeeze theorem (`math-5-squeeze`) | 2 | `.1.3` |
 | `lii-0lv.1.7` | Bounded and monotone (`math-5-monotone`) | 2 | `.1.3` |
 | `lii-0lv.1.8` | Limits in Mathlib (`lean-5-tendsto`) | 2 | `.1.3` |
 | `lii-0lv.1.9` | Level 5 moves (specialize, choose, filter_upwards), and the level opened | 2 | the lessons above |
