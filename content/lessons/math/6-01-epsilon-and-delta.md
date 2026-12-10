@@ -129,8 +129,9 @@ exercises:
           _ < 2 * |a| + 1 := by linarith
       have h4 : x ^ 2 - a ^ 2 = (x - a) * (x + a) := by ring
       rw [h4, abs_mul]
+      rw [lt_div_iff₀ (by positivity)] at h2
       calc |x - a| * |x + a| ≤ |x - a| * (2 * |a| + 1) := by gcongr
-        _ < ε := (lt_div_iff₀ (by positivity)).mp h2
+        _ < ε := h2
     options:
       - "ε / (2 * |a| + 1)"
       - "ε / (2 * |a|)"
@@ -188,7 +189,7 @@ The first step of the proof is `intro ε hε`{say: intro epsilon, h epsilon}, as
 id: after-use
 ```
 
-So the goal is an "and": first that ε/3 is positive, then the rest. `constructor` splits it, and `positivity` does the first half. For the second, take x and the two facts about it with `intro x hx0 hx`{say: intro x, h x 0, h x}. Then take the bars off: `rw [abs_lt] at hx ⊢`{say: rewrite abs L T at h x and the goal} turns |x − 2| < ε/3 and the goal into pairs of inequalities; `constructor` splits the goal, and `linarith` does each half.
+So the goal is an "and": first that ε divided by 3 is positive, then the rest. `constructor` splits it, and `positivity` does the first half. For the second, take x and the two facts about it with `intro x hx0 hx`{say: intro x, h x 0, h x}. Then take the bars off: `rw [abs_lt] at hx ⊢`{say: rewrite abs L T at h x and the goal} turns the fact about |x − 2| and the goal into pairs of inequalities; `constructor` splits the goal, and `linarith` does each half.
 
 ```exercise
 id: three-x-plus-one
@@ -224,7 +225,7 @@ id: value-in-the-hole
 
 That value is 0, nowhere near 2. If the definition looked at x = a, the limit would be spoiled by a value that is an accident of how Lean divides. Leaving a out makes the limit about the shape of h near 1, which is what anyone means by it.
 
-The proof uses the condition 0 < |x − 1| for the first time. To cancel x − 1 you need x − 1 ≠ 0, and the library fact `abs_pos`{say: abs pos} says 0 < |y| exactly when y ≠ 0: `have hne : x - 1 ≠ 0 := abs_pos.mp hx0`{say: have h n e, x minus 1 is not 0, from abs pos dot m p of h x 0}. With that among the facts, prove h x = x + 1 as a `have`: `unfold h`, then `field_simp` to clear the fraction, as in *Solving equations*, then `ring`. Rewrite the goal with it. Then h x − 2 is x − 1, which `ring` can show, so δ = ε works.
+The proof uses the condition 0 < |x − 1| for the first time. To cancel x − 1 you need x − 1 ≠ 0, and the library fact `abs_pos`{say: abs pos} says 0 < |y| exactly when y ≠ 0: `have hne : x - 1 ≠ 0 := abs_pos.mp hx0`{say: have h n e, x minus 1 is not 0, from abs pos dot m p of h x 0}. With that among the facts, prove h x = x + 1 as a `have`: `unfold h`, then `field_simp` to clear the fraction, as in *Solving equations*, then `ring`. Rewrite the goal with it. Then x + 1 − 2 is x − 1: prove that with `ring` as a `have`, rewrite with it, and the goal is `hx`. So δ = ε works.
 
 ```exercise
 id: the-hole
@@ -242,20 +243,20 @@ The first factor is small when x is near a. The second is not small, and worse, 
 id: delta-after-x
 ```
 
-The way round is to keep x near a first. If |x − a| < 1, then |x + a| = |(x − a) + 2a| ≤ |x − a| + 2|a| < 2|a| + 1, whatever x it is. Now |x² − a²| ≤ |x − a| · (2|a| + 1), and that is less than ε once |x − a| is less than ε divided by 2|a| + 1.
+The way round is to keep x near a first. If |x − a| < 1, then |x + a| = |(x − a) + 2a| ≤ |x − a| + 2|a| < 2|a| + 1, whatever x it is. Now |x² − a²| ≤ |x − a| · (2|a| + 1), and that is less than ε once |x − a| is less than ε divided by (2 times |a| plus 1).
 
-So δ has two jobs: to be at most 1, and to be at most ε/(2|a| + 1). The smaller of the two does both, and Lean writes it `min 1 (…)`{say: min of 1 and something}. The facts `min_le_left`{say: min l e left} and `min_le_right`{say: min l e right} say the minimum is at most each. Everything else in the proof is given. Choose the second condition.
+So δ has two jobs: to be at most 1, and to be at most ε divided by (2 times |a| plus 1). The smaller of the two does both, and Lean writes it `min 1 (…)`{say: min of 1 and something}. The facts `min_le_left`{say: min l e left} and `min_le_right`{say: min l e right} say the minimum is at most each. Everything else in the proof is given; near the end, `lt_div_iff₀`{say: l t div iff zero} turns h2 from a division into a product. Choose the second condition.
 
 ```exercise
 id: x-squared
 ```
 
-ε divided by 2|a| is the bound without the margin. Within δ of a, |x + a| can be more than 2|a|, up to 2|a| + δ, so the product can pass ε, whatever a is. At a = 0 it is worse still: ε/0 is 0 in Lean, and no δ may be 0. The other wrong choice, 2|a| + 1, has no ε in it at all, so it cannot shrink when ε does.
+ε divided by 2 times |a| is the bound without the margin. Within δ of a, |x + a| can be more than 2 times |a|, up to that plus δ, so the product can pass ε, for every a other than 0. At a = 0 it is worse still: ε divided by 0 is 0 in Lean, and no δ may be 0. That is where Lean stops, whatever a is: positivity cannot show it is positive, since a may be 0. The other wrong choice, 2 times |a| plus 1, has no ε in it at all, so it cannot shrink when ε does.
 
 ## What you used
 
-- f x tends to L as x tends to a: for every positive ε there is a positive δ such that every x with 0 < |x − a| < δ has |f x − L| < ε.
+- f x tends to L as x tends to a: for every positive ε there is a positive δ such that every x with 0 < |x − a| < δ gives |f x − L| < ε.
 - The order: ε first, then δ, then x. δ may depend on ε and on a, never on x.
 - x = a is left out, so a hole does not matter, and neither does Lean's value for it.
-- `use δ` for "there is a δ > 0" leaves an "and": that δ is positive, then the rest. `constructor` splits it.
+- `use δ` for "there is a positive δ" leaves an "and": that δ is positive, then the rest. `constructor` splits it.
 - When one condition on x is not enough, δ is the smaller of two: `min 1 (…)`{say: min of 1 and something}.
