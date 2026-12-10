@@ -23,7 +23,7 @@ exercises:
     mode: typed
     says: If a tends to L and b tends to M, then the sequence whose terms are a n + b n tends to L + M.
     statement: "(a b : ℕ → ℝ) (L M : ℝ) (ha : TendsTo a L) (hb : TendsTo b M) : TendsTo (fun n => a n + b n) (L + M)"
-    forbid: [grind, aesop, bound, polyrith, exact?, apply?, rw?, hint, "*dist*", "*tendsto*", "*Tendsto*"]
+    forbid: [grind, aesop, bound, polyrith, exact?, apply?, rw?, hint, "*dist_*", "*edist*", "*nndist*", "*tendsto*", "*Tendsto*"]
     solution: |
       intro ε hε
       specialize ha (ε / 2) (by linarith)
@@ -53,7 +53,7 @@ exercises:
     mode: typed
     says: If a tends to L, then there are a number B and a place N such that |a n| ≤ B for every n ≥ N.
     statement: "(a : ℕ → ℝ) (L : ℝ) (ha : TendsTo a L) : ∃ B : ℝ, ∃ N : ℕ, ∀ n ≥ N, |a n| ≤ B"
-    forbid: [grind, aesop, bound, polyrith, exact?, apply?, rw?, hint, "*dist*", "*tendsto*", "*Tendsto*", "*ounded*"]
+    forbid: [grind, aesop, bound, polyrith, exact?, apply?, rw?, hint, "*dist_*", "*edist*", "*nndist*", "*tendsto*", "*Tendsto*", "*ounded*"]
     solution: |
       specialize ha 1 (by norm_num)
       obtain ⟨N, hN⟩ := ha

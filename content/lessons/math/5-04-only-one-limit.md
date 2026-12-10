@@ -46,7 +46,7 @@ exercises:
     mode: typed
     says: Suppose x is within ε/2 of L and within ε/2 of M. Then L and M are within ε of each other.
     statement: "(x L M ε : ℝ) (hL : |x - L| < ε / 2) (hM : |x - M| < ε / 2) : |L - M| < ε"
-    forbid: [grind, aesop, bound, polyrith, simp, simpa, norm_num, exact?, apply?, rw?, hint, abs_lt, abs_sub_lt_iff, abs_cases, abs_choice, sup_lt_iff, max_lt, "*dist*"]
+    forbid: [grind, aesop, bound, polyrith, simp, simpa, norm_num, exact?, apply?, rw?, hint, abs_lt, abs_sub_lt_iff, abs_cases, abs_choice, sup_lt_iff, max_lt, "*dist_*", "*edist*", "*nndist*"]
     solution: |
       rw [abs_sub_comm] at hL
       calc |L - M| = |(L - x) + (x - M)| := by ring_nf
@@ -89,7 +89,7 @@ exercises:
         calc |L - M| = |(L - x) + (x - M)| := by ring_nf
           _ ≤ |L - x| + |x - M| := abs_add_le (L - x) (x - M)
           _ < ε := by linarith
-    forbid: [grind, aesop, bound, polyrith, exact?, apply?, rw?, hint, abs_lt, abs_sub_lt_iff, abs_cases, "*dist*", "*tendsto*", "*Tendsto*"]
+    forbid: [grind, aesop, bound, polyrith, exact?, apply?, rw?, hint, abs_lt, abs_sub_lt_iff, abs_cases, "*dist_*", "*edist*", "*nndist*", "*tendsto*", "*Tendsto*"]
     solution: |
       intro ε hε
       specialize hL (ε / 2) (by linarith)
@@ -126,7 +126,7 @@ exercises:
         specialize hN (max N K) (le_max_left N K)
         specialize hK (max N K) (le_max_right N K)
         exact close_to_both (a (max N K)) L M ε hN hK
-    forbid: [grind, aesop, bound, polyrith, exact?, apply?, rw?, hint, eq_of_abs_sub_le_all, "*of_forall*", "*forall_pos*", "*forall_gt*", "*forall_lt*", "*dist*", "*tendsto*", "*Tendsto*"]
+    forbid: [grind, aesop, bound, polyrith, exact?, apply?, rw?, hint, eq_of_abs_sub_le_all, "*of_forall*", "*forall_pos*", "*forall_gt*", "*forall_lt*", "*dist_*", "*edist*", "*nndist*", "*tendsto*", "*Tendsto*"]
     solution: |
       have h : L - M = 0 := by
         apply only_zero
