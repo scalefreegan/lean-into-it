@@ -1028,6 +1028,20 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   product law is in prose. `step` is given with its values as theorems
   (`if_pos` is deprecated in this Mathlib). Widgets: a `plot` of x²/4 and
   the step, and `epsilon-delta` on the step at 0.
+- "The derivative" (`lii-0lv.2.3`, `math-6-derivative`): the lesson's own
+  `DerivAt`, a `LimAt` of the difference quotient. Seven exercises: the
+  secant slope of x² is 2a + h (truefalse); a predict on the goal once x is
+  taken; the derivative of x² at a is 2a; a constant has derivative 0; a
+  line m x + b has derivative m; differentiable implies continuous, as a
+  fill (the second job's δ, ε/(|f'| + 1)); and |x| has no derivative at 0, a fill on the ε (1).
+  `show` restates the goal with the definition's `fun` applied, which `rw`
+  needs. Two `secant-tangent` widgets, x² at 1 and |x| at 0. Decided and
+  recorded on the epic: later lessons reach Mathlib's `HasDerivAt` through
+  a bridge `derivAt_iff : DerivAt f f' a ↔ HasDerivAt f f' a`, carried in
+  their `given` (compiled; not in this lesson, where it would open a
+  library route). Every proof forbids the Level 6 list plus `"*eriv*"`
+  and `"*slope*"`; the library route through `HasDerivAt` was refused in
+  the judge.
 - Library routes shut in Level 5 and 6 (`lii-0lv.2.10`): in "Epsilon and
   delta" a learner could prove the Tendsto form with Mathlib and turn it
   back into `LimAt` (the constant exercise was accepted that way in the
@@ -1092,7 +1106,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-28 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+27 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1107,7 +1121,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.2.3` | The derivative (`math-6-derivative`) | 2 | `.2.1` |
 | `lii-0lv.2.4` | The rules, proved (`math-6-rules`) | 2 | `.2.3`, `.1.5` |
 | `lii-0lv.2.5` | The mean value theorem (`math-6-mean-value`) | 2 | `.2.2`, `.2.3` |
 | `lii-0lv.2.6` | Riemann sums and the integral (`math-6-integral`) | 2 | `.1.3` |
