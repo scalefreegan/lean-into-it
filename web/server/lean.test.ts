@@ -846,6 +846,10 @@ test("fill the gap: where a step might start", () => {
   assert.deepEqual(at("have h : P := by exact <gap>\nexact h"), ["0:23", "0:17", "0:0"]);
   assert.deepEqual(at("cases h with\n| inl hp => exact Or.inr <gap>\n| inr hq => exact hq"), ["1:25", "1:12", "1:0", "0:0"]);
   assert.deepEqual(at("constructor <;> intro x; exact <gap>"), ["0:31", "0:25", "0:16", "0:0"]);
+  // Not after a `by` whose proof a bracket has closed before the gap; a comma alone does not say so here.
+  assert.deepEqual(at("exact mul_pos (by positivity) <gap>"), ["0:30", "0:0"]);
+  assert.deepEqual(at("exact ⟨by exact hP, <gap>⟩"), ["0:20", "0:10", "0:0"]);
+  assert.deepEqual(at("have h : P := by simp [a, b]; exact f (<gap>)"), ["0:39", "0:30", "0:17", "0:0"]);
   // A later line of a move: lines set in further are passed over, a line set in the same is not.
   assert.deepEqual(at("intro ε\nobtain ⟨N, hN⟩ :=\n  exists_nat_gt (<gap>)\nuse N"), ["2:17", "2:2", "1:0", "0:0"]);
   assert.deepEqual(at("have h : P ∧\n    Q := by\n  <gap>\nexact h"), ["2:2", "0:0"]);
@@ -947,9 +951,18 @@ test("fill the gap: the state shown is what the missing step has to prove", { sk
   assert.deepEqual(arms.cursorGoals?.[0].hypotheses.map((x) => x.names.join(" ")), ["P Q", "h"]);
   // The same when the closed proof is what the gap's line starts with.
   assert.deepEqual(target(await checkExercise(leanServer(), { ...closes, statement: "(P Q : Prop) (hQ : Q) : (P → P) ∧ Q", proof: "exact ⟨fun h => by\n  exact h, <gap>⟩", solution: "hQ" }, "")), ["(P → P) ∧ Q"]);
-  // A gap that is a name cannot say what is in reach of it: the start of its move, before the name is given.
+  // Where a name goes Lean does not read what is in the gap, and cannot say what is in reach of it:
+  // the start of its move, before the name is given, and not a proof that closed before it on its line.
   const intro = await checkExercise(leanServer(), { ...typedFill, statement: "(P : Prop) : P → P", proof: "intro <gap>\nexact hp", solution: "hp", options: [] }, "");
   assert.deepEqual(target(intro), ["P → P"]);
+  const binder = { ...typedFill, statement: "(P : Prop) : True ∧ (P → P)", proof: "exact ⟨by trivial, fun <gap> => x⟩", solution: "x", options: [] };
+  assert.deepEqual(target(await checkExercise(leanServer(), binder, "")), ["True ∧ (P → P)"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...binder, proof: "refine ⟨by trivial, fun <gap> => ?_⟩\nexact hp", solution: "hp" }, "")), ["True ∧ (P → P)"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...binder, proof: "refine ⟨by trivial, ?_⟩; intro <gap>\nexact hp", solution: "hp" }, "")), ["P → P"]);
+  // Nor in `rw [<gap>]`: still the step after `by` on its line, when nothing between them says that proof is over.
+  const rewrite = { ...typedFill, statement: "(x : ℝ) (h : x = 2) : x + 0 = 1 + 1", proof: "have h2 : x = 1 + 1 := by rw [<gap>]; norm_num\nsimpa using h2", solution: "h", options: [] };
+  assert.equal((await checkExercise(leanServer(), rewrite, "h")).solved, true);
+  assert.deepEqual(target(await checkExercise(leanServer(), rewrite, "")), ["x = 1 + 1"]);
   // The state beside a typed fill is the empty gap's, right or wrong, and the marking step is in neither.
   const beside = await checkExercise(leanServer(), closes, "hQ");
   assert.equal(beside.solved, false);

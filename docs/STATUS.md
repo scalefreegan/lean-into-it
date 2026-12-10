@@ -969,31 +969,37 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   (`web/server/check.ts`) lists where a step might start, nearest
   first: the gap, after each `by`, `=>`, `<;>` and `;` before it on its
   line, the start of its line, the start of each line above set in no
-  further (eight at most). `gapGoals` gives Lean the proof with a
-  marking step (`obtain lii_here : True := trivial`) written at a place
-  and, in the gap, a `sorry` that names the mark. If the mark is among
-  the facts just after the marking step, a step starts there; if Lean
-  knows the mark's name at the gap, the gap is in that step or after it
-  in the same block (a proof inside a term that closed before the gap,
-  as in `exact f (by positivity) <gap>`, is a step the gap is not in).
-  The first place that passes both gives the state shown, for the empty
-  gap and beside every fill. Inside a term the marking step does not
-  run, so the state a move leaves (the next goal, or the fill's effect)
-  is never shown. One elaboration per place tried on an exercise's
-  first view (one more when a place fails the second test), remembered
-  after. A fill refused without Lean (brackets, not one of the choices)
-  still does not ask Lean. Where no place will do the panel says there
-  is nothing to show; when Lean cannot answer an empty gap, the check
-  fails as any check does. A test holds the nine fill exercises of the
-  lessons to the states read off their proofs. Five independent reviews
-  shaped this; the first three versions compared states and each showed
-  a wrong goal in some layout. What it rests on: for a gap that is a
-  name (`intro <gap>`) Lean cannot say what is in reach of the gap, and
-  the first test alone decides; a move whose later line is set in no
+  further (eight at most; not after a `by` whose proof a bracket closes
+  before the gap). `gapGoals` gives Lean the proof with a marking step
+  (`obtain lii_here : True := trivial`) written at a place and, in the
+  gap, a `sorry` behind a small proof of `lii_here = lii_here`. If the
+  mark is among the facts just after the marking step, a step starts
+  there; if Lean has the goal `lii_here = lii_here` inside the gap, the
+  gap is in that step or after it in the same block (a proof inside a
+  term that closed before the gap, as in `exact ⟨by simp, <gap>⟩`, is a
+  step the gap is not in). The first place that passes both gives the
+  state shown, for the empty gap and beside every fill. Inside a term
+  the marking step does not run, so the state a move leaves (the next
+  goal, or the fill's effect) is never shown. One elaboration per place
+  tried on an exercise's first view (one more when a place fails the
+  second test), remembered after, and shared by requests that arrive
+  while it is being found. A fill refused without Lean (brackets, not
+  one of the choices) still does not ask Lean. Where no place will do
+  the panel says there is nothing to show; when Lean cannot answer an
+  empty gap, the check fails as any check does, and is tried again on
+  the next. A test holds the nine fill exercises of the lessons to the
+  states read off their proofs. Six independent reviews shaped this;
+  the first three versions compared states and each showed a wrong
+  goal in some layout. What it rests on: where Lean does not read the
+  gap (a name, as in `intro <gap>`; `rw [<gap>]`) the second test
+  cannot be asked, and a comma outside every bracket between a place
+  on the gap's line and the gap stands in for it, which a term-mode
+  `match` arm would get past; a move whose later line is set in no
   further than its first, with a step of the same block between them
   in the layout, could get that step's state; `conv` steps are not
   found (the mark is not a `conv` step) and the step around them is
-  used.
+  used; a proof that Lean cannot finish in time with `sorry` in the
+  gap has no state, and costs the time limit on each view.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

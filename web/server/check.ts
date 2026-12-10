@@ -95,13 +95,25 @@ export async function checkExercise(lean: LeanServer, exercise: Exercise, answer
   return { ...reply, cursorGoals };
 }
 
-/** Per fill exercise (its statement, definitions and proof): the state shown beside it. */
-const gapStates = new Map<string, Goal[]>();
+/** Per fill exercise (its statement, definitions and proof): the state shown beside it, found or being found. */
+const gapStates = new Map<string, Promise<Goal[]>>();
 
 /** Where a line's own step starts: past the indentation, and past a bullet. */
 const stepStart = (line: string) => /^\s*(?:[·.]\s+)?/.exec(line)![0].length;
 /** A line with nothing on it but space or a comment. */
 const idle = (line: string) => !line.trim() || line.trim().startsWith("--");
+
+/** What lies between a place and the gap, on one line: whether a bracket opened before the place closes there, and whether a comma stands outside every bracket. */
+function between(text: string): { closed: boolean; comma: boolean } {
+  let depth = 0;
+  let comma = false;
+  for (const c of text) {
+    if ("([{⟨".includes(c)) depth++;
+    else if (")]}⟩".includes(c) && --depth < 0) return { closed: true, comma };
+    else if (c === "," && depth === 0) comma = true;
+  }
+  return { closed: false, comma };
+}
 
 /** The most places `gapGoals` asks Lean about: each costs an elaboration. */
 const GAP_PLACES = 8;
@@ -111,7 +123,9 @@ const GAP_PLACES = 8;
  * the gap, nearest first:
  *
  * - the gap;
- * - on the gap's line, after each `by`, `=>`, `<;>` and `;` before the gap;
+ * - on the gap's line, after each `by`, `=>`, `<;>` and `;` before the gap,
+ *   unless a bracket opened before it closes between it and the gap (the
+ *   proof it opens is over by then: `f (by simp) <gap>`);
  * - the start of the gap's line (past a bullet);
  * - going up, the start of each line set in no further than any so far: the
  *   first line of the move the gap is in, then the moves that one is in.
@@ -128,7 +142,10 @@ export function gapPlaces(proof: string): Position[] {
     if (!places.some((q) => q.line === p.line && q.character === p.character)) places.push(p);
   };
   const before = lines[gap.line].slice(0, gap.character);
-  for (const opener of [...before.matchAll(/(?:\bby|=>|<;>|;)\s+/g)].reverse()) add({ line: gap.line, character: opener.index + opener[0].length });
+  for (const opener of [...before.matchAll(/(?:\bby|=>|<;>|;)\s+/g)].reverse()) {
+    const character = opener.index + opener[0].length;
+    if (!between(before.slice(character)).closed) add({ line: gap.line, character });
+  }
   let col = Infinity;
   for (let line = gap.line; line >= 0; line--) {
     if (line !== gap.line && idle(lines[line])) continue;
@@ -143,27 +160,33 @@ export function gapPlaces(proof: string): Position[] {
 /** A step that changes nothing but to leave its name among the facts. Not a term: where no step can start, Lean cannot read it. */
 const HERE = "lii_here";
 const MARK = `obtain ${HERE} : True := trivial`;
-/** What stands in the gap: `sorry`, as a step or as a term, that first names the mark. Where the mark is not in reach Lean says so, at the name. */
-const ASK = `(have lii_seen := ${HERE}; sorry)`;
+/** What the small proof inside `ASK` has to prove: a goal no proof has unless the mark is in reach of it. */
+const REACHED = `${HERE} = ${HERE}`;
+/** What stands in the gap: `sorry`, as a step or as a term, after a small proof about the mark. */
+const ASK = `(have lii_seen : ${REACHED} := (by rfl); sorry)`;
 
 /**
  * What the missing step of a fill exercise has to prove: Lean's state at
  * the nearest of `gapPlaces` where a step starts that the gap is in. Lean
  * is asked, a place at a time, with a marking step written at the place and
- * the gap filled by a `sorry` that names the mark:
+ * `ASK` in the gap:
  *
- * - if the mark is among the facts just after the marking step, the step
- *   ran, so a step starts there, and Lean's state at that point is the
- *   state before it. Inside a term the mark does not run (there Lean would
- *   answer with the state the whole move leaves, which shows what the fill
- *   did);
- * - if Lean knows the mark's name at the gap, the gap is in that step or
- *   after it in the same block. A proof inside a term that closed before
- *   the gap (`exact f (by positivity) <gap>`) is a step, and not this one.
+ * 1. if the mark is among the facts just after the marking step, the step
+ *    ran, so a step starts there, and Lean's state at that point is the
+ *    state before it. Inside a term the mark does not run (there Lean would
+ *    answer with the state the whole move leaves, which shows what the fill
+ *    did);
+ * 2. if Lean has the goal `REACHED` inside the gap, it read the gap with
+ *    the mark in reach: the gap is in that step, or after it in the same
+ *    block. A proof inside a term that closed before the gap
+ *    (`exact ⟨by simp, <gap>⟩`) is a step, and not this one.
  *
- * A gap that is a name (`intro <gap>`) cannot be asked the second: when
- * Lean does not know the name even from a mark at the proof's first step,
- * the first alone decides.
+ * Lean does not always read what is in the gap: not where a name goes
+ * (`intro <gap>`, `fun <gap> =>`), and not in `rw [<gap>]`, which gives up
+ * on the `sorry` first. Then it has no such goal even with the mark at the
+ * proof's first step, 2 cannot be asked, and in its place a place on the
+ * gap's line is passed over when a comma outside every bracket lies between
+ * it and the gap.
  *
  * No fill is in what Lean reads, the reference one included, so the state
  * cannot give it away, and it is the same whatever is typed. It is
@@ -171,28 +194,49 @@ const ASK = `(have lii_seen := ${HERE}; sorry)`;
  * content. Empty when no place will do: no state is shown. Nothing is
  * remembered when Lean cannot answer.
  */
-async function gapGoals(lean: LeanServer, exercise: Exercise): Promise<Goal[]> {
+function gapGoals(lean: LeanServer, exercise: Exercise): Promise<Goal[]> {
   const key = JSON.stringify([exercise.statement, exercise.given, exercise.proof]);
   const known = gapStates.get(key);
   if (known) return known;
+  // Kept while it is being found too: the page asks on arrival, and a check sent at once asks again.
+  const finding = findGapGoals(lean, exercise).catch((e: unknown) => {
+    gapStates.delete(key);
+    throw e;
+  });
+  gapStates.set(key, finding);
+  return finding;
+}
+
+async function findGapGoals(lean: LeanServer, exercise: Exercise): Promise<Goal[]> {
   const gap = gapPosition(exercise.proof)!;
   const lines = bodyLines(fillBody(exercise.proof, ASK));
-  const has = (g: Goal) => g.hypotheses.some((h) => h.names.includes(HERE));
-  /** Lean on the proof with the mark at a place: the state there if a step starts there, and whether the gap knows the mark. */
+  /** Lean on the proof with the mark at a place: the state there if a step starts there, and whether the gap is in its reach. */
   const ask = async (place: Position): Promise<{ state: Goal[]; reached: boolean } | null> => {
-    const marked = lines.map((text, i) => (i === place.line ? `${text.slice(0, place.character)}${MARK}; ${text.slice(place.character)}` : text)).join("\n");
+    // At the start of a line the mark gets a line of its own, so every line
+    // after it stays where it was (a `calc` moved along its line would lose
+    // the links under it). Further along a line it goes before what follows,
+    // which a line of its own would cut off from the steps before it.
+    const own = place.character === stepStart(lines[place.line]);
+    const marked = lines
+      .flatMap((text, i) => {
+        if (i !== place.line) return [text];
+        const [head, rest] = [text.slice(0, place.character), text.slice(place.character)];
+        return own ? [head + MARK, " ".repeat(place.character) + rest] : [`${head}${MARK}; ${rest}`];
+      })
+      .join("\n");
     // A proof that steps outside a proof is never handed to Lean (checkBody refuses it too).
     if (escapesIn(marked).length) return null;
     const after = { line: place.line, character: place.character + MARK.length };
-    // Where the mark's name now stands in the gap: the mark, when on the gap's line, moved it along.
-    const name = toSource({ line: gap.line, character: gap.character + ASK.indexOf(HERE) + (place.line === gap.line ? MARK.length + 2 : 0) }, exercise.given);
-    const result = await lean.check("exercise", assemble(exercise.statement, marked, exercise.given), [place, after].map((p) => toSource(p, exercise.given)), true);
-    const [state, left] = [goalsAt(result, 0), goalsAt(result, 1)];
+    // The small proof in the gap, moved a line down or along its line by the mark.
+    const small = ASK.indexOf("rfl");
+    const inside = own ? { line: gap.line + 1, character: gap.character + small } : { line: gap.line, character: gap.character + small + (place.line === gap.line ? MARK.length + 2 : 0) };
+    const result = await lean.check("exercise", assemble(exercise.statement, marked, exercise.given), [place, after, inside].map((p) => toSource(p, exercise.given)), true);
+    const [state, left, within] = [goalsAt(result, 0), goalsAt(result, 1), goalsAt(result, 2)];
+    const has = (g: Goal) => g.hypotheses.some((h) => h.names.includes(HERE));
     if (!state.length || state.some(has) || !left.some(has)) return null;
-    return { state, reached: !result.diagnostics.some((d) => d.severity === "error" && d.start.line === name.line && d.start.character === name.character) };
+    return { state, reached: within.some((g) => g.target === REACHED) };
   };
-  let found: Goal[] = [];
-  /** Whether Lean can say at this gap that the mark is in reach: it does for a mark at the proof's first step. */
+  /** Whether Lean reads this gap at all: it does if the gap is in reach of a mark at the proof's first step. */
   let askable: boolean | undefined;
   for (const place of gapPlaces(exercise.proof)) {
     const at = await ask(place);
@@ -201,12 +245,11 @@ async function gapGoals(lean: LeanServer, exercise: Exercise): Promise<Goal[]> {
       const first = lines.findIndex((text) => !idle(text));
       askable ??= (await ask({ line: first, character: stepStart(lines[first]) }))?.reached ?? false;
       if (askable) continue;
+      if (place.line === gap.line && place.character < gap.character && between(lines[gap.line].slice(place.character, gap.character)).comma) continue;
     }
-    found = at.state;
-    break;
+    return at.state;
   }
-  gapStates.set(key, found);
-  return found;
+  return [];
 }
 
 const refuse = (refusal: string | null): CheckReply => ({ solved: false, goals: [], cursorGoals: null, error: null, diagnostics: [], forbidden: [], refusal });
