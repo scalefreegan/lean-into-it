@@ -58,7 +58,7 @@ exercises:
     mode: typed
     says: If f has derivative 0 at every point from a to b, where a < b, then f b = f a.
     statement: "(f : ℝ → ℝ) (a b : ℝ) (hab : a < b) (hd : ∀ x, a ≤ x → x ≤ b → DerivAt f 0 x) : f b = f a"
-    forbid: [simp, simp_all, simpa, aesop, grind, exact?, apply?, rw?, hint, derivAt_iff, fun_prop, continuity, "*ontinuous*", "*Metric*", "*opolog*", "*tendsto*", "*Tendsto*", "*nhds*", "*eriv*", "*slope*", "*onotone*"]
+    forbid: [simp, simp_all, simpa, aesop, grind, exact?, apply?, rw?, hint, observe, bound, derivAt_iff, fun_prop, continuity, "*ontinuous*", "*Metric*", "*opolog*", "*tendsto*", "*Tendsto*", "*nhds*", "*eriv*", "*slope*", "*onotone*"]
     solution: |
       obtain ⟨c, hac, hcb, hc⟩ := mean_value f (fun _ => 0) hab hd
       have hba : b - a ≠ 0 := by linarith
@@ -69,7 +69,7 @@ exercises:
     mode: typed
     says: If f has derivative f' x at every x, and f' x is always positive, then x < y gives f x < f y.
     statement: "(f f' : ℝ → ℝ) (hd : ∀ x, DerivAt f (f' x) x) (hpos : ∀ x, 0 < f' x) (x y : ℝ) (hxy : x < y) : f x < f y"
-    forbid: [simp, simp_all, simpa, aesop, grind, exact?, apply?, rw?, hint, derivAt_iff, fun_prop, continuity, "*ontinuous*", "*Metric*", "*opolog*", "*tendsto*", "*Tendsto*", "*nhds*", "*eriv*", "*slope*", "*onotone*"]
+    forbid: [simp, simp_all, simpa, aesop, grind, exact?, apply?, rw?, hint, observe, bound, derivAt_iff, fun_prop, continuity, "*ontinuous*", "*Metric*", "*opolog*", "*tendsto*", "*Tendsto*", "*nhds*", "*eriv*", "*slope*", "*onotone*"]
     solution: |
       obtain ⟨c, hxc, hcy, hc⟩ := mean_value f f' hxy (fun t _ _ => hd t)
       have h := hpos c
@@ -81,22 +81,20 @@ exercises:
     says: A proof that f x = 1/x has f 1 < f (−1).
     steps:
       - "Wherever 1/x has a derivative, it is −1/x², which is negative."
-      - "Take a = −1 and b = 1. By the mean value theorem there is c between them with f′(c) = (f(1) − f(−1)) / 2."
-      - "f′(c) is negative, so f(1) − f(−1) is negative."
+      - "Take a = −1 and b = 1. By the mean value theorem there is c between them with f prime of c equal to (f(1) − f(−1)) / 2."
+      - "f prime of c is negative, so f(1) − f(−1) is negative."
       - "So f(1) < f(−1), that is, 1 < −1."
     flaw: 2
-    why: "The theorem needs f continuous on the whole of [−1, 1] and with a derivative inside it. 1/x has neither at 0, which lies between −1 and 1. On [1, 2], or on [−2, −1], the argument is sound and 1/x does decrease there."
+    why: "The theorem needs f continuous on the whole interval from −1 to 1 and with a derivative inside it. 1/x has neither at 0, which lies between −1 and 1. From 1 to 2, or from −2 to −1, the argument is sound and 1/x does decrease there."
 ---
 
 On a long drive, if you covered 120 kilometres in two hours, then at some moment the speedometer read exactly 60. You were not at 60 all the time, but you could not average 60 without passing through it. That is the **mean value theorem**, and it is how the derivative at single points tells you what a function does over a whole stretch.
 
 ## The chord and the tangent
 
-Take a function f on an interval from a to b. The **chord** is the straight line from (a, f a) to (b, f b). Its slope is the average rate of change,
+Take a function f on an interval from a to b. The **chord** is the straight line from (a, f a) to (b, f b). Its slope is the average rate of change: (f b − f a) divided by (b − a).
 
-(f b − f a) divided by (b − a).
-
-The theorem says that somewhere strictly between a and b, at some point c, the tangent has exactly that slope: f prime of c equals the slope of the chord. Slide the chord up or down without turning it, and at the last moment it touches the curve, it touches at such a c.
+The theorem says that somewhere strictly between a and b, at some point c, the tangent has exactly that slope: f prime of c equals the slope of the chord. Slide the chord towards the curve without turning it (down, for x²); the last point it touches is such a c.
 
 ```widget
 type: plot
@@ -104,6 +102,7 @@ functions: ["x^2", "2*x", "2*x - 1"]
 x: [-0.5, 2.5]
 y: [-1, 5]
 trace: 1
+domain: [0, 2]
 caption: "x² from 0 to 2. The chord, 2x, has slope 2. At c = 1 the tangent, 2x − 1, has slope 2 too: it is the chord, moved down."
 ```
 
@@ -121,22 +120,25 @@ example (f f' : ℝ → ℝ) {a b : ℝ} (hab : a < b)
 
 (The last line says that Mathlib's theorem proves this statement, so Lean checks that the statement above is the one Mathlib has.)
 
-It has three hypotheses, and each one is needed.
-
-- `hab`{say: h a b}: a < b, so the interval has some length and b − a is not 0.
-- `hfc`{say: h f c}: f is continuous on the closed interval `Set.Icc a b`{say: set I c c, a, b}, the x with a ≤ x ≤ b. Without it f could jump at an end: f x = x on [0, 1), with f 1 = 0, has slope 1 everywhere inside and a chord of slope 0.
-- `hff'`{say: h f f prime}: f has a derivative, `f' x`{say: f prime x}, at every x of the open interval `Set.Ioo a b`{say: set I o o, a, b}, the x with a < x < b. `HasDerivAt`{say: has deriv at} is Mathlib's derivative. Nothing is asked at the ends themselves.
+Before the hypotheses are explained, read the last one for yourself.
 
 ```exercise
 id: open-or-closed
 ```
 
-Drop the derivative and the conclusion can fail. |x| on [−1, 1] is continuous, and its chord, from (−1, 1) to (1, 1), has slope 0. But the slope of |x| is −1 to the left of 0, 1 to the right, and at 0 there is none. No tangent is level.
+The theorem has three hypotheses, and each one is needed.
+
+- `hab`{say: h a b}: a < b, so the interval has some length and b − a is not 0.
+- `hfc`{say: h f c}: f is continuous on the closed interval `Set.Icc a b`{say: set I c c, a, b}, the x with a ≤ x ≤ b. Without it f could jump at an end: f x = x for x from 0 up to but not including 1, with f 1 = 0, has slope 1 everywhere inside and a chord of slope 0.
+- `hff'`{say: h f f prime}: f has a derivative, `f' x`{say: f prime x}, at every x of the open interval `Set.Ioo a b`{say: set I o o, a, b}, the x with a < x < b. `HasDerivAt`{say: has deriv at} is Mathlib's derivative. Nothing is asked at the ends themselves.
+
+Drop the derivative and the conclusion can fail. |x| on the interval from −1 to 1 is continuous, and its chord, from (−1, 1) to (1, 1), has slope 0. But the slope of |x| is −1 to the left of 0, 1 to the right, and at 0 there is none. No tangent is level.
 
 ```widget
 type: plot
 functions: ["|x|", "1"]
 x: [-1.5, 1.5]
+domain: [-1, 1]
 y: [-0.5, 2]
 trace: 0.5
 caption: "|x| from −1 to 1, and its chord at height 1. The corner at 0 has no tangent, and no other point has slope 0."
@@ -147,19 +149,19 @@ caption: "|x| from −1 to 1, and its chord at height 1. The corner at 0 has no 
 The lessons write derivatives as `DerivAt`{say: deriv at}, from *The derivative*. The lesson's definitions carry two things that connect it to Mathlib:
 
 - `derivAt_iff`{say: deriv at iff}, which says `DerivAt` and Mathlib's `HasDerivAt` mean the same, so that Mathlib's theorems apply.
-- `mean_value`{say: mean value}, the theorem restated with `DerivAt`: if a < b and f has derivative f′ x at every x from a to b, then some c with a < c < b has f′ c = (f b − f a)/(b − a). Asking for the derivative on the closed interval, ends included, is a little more than Mathlib needs, and it gives continuity there for free (a function with a derivative is continuous, *The derivative*).
+- `mean_value`{say: mean value}, the theorem restated with `DerivAt`: if a < b and f has derivative f prime x at every x from a to b, then some c with a < c < b has f prime c = (f b − f a) divided by (b − a). Asking for the derivative on the closed interval, ends included, is a little more than Mathlib needs, and it gives continuity there for free (a function with a derivative is continuous, *The derivative*).
 
 `mean_value f f' hab hd`{say: mean value, f, f prime, h a b, h d} gives the c, and `obtain`{say: obtain} takes it apart into c, the two inequalities, and the equation.
 
 ## Derivative zero: constant
 
-If f has derivative 0 everywhere from a to b, then f b = f a. Apply the theorem with f′ the function that is always 0, `fun _ => 0`{say: fun blank to 0}. Predict what you are handed.
+If f has derivative 0 everywhere from a to b, then f b = f a. Apply the theorem with f prime the function that is always 0, `fun _ => 0`{say: fun blank to 0}. Predict what you are handed.
 
 ```exercise
 id: after-mean-value
 ```
 
-So 0 = (f b − f a)/(b − a). Multiply out: `eq_div_iff`{say: eq div iff} turns a = b/c into a · c = b, given c ≠ 0, which is where a < b is used. Then `linarith`.
+So 0 = (f b − f a) divided by (b − a). Multiply out: `eq_div_iff`{say: eq div iff} turns a = b divided by c into a · c = b, given c ≠ 0, which is where a < b is used: prove b − a ≠ 0 with `have` and `linarith`{say: linarith}. Then `linarith`{say: linarith}.
 
 ```exercise
 id: zero-derivative
@@ -167,20 +169,20 @@ id: zero-derivative
 
 ## Derivative positive: increasing
 
-If f′ x > 0 everywhere, then f is **increasing**: x < y gives f x < f y. Take x < y. The theorem gives c between them with f′ c = (f y − f x)/(y − x). That is positive, and y − x is positive, so f y − f x is positive.
+If f prime x > 0 everywhere, then f is **increasing**: x < y gives f x < f y. Take x < y. The theorem gives c between them with f prime c = (f y − f x) divided by (y − x). That is positive, and y − x is positive, so f y − f x is positive.
 
 ```widget
 type: informal-formal
 exercise: positive-derivative
 steps:
-  - "1: By the mean value theorem on [x, y], some c between them has f′ c = (f y − f x)/(y − x)."
-  - "2: f′ c is positive."
-  - "3: So (f y − f x)/(y − x) is positive, and since y − x is positive, f y − f x is positive."
+  - "1: By the mean value theorem from x to y, some c between them has f prime c = (f y − f x) divided by (y − x)."
+  - "2: f prime c is positive."
+  - "3: So (f y − f x) divided by (y − x) is positive, and since y − x is positive, f y − f x is positive."
   - "4: That is, f x < f y."
 caption: "The words say y − x is positive without a reason; in Lean that is by linarith, from x < y."
 ```
 
-In Lean, `rw [hc, lt_div_iff₀ (by linarith)] at h`{say: rewrite h c, then l t div iff, by linarith, at h} rewrites the fact 0 < f′ c into 0 < (f y − f x)/(y − x), then into 0 · (y − x) < f y − f x, as in *Epsilon and delta*. Library theorems that already say "positive derivative means increasing" are switched off, and so is `derivAt_iff`: use `mean_value`.
+In Lean, `rw [hc, lt_div_iff₀ (by linarith)] at h`{say: rewrite h c, then l t div iff zero, by linarith, at h} rewrites the fact 0 < f prime c into 0 < (f y − f x) divided by (y − x), then into 0 · (y − x) < f y − f x, as in *Epsilon and delta*. Library theorems that already say "positive derivative means increasing" are switched off, and so is `derivAt_iff`: use `mean_value`.
 
 ```exercise
 id: positive-derivative
@@ -196,7 +198,7 @@ id: one-over-x
 
 ## What you used
 
-- The mean value theorem: if f is continuous on [a, b] and has a derivative inside it, some c strictly between a and b has f′ c equal to the slope of the chord, (f b − f a)/(b − a).
+- The mean value theorem: if f is continuous on the closed interval from a to b and has a derivative inside it, some c strictly between a and b has f prime c equal to the slope of the chord, (f b − f a) divided by (b − a).
 - It is taken from Mathlib, `exists_hasDerivAt_eq_slope`, because its proof needs a continuous function on a closed interval to reach its maximum, which rests on the completeness of the real numbers.
 - Derivative 0 on an interval makes a function constant there; a positive derivative makes it increasing. Each is one use of the theorem and some algebra.
-- The hypotheses matter: |x| on [−1, 1] and 1/x on [−1, 1] break the conclusion where a derivative is missing.
+- The hypotheses matter: |x| and 1 divided by x, on the interval from −1 to 1, break the conclusion where a derivative is missing.
