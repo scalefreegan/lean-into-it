@@ -979,6 +979,17 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   `given` proves from `Real.exists_isLUB`. Completeness is stated with
   that name, and why the rationals lack it (the decimals of √2).
   Widgets: two `sequence-limit`, n/(n + 1) and (1 + 1/n)ⁿ.
+- "Limits in Mathlib" (`lii-0lv.1.8`, `lean-5-tendsto`): eight
+  exercises. `Metric.tendsto_atTop` opens the library's spelling
+  (predict); the bridge `TendsTo a L ↔ Filter.Tendsto a Filter.atTop
+  (nhds L)`, by that rewrite and `rfl`; three of the level's results in
+  a line each over the bridge (`tendsto_one_div_add_atTop_nhds_zero_nat`,
+  `tendsto_nhds_unique`, `tendsto_of_tendsto_of_tendsto_of_le_of_le`),
+  each held by `theorems` to its library name and the instances it
+  reports; a match of the level's sentences with the library's
+  statements; `Filter.eventually_atTop` (predict); and `filter_upwards`
+  combining two eventual facts. Widgets: two `proof-state`, a squeeze
+  state before and after the bridge.
 - A fill exercise no longer shows its answer beside the proof (`lii-u2i`).
   For a gap inside a move with no move within it (`use <gap>`,
   `obtain ⟨N, hN⟩ := exists_nat_gt (<gap>)`) Lean's state at the gap is the
@@ -1029,7 +1040,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-30 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
+29 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1037,7 +1048,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.1.8` | Limits in Mathlib (`lean-5-tendsto`) | 2 | `.1.3` |
 | `lii-0lv.1.9` | Level 5 moves (specialize, choose, filter_upwards), and the level opened | 2 | the lessons above |
 
 ### Level 6: Continuity, derivatives, integrals (epic `lii-0lv.2`)
