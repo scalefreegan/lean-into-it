@@ -1078,7 +1078,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-28 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+29 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1093,6 +1093,7 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
+| `lii-0lv.2.10` | Epsilon and delta: shut a library route through Mathlib's limits, if one is open | 2 | |
 | `lii-0lv.2.3` | The derivative (`math-6-derivative`) | 2 | `.2.1` |
 | `lii-0lv.2.4` | The rules, proved (`math-6-rules`) | 2 | `.2.3`, `.1.5` |
 | `lii-0lv.2.5` | The mean value theorem (`math-6-mean-value`) | 2 | `.2.2`, `.2.3` |
