@@ -1008,6 +1008,17 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   a goal that is not an "eventually". A `rify` with nothing to do and a
   `choose` without `using` are reported under other tactics' names
   (`lii-0lv.1.10`).
+- "Epsilon and delta" (`lii-0lv.2.1`, `math-6-epsilon-delta`), the first
+  Level 6 lesson (the level stays an outline until `lii-0lv.2.9`): the
+  lesson's own `LimAt` in `given` (the text is recorded on the epic
+  `lii-0lv.2`), and h(x) = (x² − 1)/(x − 1) for a function with a hole.
+  Eight exercises: a match of four statements about h, one of them ε-N;
+  `use ε / 3` leaves "δ > 0 and the rest" (predict); 3x + 1 at 2 with
+  δ = ε/3; a constant function; Lean's value of h at 1 is 0 (true or
+  false); the limit at the hole, with `abs_pos`; a flaw where δ is chosen
+  from x; and x² at a, where the learner fills the second condition of
+  `min 1 (ε / (2 * |a| + 1))`. Widgets: two `epsilon-delta`, x² at 2 and
+  the hole, each captioned as sampling.
 - A fill exercise no longer shows its answer beside the proof (`lii-u2i`).
   For a gap inside a move with no move within it (`use <gap>`,
   `obtain ⟨N, hN⟩ := exists_nat_gt (<gap>)`) Lean's state at the gap is the
@@ -1058,7 +1069,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-30 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+29 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1073,7 +1084,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.2.1` | Epsilon and delta (`math-6-epsilon-delta`) | 2 | `.1.3` |
 | `lii-0lv.2.2` | Continuity (`math-6-continuity`) | 2 | `.2.1` |
 | `lii-0lv.2.3` | The derivative (`math-6-derivative`) | 2 | `.2.1` |
 | `lii-0lv.2.4` | The rules, proved (`math-6-rules`) | 2 | `.2.3`, `.1.5` |
