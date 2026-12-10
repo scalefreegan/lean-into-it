@@ -204,7 +204,7 @@ In Lean, `have h := lim_add hf hg`{say: have h, from lim add h f h g} gives the 
 id: after-congr
 ```
 
-Take x and the fact x ≠ a with `intro x hx`{say: intro x, h x}. What is left is an equation of fractions over the same x − a, and `ring` proves it. It needs no x − a ≠ 0: nothing is cancelled. You can restate the goal with `show` first, as in *The derivative*, to see it written out, but `ring` does not need it.
+Take x and the fact x ≠ a with `intro x hx`{say: intro x, h x}. What is left is an equation of fractions over the same x − a, and `ring` proves it. It does not need to know that x − a is not 0: nothing is cancelled. You can restate the goal with `show` first, as in *The derivative*, to see it written out, but `ring` does not need it.
 
 ```exercise
 id: sum-rule
