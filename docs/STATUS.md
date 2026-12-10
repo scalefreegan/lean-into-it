@@ -958,6 +958,50 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   N(k) for every band 1/(k + 1). Widgets: three `sequence-limit`, two
   sequences and their sum. The constant multiple is not proved in Lean,
   and the product law is a fill, not typed.
+- A fill exercise no longer shows its answer beside the proof (`lii-u2i`).
+  For a gap inside a move with no move within it (`use <gap>`,
+  `obtain ⟨N, hN⟩ := exists_nat_gt (<gap>)`) Lean's state at the gap is the
+  one the move leaves, and with the reference fill in place the "At the
+  gap" panel showed the answer: `find-n` in "Epsilon and N" showed 10 and
+  `which-n` in "Proving a limit" showed 2 / ε; `choose-split` and
+  `either-way` showed the cases their fills make. Now the reference
+  fill is never in what the state is read from. `gapPlaces`
+  (`web/server/check.ts`) lists where a step might start, nearest
+  first: the gap, after each `by`, `=>`, `<;>` and `;` before it on its
+  line, the start of its line, the start of each line above set in no
+  further (eight at most; none where a bracket open at the place closes
+  before the gap). `gapGoals` gives Lean the proof with a marking step
+  (`obtain lii_here : True := trivial`) written at a place and, in the
+  gap, a `sorry` behind a small proof of `lii_here = lii_here`. If the
+  mark is among the facts just after the marking step, a step starts
+  there; if Lean has the goal `lii_here = lii_here` inside the gap, the
+  gap is in that step or after it in the same block (a proof inside a
+  term that closed before the gap, as in `exact ⟨by simp, <gap>⟩`, is a
+  step the gap is not in). The first place that passes both gives the
+  state shown, for the empty gap and beside every fill. Inside a term
+  the marking step does not run, so the state a move leaves (the next
+  goal, or the fill's effect) is never shown. One elaboration per place
+  tried on an exercise's first view (one more when a place fails the
+  second test), remembered after. A fill refused without Lean (brackets, not
+  one of the choices) still does not ask Lean. Where no place will do
+  the panel says there is nothing to show; when Lean cannot answer an
+  empty gap, the check fails as any check does, and is tried again on
+  the next. A test holds the nine fill exercises of the lessons to the
+  states read off their proofs. Eight independent reviews shaped this (the eighth approved it);
+  the first three versions compared states and each showed a wrong
+  goal in some layout. What it rests on: where Lean does not read the
+  gap (a name, as in `intro <gap>` or `h.<gap>`; `rw [<gap>]`) the
+  second test cannot be asked, and in its place a place inside a
+  bracket is passed over when a comma lies between it and the gap,
+  which a term-mode `match` arm would get past; a place passed over
+  can give way to an earlier step of the same block, whose state lacks
+  what the steps between added; a move whose later line is set in no
+  further than its first, with a step of the same block between them
+  in the layout, could get that step's state; `conv` steps
+  are not found (the mark is not a `conv` step) and the step around
+  them is used; a proof that Lean cannot finish in time with `sorry`
+  in the gap fails the check of its empty gap, shows no state beside a
+  fill, and costs the time limit on each view.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
@@ -965,7 +1009,7 @@ in the repo (`lii-2zf.5`).
 ## Remaining
 
 32 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
-2026-12-06. One bug outside the epic is listed last. "Needs" lists beads that must land first. Each level's lessons are
+2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
 ### Level 5: Sequences and limits (epic `lii-0lv.1`)
@@ -1019,9 +1063,3 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-0lv.4.5` | Automation and AI provers (`lean-8-automation`) | 2 |  |
 | `lii-0lv.4.6` | What a formal proof establishes (`logic-8-trust`) | 2 |  |
 | `lii-0lv.4.7` | Level 8 moves (apply?, aesop), and the level opened | 2 | the lessons above, `.3.12` |
-
-### Bugs
-
-| Bead | Title | P | Needs |
-|---|---|---|---|
-| `lii-u2i` | Fill exercise: the "At the gap" panel shows the answer when the gap is inside a term (seen on `math-5-limit-proofs` `which-n`) | 1 |  |
