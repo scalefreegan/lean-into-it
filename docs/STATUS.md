@@ -1028,6 +1028,16 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   product law is in prose. `step` is given with its values as theorems
   (`if_pos` is deprecated in this Mathlib). Widgets: a `plot` of x²/4 and
   the step, and `epsilon-delta` on the step at 0.
+- Library routes shut in Level 5 and 6 (`lii-0lv.2.10`): in "Epsilon and
+  delta" a learner could prove the Tendsto form with Mathlib and turn it
+  back into `LimAt` (the constant exercise was accepted that way in the
+  judge). Its three proofs now forbid `fun_prop`, `continuity`,
+  `"*ontinuous*"` (which also catches the instances the library's limit
+  lemmas need), `"*Metric*"`, `"*dist_*"`, `"*edist*"`, `"*nndist*"`,
+  `"*tendsto*"`, `"*Tendsto*"` and `"*nhds*"`, as "Continuity" does. In
+  5-04 and 5-05, `"*dist*"` refused honest algebra such as
+  `mul_sub_left_distrib`; it is now `"*dist_*"`, `"*edist*"`, `"*nndist*"`.
+  Every reference solution of the three lessons passes in the judge.
 - A fill exercise no longer shows its answer beside the proof (`lii-u2i`).
   For a gap inside a move with no move within it (`use <gap>`,
   `obtain ⟨N, hN⟩ := exists_nat_gt (<gap>)`) Lean's state at the gap is the
@@ -1078,7 +1088,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-29 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+28 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1093,7 +1103,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.2.10` | Epsilon and delta: shut a library route through Mathlib's limits, if one is open | 2 | |
 | `lii-0lv.2.3` | The derivative (`math-6-derivative`) | 2 | `.2.1` |
 | `lii-0lv.2.4` | The rules, proved (`math-6-rules`) | 2 | `.2.3`, `.1.5` |
 | `lii-0lv.2.5` | The mean value theorem (`math-6-mean-value`) | 2 | `.2.2`, `.2.3` |
