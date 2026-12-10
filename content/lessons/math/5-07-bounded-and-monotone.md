@@ -15,7 +15,7 @@ exercises:
     mode: typed
     says: If each term of a is at most the next, then the term at place N is at most the term k places further on.
     statement: "(a : ℕ → ℝ) (h : ∀ n, a n ≤ a (n + 1)) (N k : ℕ) : a N ≤ a (N + k)"
-    forbid: [grind, aesop, bound, exact?, apply?, rw?, hint, "*monotone*", "*Monotone*", "*mono*"]
+    forbid: [grind, aesop, bound, exact?, apply?, rw?, hint, "*monotone*", "*Monotone*", "*mono*", "*rel_of_forall_rel_succ*"]
     solution: |
       induction k with
       | zero => rw [add_zero]
@@ -32,16 +32,27 @@ exercises:
       - Every number that is at least L is an upper bound of a.
       - Every term of a is at most every upper bound of a.
     solution: L is at most every upper bound of a.
-    why: "Read it from the left. For every B: if B is an upper bound of a (every term is at most B), then L ≤ B. So no upper bound is below L. It does not say that L is an upper bound itself; that is a separate fact, and the least upper bound has both."
+    why: "Read it from the left. For every B: if B is an upper bound of a (every term is at most B), then L ≤ B. So no upper bound is below L. It does not say that L is an upper bound itself; that is a separate fact, and the least upper bound has both. The last choice is true of any sequence, and says nothing about L."
+  - id: after-push
+    kind: predict
+    title: Push the not inwards
+    says: No term of a is above L − ε. Say that without "not".
+    statement: "(a : ℕ → ℝ) (L ε : ℝ) (hno : ¬∃ N, L - ε < a N) : ∀ N, a N ≤ L - ε"
+    move: push Not at hno
+    options:
+      - "a : ℕ → ℝ\nL ε : ℝ\nhno : ∀ (N : ℕ), a N ≤ L - ε\n⊢ ∀ (N : ℕ), a N ≤ L - ε"
+      - "a : ℕ → ℝ\nL ε : ℝ\nhno : ∃ N, a N ≤ L - ε\n⊢ ∀ (N : ℕ), a N ≤ L - ε"
+      - "a : ℕ → ℝ\nL ε : ℝ\nhno : ∀ (N : ℕ), a N < L - ε\n⊢ ∀ (N : ℕ), a N ≤ L - ε"
+    solution: "a : ℕ → ℝ\nL ε : ℝ\nhno : ∀ (N : ℕ), a N ≤ L - ε\n⊢ ∀ (N : ℕ), a N ≤ L - ε"
   - id: not-a-bound
     title: Anything lower is not a bound
     mode: typed
     says: If L is at most every upper bound of a, and ε is positive, then some term of a is above L − ε.
     statement: "(a : ℕ → ℝ) (L ε : ℝ) (hleast : ∀ B, (∀ n, a n ≤ B) → L ≤ B) (hε : 0 < ε) : ∃ N, L - ε < a N"
-    forbid: [grind, aesop, bound, exact?, apply?, hint, "*lub*", "*LUB*", "*sSup*", "*ciSup*"]
+    forbid: [grind, aesop, bound, polyrith, exact?, apply?, rw?, hint, "*lub*", "*LUB*", "*sSup*", "*ciSup*"]
     solution: |
       by_contra hno
-      push_neg at hno
+      push Not at hno
       have h := hleast (L - ε) hno
       linarith
   - id: converges
@@ -65,7 +76,7 @@ exercises:
       theorem not_a_bound (a : ℕ → ℝ) (L ε : ℝ) (hleast : ∀ B, (∀ n, a n ≤ B) → L ≤ B)
           (hε : 0 < ε) : ∃ N, L - ε < a N := by
         by_contra hno
-        push_neg at hno
+        push Not at hno
         have h := hleast (L - ε) hno
         linarith
     forbid: [grind, aesop, bound, polyrith, exact?, apply?, rw?, hint, "*dist*", "*tendsto*", "*Tendsto*", "*monotone*", "*Monotone*", "*lub*", "*LUB*", "*sSup*", "*ciSup*"]
@@ -85,7 +96,7 @@ exercises:
     title: Where it breaks
     says: A proof that every sequence with an upper bound has a limit.
     steps:
-      - "Let a be a sequence with an upper bound, and let L be its least upper bound. Let ε > 0."
+      - "Let a be a sequence with an upper bound. It has a least upper bound (the next section says why); call it L. Let ε > 0."
       - "L − ε is less than L, so it is not an upper bound: some term a N is above L − ε."
       - "Every term from place N on is at least a N, so it is above L − ε too."
       - "Every term is at most L. So from N on the terms are within ε of L, and a tends to L."
@@ -112,7 +123,7 @@ exercises:
       theorem not_a_bound (a : ℕ → ℝ) (L ε : ℝ) (hleast : ∀ B, (∀ n, a n ≤ B) → L ≤ B)
           (hε : 0 < ε) : ∃ N, L - ε < a N := by
         by_contra hno
-        push_neg at hno
+        push Not at hno
         have h := hleast (L - ε) hno
         linarith
       theorem converges (a : ℕ → ℝ) (L : ℝ) (h : ∀ n, a n ≤ a (n + 1)) (hub : ∀ n, a n ≤ L)
@@ -175,18 +186,18 @@ count: 60
 caption: "(1 + 1/n)ⁿ also climbs, and stays below 3."
 ```
 
-Its terms are 2, 2.25, 2.37, 2.44, and they rise for ever without reaching 3. The theorem says they have a limit. It is a number you have not met in this course, about 2.718, and it is called e. The theorem gives you that number before you know anything else about it.
+Its terms are 2, 2.25, 2.37, 2.44, and they rise for ever without reaching 3 (neither is proved here). The theorem says they then have a limit. It is a number you have not met in this course, about 2.718, and it is called e. The theorem gives you that number before you know anything else about it.
 
 ## Increasing
 
-A sequence a is **increasing** if each term is at most the next: a n ≤ a (n + 1) for every n. (Equal is allowed, so a sequence that stays level for a while still counts.)
+A sequence a is **increasing** if each term is at most the next: a n ≤ a (n + 1) for every n. (Equal is allowed, so a sequence that stays level for a while still counts.) A sequence that is increasing, or decreasing, is called **monotone**. This lesson does the increasing case; a decreasing sequence with a lower bound goes the same way.
 
 That is a statement about neighbours. What the proof will need is a statement about terms far apart: if n is past N, then a N ≤ a n. It is obvious, and it still has to be proved, because "and so on" is not a proof. The tool for "and so on" is induction, from *Induction*.
 
 Say it as: a N ≤ a (N + k), for every k. Do induction on k.
 
 - When k is 0, the goal is a N ≤ a (N + 0). Rewriting with `add_zero`{say: add zero} turns N + 0 into N, and `rw` closes a goal that says a number is at most itself.
-- For k + 1, you have `ih`{say: i h}: a N ≤ a (N + k), and the goal is a N ≤ a (N + (k + 1)). Lean treats N + (k + 1) and N + k + 1 as the same, so a `calc` of two links does it: from a N to a (N + k) by `ih`, and one step more by `h (N + k)`{say: h at N plus k}.
+- For k + 1, you have `ih`{say: i h}: a N ≤ a (N + k), and the goal is a N ≤ a (N + (k + 1)). Lean treats N + (k + 1) and N + k + 1 as the same, so a `calc` of two links does it: from a N to a (N + k) by `ih`, and one step more by `h (N + k)`{say: h at N plus k}. (Write the `calc`; `linarith` does not see the two ways of writing the place as the same, and gets nowhere here.)
 
 ```exercise
 id: many-steps
@@ -211,7 +222,15 @@ id: least
 
 Here is how that fact gets used. Take any ε > 0. The number L − ε is below L, so it cannot be an upper bound. And "not an upper bound" means some term is above it.
 
-To prove it in Lean, argue by contradiction, as in *Not, and contradiction*. Suppose no term is above L − ε. `by_contra hno`{say: by contra, h no} takes that as a fact, and `push_neg at hno`{say: push neg at h no} turns "there is no N with L − ε < a N" into "for every N, a N ≤ L − ε". That says L − ε is an upper bound. So `hleast` applies to it: `have h := hleast (L - ε) hno`{say: have h, h least at L minus epsilon and h no} gives L ≤ L − ε, which is absurd when ε is positive, and `linarith` says so.
+To prove it in Lean, argue by contradiction, as in *Not, and contradiction*. Suppose no term is above L − ε. `by_contra hno`{say: by contra, h no} takes that as a fact, and the fact starts with "not": there is no N with L − ε < a N.
+
+A "not" in front of "there is" is hard to use. The move `push Not at hno`{say: push not at h no} is new: it pushes the "not" inwards as far as it will go, through "there is", through "for every" and through < and ≤, changing each one as it passes.
+
+```exercise
+id: after-push
+```
+
+"There is no N with …" became "for every N, not …", and "not less than" became "at least". What the fact says now is that L − ε is an upper bound. So `hleast`{say: h least} applies to it: give it the number and the fact, with `have`, and you have something absurd when ε is positive, which `linarith` will say.
 
 ```exercise
 id: not-a-bound
@@ -259,7 +278,7 @@ It does not follow from the rules of arithmetic and order. It is a separate prop
 
 *The real numbers* listed the rules everything about the reals is proved from, and left this one for Level 5: the rule that says there are no gaps. The algebra never needed it. In Lean's library it is the theorem `Real.exists_isLUB`{say: real dot exists is L U B}.
 
-The rational numbers do not have this property. Take the decimals of √2, cut off one place later each time: 1, 1.4, 1.41, 1.414, and on. Every term is a rational number, the sequence is increasing, and 2 is an upper bound. Among the real numbers its least upper bound is √2. But √2 is not rational (the proof is among the Famous Proofs), and no rational number can take its place: any rational upper bound is above √2, and there is always a smaller rational one between. So in a world with only the rationals this sequence climbs under a ceiling and has no limit to go to. The real numbers are the rationals with those gaps filled, and completeness is the statement that no gaps are left.
+The rational numbers do not have this property. The rationals obey every rule of arithmetic and order, and still fail this one. Take the decimals of √2, cut off one place later each time: 1, 1.4, 1.41, 1.414, and on. Every term is a rational number, the sequence is increasing, and 2 is an upper bound. Among the real numbers its least upper bound is √2. But √2 is not rational (the proof is among the Famous Proofs), and no rational number can take its place: any rational upper bound is above √2, and there is always a smaller rational one between it and √2. So in a world with only the rationals this sequence climbs under a ceiling and has no limit to go to. The real numbers are the rationals with those gaps filled, and completeness is the statement that no gaps are left.
 
 The library states completeness for sets, and a sequence is not a set, so here it is in the form this lesson uses, given to you as `least_upper_bound`{say: least upper bound}: if every term of a is at most B, there is an L that is an upper bound of a and at most every upper bound of a.
 
@@ -269,12 +288,12 @@ With that, the theorem at the top of the lesson is three lines. The fact from `l
 id: a-limit-exists
 ```
 
-You have proved that a limit exists without ever writing it down. Nothing in the proof says what L is, and for the second sequence in the pictures above there is no simpler way to say it.
+You have proved that a limit exists without ever writing it down. Nothing in the proof says what L is. For the second sequence in the pictures above, this limit is how the number e is usually defined.
 
 ## What you used
 
 - A sequence is increasing if a n ≤ a (n + 1) for every n. Induction turns that into a N ≤ a n for every n ≥ N.
 - The least upper bound L of a: every term is at most L, and L is at most every upper bound.
-- For any ε > 0, L − ε is not an upper bound, so some term is above it. That is the N.
+- For any ε > 0, L − ε is not an upper bound, so some term is above it. That is the N. `push Not at hno`{say: push not at h no} turns "there is no N with …" into "for every N, not …".
 - An increasing sequence with an upper bound tends to its least upper bound.
 - Completeness: a non-empty set of reals with an upper bound has a least upper bound. The library's name is `Real.exists_isLUB`{say: real dot exists is L U B}. The rationals do not have it.

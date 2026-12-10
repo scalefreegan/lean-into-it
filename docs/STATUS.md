@@ -968,10 +968,11 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   `neg_one_over` carried there with their proofs); and the theorem
   with its bounds holding only from a place M on. Widget: `plot`, sin
   x / x between 1/x and −1/x.
-- "Bounded and monotone" (`lii-0lv.1.7`, `math-5-monotone`): six
+- "Bounded and monotone" (`lii-0lv.1.7`, `math-5-monotone`): seven
   exercises. One step to many by induction (`many-steps`); a read of
-  "at most every upper bound"; L − ε is not a bound, by contradiction
-  (`not-a-bound`); an increasing sequence tends to its least upper
+  "at most every upper bound"; `push Not at h`, first taught here
+  (predict; Mathlib's `push_neg` is deprecated and warns); L − ε is
+  not a bound, by contradiction (`not-a-bound`); an increasing sequence tends to its least upper
   bound, the bound given as two plain hypotheses (`converges`); a flaw
   (the same proof without "increasing"); and a limit that exists
   without being named, from `least_upper_bound`, which the exercise's
