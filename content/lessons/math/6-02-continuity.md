@@ -24,7 +24,7 @@ exercises:
     mode: typed
     says: If f is continuous at a, then f x tends to f a as x tends to a.
     statement: "(f : ℝ → ℝ) (a : ℝ) (hf : ContAt f a) : LimAt f a (f a)"
-    forbid: [simp, simp_all, simpa, aesop, grind, tauto, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist*"]
+    forbid: [simp, simp_all, simpa, aesop, grind, tauto, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*"]
     solution: |
       intro ε hε
       obtain ⟨δ, hδ, h⟩ := hf ε hε
@@ -38,7 +38,7 @@ exercises:
     mode: typed
     says: The function 2x + 5 is continuous at every point a.
     statement: "(a : ℝ) : ContAt (fun x => 2 * x + 5) a"
-    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist*"]
+    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*"]
     solution: |
       intro ε hε
       use ε / 2
@@ -54,7 +54,7 @@ exercises:
     mode: typed
     says: If f and g are continuous at a, so is the function whose value at x is f x + g x.
     statement: "(f g : ℝ → ℝ) (a : ℝ) (hf : ContAt f a) (hg : ContAt g a) : ContAt (fun x => f x + g x) a"
-    forbid: [simp, simp_all, simpa, aesop, grind, bound, polyrith, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist*"]
+    forbid: [simp, simp_all, simpa, aesop, grind, bound, polyrith, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*"]
     solution: |
       intro ε hε
       specialize hf (ε / 2) (by linarith)
@@ -107,7 +107,7 @@ exercises:
     mode: typed
     says: The step function, 0 to the left of 0 and 1 from 0 on, is not continuous at 0.
     statement: ": ¬ ContAt step 0"
-    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist*"]
+    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*"]
     solution: |
       intro h
       obtain ⟨δ, hδ, hstep⟩ := h (1 / 2) (by norm_num)
@@ -156,7 +156,7 @@ which is less than ε when |x − a| is less than ε divided by 2. The proof is 
 id: linear
 ```
 
-Proving every function continuous this way would be slow, and nobody does. What makes continuity useful is that it is kept by the ways functions are built: add two continuous functions, multiply them, put one inside the other, and the result is continuous. From two functions proved by hand, the constants and x itself, every polynomial follows.
+Proving every function continuous this way would be slow, and nobody does. What makes continuity useful is that it is kept by the ways functions are built: add two continuous functions, multiply them, put one inside the other, and the result is continuous. From two functions anyone can check from the definition, the constants and x itself, the sum and product laws build every polynomial.
 
 ## Sums
 
@@ -166,24 +166,22 @@ Suppose f and g are continuous at a. Then f + g is, by the argument of *Sums and
 - Take the smaller of the two, `min δ₁ δ₂`{say: min of delta 1 and delta 2}. Within it, both answers hold.
 - Then |(f x + g x) − (f a + g a)| ≤ |f x − f a| + |g x − g a|, which is less than ε/2 + ε/2.
 
-In Lean, where the sum proof used `max N K` and `le_of_max_le_left`, this one uses `min δ₁ δ₂`{say: min of delta 1 and delta 2} and `min_le_left`{say: min l e left}: if |x − a| is less than the minimum, it is less than `δ₁`{say: delta 1}, by `lt_of_lt_of_le hx (min_le_left δ₁ δ₂)`{say: l t of l t of l e, h x, min l e left}. The rest is the same chain, with `abs_add_le`{say: abs add l e}.
+In Lean, where the sum proof used `max N K`{say: max of N and K} and `le_of_max_le_left`{say: l e of max l e left}, this one uses `min δ₁ δ₂`{say: min of delta 1 and delta 2} and `min_le_left`{say: min l e left}: if |x − a| is less than the minimum, it is less than `δ₁`{say: delta 1}, by `lt_of_lt_of_le hx (min_le_left δ₁ δ₂)`{say: l t of l t of l e, h x, min l e left}. The rest is the same chain, with `abs_add_le`{say: abs add l e}.
 
 ```exercise
 id: sum
 ```
 
-The product works the same way with more bookkeeping, exactly as the product of limits did: near a, g x stays within 1 of g a (ask g for ε = 1, as the bound did for sequences), so |g x| is less than |g a| + 1, and
+The product works the same way with more bookkeeping, as the product of limits did: near a, g x stays within 1 of g a (ask g for ε = 1, as the bound did for sequences), so |g x| is less than |g a| + 1. And |f x · g x − f a · g a| is at most |f x − f a| · |g x| + |f a| · |g x − g a|.
 
-|f x · g x − f a · g a| ≤ |f x − f a| · |g x| + |f a| · |g x − g a|.
-
-Each term is made small by asking f and g for a small enough ε. It is not an exercise here. Mathlib proves it for its own notion of continuity, which *Calculus in Mathlib* introduces.
+Each term is made small by asking f and g for a small enough ε. It is not an exercise here. Mathlib proves it for its own notion of continuity, met later in this level.
 
 ## One function inside another
 
 If f is continuous at a and g is continuous at f a, then g ∘ f, the function that takes x to g (f x), is continuous at a. The proof is a relay:
 
 - You want g (f x) within ε of g (f a).
-- g, continuous at f a, says: keep its input within some `η`{say: eta} of f a, and its output is within ε. (The Greek letter eta is one more name for one more small number.)
+- g, continuous at f a, says: keep its input within some `η`{say: eta} of f a, and its output is within ε. The Greek letter eta is one more name for one more small number.
 - f, continuous at a, is asked to keep f x close enough to f a for g. It answers with δ.
 - Then x within δ of a puts f x close enough to f a, which puts g (f x) within ε of g (f a).
 
@@ -206,9 +204,7 @@ y: [-0.5, 2.5]
 caption: "x²/4 has no break. The step is 0 to the left of 0 and 1 to the right; the app draws it without its value at 0."
 ```
 
-The step function in the lesson is
-
-step(x) = 0 when x < 0, and 1 when x ≥ 0.
+The step function in the lesson is 0 when x < 0, and 1 when x ≥ 0.
 
 In Lean, `if x < 0 then 0 else 1`. Its value at 0 is 1, and two facts are given: `step_neg`{say: step neg}, which says step x = 0 when x < 0, and `step_zero`{say: step zero}, which says step 0 = 1.
 
