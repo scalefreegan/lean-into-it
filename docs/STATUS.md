@@ -968,6 +968,17 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   `neg_one_over` carried there with their proofs); and the theorem
   with its bounds holding only from a place M on. Widget: `plot`, sin
   x / x between 1/x and −1/x.
+- "Bounded and monotone" (`lii-0lv.1.7`, `math-5-monotone`): seven
+  exercises. One step to many by induction (`many-steps`); a read of
+  "at most every upper bound"; `push Not at h`, first taught here
+  (predict; Mathlib's `push_neg` is deprecated and warns); L − ε is
+  not a bound, by contradiction (`not-a-bound`); an increasing sequence tends to its least upper
+  bound, the bound given as two plain hypotheses (`converges`); a flaw
+  (the same proof without "increasing"); and a limit that exists
+  without being named, from `least_upper_bound`, which the exercise's
+  `given` proves from `Real.exists_isLUB`. Completeness is stated with
+  that name, and why the rationals lack it (the decimals of √2).
+  Widgets: two `sequence-limit`, n/(n + 1) and (1 + 1/n)ⁿ.
 - A fill exercise no longer shows its answer beside the proof (`lii-u2i`).
   For a gap inside a move with no move within it (`use <gap>`,
   `obtain ⟨N, hN⟩ := exists_nat_gt (<gap>)`) Lean's state at the gap is the
@@ -1018,7 +1029,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-31 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
+30 beads in 4 areas, under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1026,7 +1037,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.1.7` | Bounded and monotone (`math-5-monotone`) | 2 | `.1.3` |
 | `lii-0lv.1.8` | Limits in Mathlib (`lean-5-tendsto`) | 2 | `.1.3` |
 | `lii-0lv.1.9` | Level 5 moves (specialize, choose, filter_upwards), and the level opened | 2 | the lessons above |
 
