@@ -231,9 +231,9 @@ If f has a derivative at a, then f is continuous at a. Near a, f x − f a is th
 
 |f x − f a| is the size of the difference quotient times |x − a|.
 
-The difference quotient tends to f prime, so near a it stays within 1 of f prime (ask the derivative for ε = 1), and its size is less than |f prime| + 1. Then |f x − f a| is less than (|f prime| + 1) times |x − a|, and that is small when x is close to a.
+The difference quotient tends to f prime, so near a it stays within 1 of f prime (ask the derivative for ε = 1), and its size is less than |f prime| + 1. Then |f x − f a| is less than |x − a| times the number |f prime| + 1, and that is small when x is close to a.
 
-So δ has two jobs, as for x² in *Epsilon and delta*: keep x close enough for the bound on the quotient, and close enough that (|f prime| + 1) times |x − a| is below ε. Take the smaller of the two. And x = a itself, which a limit leaves out but continuity does not, is split off: `by_cases hxa : x = a`{say: by cases, h x a, x equals a} gives two cases, one where x = a and one where x ≠ a. In the first, |f a − f a| is 0.
+So δ has two jobs, as for x² in *Epsilon and delta*: keep x close enough for the bound on the quotient, and close enough that |x − a| times the number |f prime| + 1 is below ε. Take the smaller of the two. And x = a itself, which a limit leaves out but continuity does not, is split off: `by_cases hxa : x = a`{say: by cases, h x a, x equals a} gives two cases, one where x = a and one where x ≠ a. In the first, |f a − f a| is 0.
 
 Fill in the second job's δ. It has to be positive whatever f prime is, 0 included.
 
