@@ -964,17 +964,18 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   one the move leaves, and with the reference fill in place the "At the
   gap" panel showed the answer: `find-n` in "Epsilon and N" showed 10 and
   `which-n` in "Proving a limit" showed 2 / ε; `choose-split` and
-  `either-way` showed the cases their fills make. `gapView`
-  (`web/server/check.ts`) now asks for each state twice, with the
-  reference fill and with `sorry`, and reads the panel's state only where
-  the two agree: at the gap, else at the start of its line (past a
-  bullet), else at the start of a line above (a gap on a later line of a
-  move). Remembered per exercise; if Lean fails on the `sorry` proof no
-  state is shown that time. A test holds every fill exercise of the
-  lessons to it: the state at the empty gap is the state beside each
-  choice. Known and left: in `refine ⟨<gap>, ?_⟩` the state is the same
-  whatever the fill, so it is shown, though it is the state after the
-  move.
+  `either-way` showed the cases their fills make. Now `gapPlaces`
+  (`web/server/check.ts`) reads the state at the gap only where a step
+  starts there, and otherwise at the start of the step the gap is in
+  (the move's first line, for a gap on a later line of it), and
+  `gapView` keeps a place only if Lean's state there is the same with
+  the reference fill as with `sorry`: two elaborations on an exercise's
+  first view, remembered after. Where there is no such place the panel
+  says there is nothing to show. A test holds every fill exercise of
+  the lessons to it. What it rests on: reading a proof's layout (a line
+  is a step if it has a bullet, or is set in under nothing, or under a
+  line ending in `by`, `=>` or `with`), so a proof laid out otherwise
+  can get the start of an outer step, or no state.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

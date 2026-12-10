@@ -241,13 +241,13 @@ with its own brackets and strings closed and no comment, which keeps an
 ordinary answer inside its gap; grading does not rest on that, since Lean
 checks the whole completed proof. `forbid` applies to the fill only; the
 proof around it may use anything. Beside the proof the learner sees what
-the missing step has to show: Lean's goals where the gap starts, or at the
-start of its line when the gap is part of a term, or sits inside a move
-where Lean's goals would show what the fill did (`use <gap>`,
-`obtain ⟨N, hN⟩ := f (<gap>)`). A state is shown only where it is the same
-with the solution and with `sorry` in the gap, so it does not give the
-fill away; if Lean has no such state at the gap or at the start of a line
-at or above it, none is shown. Put the gap where a
+the missing step has to show: Lean's goals where the gap starts, when a
+step starts there (a whole line, or after `by` or `=>`); otherwise the
+goals at the start of the step the gap is in (`rw [<gap>] at h`,
+`use <gap>`, a term in a `calc` link, a later line of a long move). A state
+is shown only if it is the same with the solution in the gap as with
+`sorry` there, so it cannot give the fill away; failing that none is shown.
+Put the gap where a
 wrong answer fails on the gap's own line, not on a later one. The loader checks the shape; whether the solution compiles and
 the other options fail is checked by `npm test`, as for every solution.
 
