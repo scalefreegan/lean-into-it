@@ -242,11 +242,18 @@ ordinary answer inside its gap; grading does not rest on that, since Lean
 checks the whole completed proof. `forbid` applies to the fill only; the
 proof around it may use anything. Beside the proof the learner sees what
 the missing step has to show: Lean's goals where the gap starts, when a
-step starts there (a whole line, or after `by` or `=>`); otherwise the
-goals at the start of the step the gap is in (`rw [<gap>] at h`,
-`use <gap>`, a term in a `calc` link, a later line of a long move). A state
-is shown only if it is the same with the solution in the gap as with
-`sorry` there, so it cannot give the fill away; failing that none is shown.
+step starts there (a whole line, or after a tactic block's `by`, a case's
+`=>`, `<;>` or `;`); otherwise the goals at the start of the step the gap
+is in (`rw [<gap>] at h`, `use <gap>`, `exact fun x => <gap>`, a term in a
+`calc` link, a later line of a long move), which for `have h : P := by
+exact <gap>` on one line is the goal before the `have`. Where steps start
+is read from the layout, so keep to the usual one: a move's later lines
+set in further than its first. A state is shown only if it is the same
+with the solution in the gap as with `sorry` there, so it cannot give the
+fill away, and is not the state just after the solution; failing that the
+next step out is tried, and failing all of them none is shown.
+`npm run check:content` does not look at this: open the exercise and read
+the panel.
 Put the gap where a
 wrong answer fails on the gap's own line, not on a later one. The loader checks the shape; whether the solution compiles and
 the other options fail is checked by `npm test`, as for every solution.

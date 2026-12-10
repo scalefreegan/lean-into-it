@@ -965,17 +965,23 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   gap" panel showed the answer: `find-n` in "Epsilon and N" showed 10 and
   `which-n` in "Proving a limit" showed 2 / ε; `choose-split` and
   `either-way` showed the cases their fills make. Now `gapPlaces`
-  (`web/server/check.ts`) reads the state at the gap only where a step
-  starts there, and otherwise at the start of the step the gap is in
-  (the move's first line, for a gap on a later line of it), and
-  `gapView` keeps a place only if Lean's state there is the same with
-  the reference fill as with `sorry`: two elaborations on an exercise's
-  first view, remembered after. Where there is no such place the panel
-  says there is nothing to show. A test holds every fill exercise of
-  the lessons to it. What it rests on: reading a proof's layout (a line
-  is a step if it has a bullet, or is set in under nothing, or under a
-  line ending in `by`, `=>` or `with`), so a proof laid out otherwise
-  can get the start of an outer step, or no state.
+  (`web/server/check.ts`) lists where a step seems to start, nearest
+  first: the gap, the start of its line, the first line of the move it
+  is in, the steps that one is inside. `gapView` takes the first where
+  Lean's state is the same with the reference fill as with `sorry`
+  (so it cannot show the fill) and is not the state just after the
+  fill (inside a term Lean answers with what the move leaves, the next
+  goal, which is not what the fill has to prove). Two elaborations on
+  an exercise's first view, remembered after, then the check itself.
+  Where there is no such place the panel says there is nothing to
+  show; when Lean cannot answer, the check fails as any check does. A
+  test holds every fill exercise of the lessons to it. What it rests
+  on: the layout only proposes places and Lean refuses the two kinds
+  above, but a place that passes both can still be further out than
+  the gap's own step (`have h : P := by exact <gap>` on one line shows
+  the goal before the `have`), and a proof laid out unusually (a
+  move's later line set in no further than its first, twice over) can
+  get an earlier step's state or none.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

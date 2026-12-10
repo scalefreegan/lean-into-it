@@ -836,24 +836,32 @@ test("fill the gap: Lean judges the proof with the fill in place, and says where
 
 test("fill the gap: where the state may be read from", () => {
   const at = (proof: string) => gapPlaces(proof).map((p) => `${p.line}:${p.character}`);
-  // A step starts at the gap: the gap, then the start of its line (the same place when it is first).
-  assert.deepEqual(at("<gap>"), ["0:0", "0:0"]);
-  assert.deepEqual(at("constructor\n· <gap>\n· exact hQ"), ["1:2", "1:2"]);
+  // A step seems to start at the gap: the gap first, then the steps it is inside.
+  assert.deepEqual(at("<gap>"), ["0:0"]);
+  assert.deepEqual(at("constructor\n· <gap>\n· exact hQ"), ["1:2", "0:0"]);
   assert.deepEqual(at("calc x + y ≤ 2 + 3 := by <gap>\n  _ = 5 := by norm_num"), ["0:25", "0:0"]);
-  assert.deepEqual(at("cases h with\n| inl hp => <gap>\n| inr hq => exact hq"), ["1:12", "1:0"]);
-  assert.deepEqual(at("have h : P := by\n  <gap>\nexact h"), ["1:2", "1:2"]);
+  assert.deepEqual(at("cases h with\n| inl hp => <gap>\n| inr hq => exact hq"), ["1:12", "1:0", "0:0"]);
+  assert.deepEqual(at("have h : P := by\n  <gap>\nexact h"), ["1:2", "0:0"]);
+  // The last line of a wrapped `have` opens the block, however its lines are set in.
+  assert.deepEqual(at("have h : P ∧\n    Q := by\n  <gap>\nexact h"), ["2:2", "0:0"]);
   // Inside a move or a term: never the gap.
   assert.deepEqual(at("use <gap>\nnorm_num"), ["0:0"]);
   assert.deepEqual(at("rw [<gap>] at h"), ["0:0"]);
   assert.deepEqual(at("calc |x + 1| ≤ |x| + |1| := <gap>\n  _ = |x| + 1 := by rw [abs_one]"), ["0:0"]);
-  // On a later line of a move, alone on it or not: the move's first line, not the step before.
-  assert.deepEqual(at("intro ε\nobtain ⟨N, hN⟩ :=\n  exists_nat_gt (<gap>)\nuse N"), ["1:0"]);
-  assert.deepEqual(at("constructor\nexact\n  <gap>\nexact hQ"), ["1:0"]);
+  assert.deepEqual(at("have h : P :=\n  foo\n    (by exact <gap>)\nexact h"), ["0:0"]);
+  // On a later line of a move, alone on it or not: the move's first line, then the line beside that.
+  assert.deepEqual(at("intro ε\nobtain ⟨N, hN⟩ :=\n  exists_nat_gt (<gap>)\nuse N"), ["1:0", "0:0"]);
+  assert.deepEqual(at("constructor\nexact\n  <gap>\nexact hQ"), ["1:0", "0:0"]);
   assert.deepEqual(at("calc a ≤ b := by simp\n  _ ≤ c := <gap>"), ["0:0"]);
-  assert.deepEqual(at("intro ε\n\n-- the choice\nuse <gap>"), ["3:0"]);
-  // Under a bullet: the bullet's step, or the step beside it that the gap is in.
-  assert.deepEqual(at("constructor\n· trivial\n· obtain ⟨N, hN⟩ :=\n    f (<gap>)\n  use N"), ["2:2"]);
-  assert.deepEqual(at("constructor\n. intro x\n  use <gap>"), ["2:2"]);
+  assert.deepEqual(at("intro ε\n\n-- the choice\nuse <gap>"), ["3:0", "0:0"]);
+  // Under a bullet: the step the gap is in, the one beside it, the step the bullets are under.
+  assert.deepEqual(at("constructor\n· trivial\n· obtain ⟨N, hN⟩ :=\n    f (<gap>)\n  use N"), ["2:2", "1:2", "0:0"]);
+  assert.deepEqual(at("constructor\n. intro x\n  use <gap>"), ["2:2", "1:2", "0:0"]);
+  // A later line of a move set in no further than its first: the line beside it is the move.
+  assert.deepEqual(at("constructor\n· trivial\n· obtain ⟨N, hN⟩ :=\n  f (<gap>)\n  use N"), ["3:2", "2:2", "0:0"]);
+  // The layout cannot tell a term's `=>` or a calc link from a step: both are offered, and Lean refuses them (below).
+  assert.deepEqual(at("constructor\nexact fun x => <gap>\nexact hQ"), ["1:15", "1:0", "0:0"]);
+  assert.deepEqual(at("constructor\ncalc a ≤ b := by\n      exact h1\n  _ ≤ c := <gap>\ntrivial"), ["3:2", "1:0", "0:0"]);
 });
 
 test("fill the gap: the state shown is what the missing step has to prove", { skip }, async () => {
@@ -900,6 +908,26 @@ test("fill the gap: the state shown is what the missing step has to prove", { sk
   assert.deepEqual(target(await checkExercise(leanServer(), closes, "hQ")), ["P", "Q"]);
   assert.deepEqual(target(await checkExercise(leanServer(), { ...closes, proof: "constructor\nexact\n  <gap>\nexact hQ" }, "")), ["P", "Q"]);
   assert.deepEqual(target(await checkExercise(leanServer(), { ...closes, statement: "(P : Prop) (hP : P) : P ∧ True", proof: "exact\n  ⟨<gap>, trivial⟩" }, "")), ["P ∧ True"]);
+  // A gap after a term's `=>` is in a term, though it looks like a step: Lean's
+  // state there is the one the move leaves (the next goal, or none). The state
+  // before the move is shown.
+  const lam = { ...typedFill, statement: "(P Q : Prop) (hQ : Q) : (P → P) ∧ Q", proof: "constructor\nexact fun x => <gap>\nexact hQ", solution: "x", options: [] };
+  assert.deepEqual(target(await checkExercise(leanServer(), lam, "")), ["P → P", "Q"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...lam, proof: "constructor\nexact fun x =>\n  <gap>\nexact hQ" }, "")), ["P → P", "Q"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...lam, proof: "refine ⟨fun x => <gap>, ?_⟩\nexact hQ" }, "")), ["(P → P) ∧ Q"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...lam, statement: "(P : Prop) : P → P", proof: "exact fun x =>\n  <gap>" }, "")), ["P → P"]);
+  // A calc link after a link that took more than one line: the calc, not what is left after it.
+  const link = { ...typedFill, statement: "(a b c : ℕ) (h1 : a ≤ b) (h2 : b ≤ c) : a ≤ c ∧ True", proof: "constructor\ncalc a ≤ b := by\n      exact h1\n  _ ≤ c := <gap>\ntrivial", solution: "h2", options: [] };
+  assert.deepEqual(target(await checkExercise(leanServer(), link, "")), ["a ≤ c", "True"]);
+  // A `have` over two lines, the second set in further than its block: the block's goal.
+  const have = { ...typedFill, statement: "(P Q : Prop) (hP : P) (hQ : Q) : Q ∧ P", proof: "have h : P ∧\n    Q := by\n  <gap>\nexact ⟨h.2, h.1⟩", solution: "exact ⟨hP, hQ⟩", options: [] };
+  assert.deepEqual(target(await checkExercise(leanServer(), have, "")), ["P ∧ Q"]);
+  // A move under a bullet whose second line is set in no further than its first: the move's start.
+  const flush = await checkExercise(leanServer(), { ...named, statement: "(ε : ℝ) : True ∧ ∃ N : ℕ, 2 / ε < N", proof: "constructor\n· trivial\n· obtain ⟨N, hN⟩ :=\n  exists_nat_gt (<gap>)\n  use N" }, "");
+  assert.deepEqual(target(flush), ["∃ N, 2 / ε < ↑N"]);
+  // A gap in a proof inside a move's term, on a later line of the move: the move's start, not what it leaves.
+  const inner = { ...typedFill, statement: "(P Q : Prop) (hP : P) (hQ : Q) : Q ∧ P", proof: "have h : P :=\n  id\n    (by exact <gap>)\nexact ⟨hQ, h⟩", solution: "hP", options: [] };
+  assert.deepEqual(target(await checkExercise(leanServer(), inner, "")), ["Q ∧ P"]);
   // A term gap whose fill is a proof after `by` is still a term: the start of its line, whatever is typed.
   const byTerm = { ...choiceFill, proof: choiceFill.proof.replace("by <gap>", "<gap>"), solution: `by ${choiceFill.solution}`, options: [] };
   assert.notEqual(byTerm.proof, choiceFill.proof);
