@@ -74,7 +74,7 @@ exercises:
     says: In Lean, h at 1 is 0.
     statement: ": h 1 = 0"
     truth: true
-    why: "h 1 is (1 − 1)/(1 − 1), which is 0/0, and in Lean x/0 is 0 (Which numbers?). The limit is 2 all the same: it never looks at x = 1."
+    why: "h 1 is (1² − 1)/(1 − 1), which is 0/0, and in Lean x/0 is 0 (Which numbers?). The limit is 2 all the same: it never looks at x = 1."
     solution: |
       norm_num [h]
   - id: the-hole
@@ -120,8 +120,8 @@ exercises:
       constructor
       · positivity
       intro x hx0 hx
-      have h1 : |x - a| < 1 := lt_of_lt_of_le hx (min_le_left _ _)
-      have h2 : |x - a| < ε / (2 * |a| + 1) := lt_of_lt_of_le hx (min_le_right _ _)
+      have h1 := lt_of_lt_of_le hx (min_le_left _ _)
+      have h2 := lt_of_lt_of_le hx (min_le_right _ _)
       have h3 : |x + a| < 2 * |a| + 1 := by
         calc |x + a| = |(x - a) + 2 * a| := by ring_nf
           _ ≤ |x - a| + |2 * a| := abs_add_le _ _
@@ -130,8 +130,7 @@ exercises:
       have h4 : x ^ 2 - a ^ 2 = (x - a) * (x + a) := by ring
       rw [h4, abs_mul]
       calc |x - a| * |x + a| ≤ |x - a| * (2 * |a| + 1) := by gcongr
-        _ < ε / (2 * |a| + 1) * (2 * |a| + 1) := by gcongr
-        _ = ε := by field_simp
+        _ < ε := (lt_div_iff₀ (by positivity)).mp h2
     options:
       - "ε / (2 * |a| + 1)"
       - "ε / (2 * |a|)"
@@ -145,7 +144,7 @@ In Level 5 a sequence had a limit when its terms, from some place on, stayed wit
 
 Say f is a function and a is a point. "f x tends to L as x tends to a" means that f x can be kept as close to L as anyone asks, by keeping x close enough to a:
 
-> For every ε > 0 there is a δ > 0 such that every x within δ of a, other than a itself, has f x within ε of L.
+> For every ε greater than 0 there is a δ greater than 0 such that every x within δ of a, other than a itself, has f x within ε of L.
 
 It is the game of *Epsilon and N* again. Someone names ε, how close f x must be to L. You answer with δ, how close x must be to a. Where N said "far enough along", δ says "near enough to a".
 
@@ -158,7 +157,7 @@ def LimAt (f : ℝ → ℝ) (a L : ℝ) : Prop :=
 
 Read it as you read `TendsTo`. The three letters ε, δ and x come in that order, and the order matters: ε is given first, δ is chosen knowing ε, and only then does x come, any x at all within δ of a. The condition 0 < |x − a| says x is not a itself: the limit at a is about the points near a and never about a.
 
-The picture below is the definition as a game. ε is the height of the band around L, δ the width of the strip around a. The box turns green when every x in the strip, a left out, has f x inside the band.
+The picture below is the definition as a game. ε is how far the band reaches above and below L, δ how far the strip reaches either side of a. The box turns green when every x in the strip, a left out, has f x inside the band.
 
 ```widget
 type: epsilon-delta
@@ -181,21 +180,21 @@ Take f x = 3x + 1 at a = 2. Its limit should be 7. Scratch work first, backwards
 
 |3x + 1 − 7| = |3x − 6| = 3 · |x − 2|.
 
-That is less than ε when |x − 2| < ε/3. So δ = ε/3.
+That is less than ε when |x − 2| is less than ε divided by 3. So δ is ε divided by 3.
 
-The first step of the proof is `intro ε hε`, as for a sequence. Then you give δ with `use`. But `∃ δ > 0`{say: there is a delta greater than 0} hides something: it says "there is a δ that is positive and does the job". Predict what is left after `use ε / 3`.
+The first step of the proof is `intro ε hε`{say: intro epsilon, h epsilon}, as for a sequence. Then you give δ with `use`. But `∃ δ > 0`{say: there is a delta greater than 0} hides something: it says "there is a δ that is positive and does the job". Predict what is left after `use ε / 3`.
 
 ```exercise
 id: after-use
 ```
 
-So the goal is an "and": first that ε/3 is positive, then the rest. `constructor` splits it, and `positivity` does the first half. For the second, take x and the two facts about it with `intro x hx0 hx`{say: intro x, h x 0, h x}. Then take the bars off: `rw [abs_lt] at hx ⊢`{say: rewrite abs l t at h x and the goal} turns |x − 2| < ε/3 and the goal into pairs of inequalities, and `linarith` does each half of the goal.
+So the goal is an "and": first that ε/3 is positive, then the rest. `constructor` splits it, and `positivity` does the first half. For the second, take x and the two facts about it with `intro x hx0 hx`{say: intro x, h x 0, h x}. Then take the bars off: `rw [abs_lt] at hx ⊢`{say: rewrite abs L T at h x and the goal} turns |x − 2| < ε/3 and the goal into pairs of inequalities; `constructor` splits the goal, and `linarith` does each half.
 
 ```exercise
 id: three-x-plus-one
 ```
 
-The easiest limit of all is a constant function. Its value is c everywhere, so f x − c is 0, which is less than any ε. Any δ will do; take 1. After the intro, `rw [sub_self, abs_zero]`{say: rewrite sub self, abs zero} turns |c − c| into 0.
+The easiest limit of all is a constant function. Its value is c everywhere, so f x − c is 0, which is less than any ε. Any δ will do; take 1, split off the proof that 1 > 0 as before, and take x. Then `rw [sub_self, abs_zero]`{say: rewrite sub self, abs zero} turns |c − c| into 0.
 
 ```exercise
 id: constant
@@ -203,11 +202,7 @@ id: constant
 
 ## Why not a itself
 
-Take
-
-h(x) = (x² − 1)/(x − 1).
-
-At x = 1 it is 0/0, which has no honest value. Everywhere else, x² − 1 = (x − 1)(x + 1), so h(x) = x + 1. Drawn, h is the line y = x + 1 with a hole at x = 1, and as x closes in on 1, h(x) closes in on 2.
+Take h(x) = (x² − 1)/(x − 1). At x = 1 it is 0/0, which has no honest value. Everywhere else, x² − 1 = (x − 1)(x + 1), so h(x) = x + 1. Drawn, h is the line y = x + 1 with a hole at x = 1, and as x closes in on 1, h(x) closes in on 2.
 
 ```widget
 type: epsilon-delta
@@ -229,7 +224,7 @@ id: value-in-the-hole
 
 That value is 0, nowhere near 2. If the definition looked at x = a, the limit would be spoiled by a value that is an accident of how Lean divides. Leaving a out makes the limit about the shape of h near 1, which is what anyone means by it.
 
-The proof uses the condition 0 < |x − 1| for the first time. To cancel x − 1 you need x − 1 ≠ 0, and the library fact `abs_pos`{say: abs pos} says 0 < |y| exactly when y ≠ 0: `have hne : x - 1 ≠ 0 := abs_pos.mp hx0`{say: have h n e, x minus 1 is not 0, from abs pos dot m p of h x 0}. With that among the facts, `field_simp` can clear the fraction in h x, and `ring` finishes, as in *Identities*. Then h x − 2 is x − 1, so δ = ε works.
+The proof uses the condition 0 < |x − 1| for the first time. To cancel x − 1 you need x − 1 ≠ 0, and the library fact `abs_pos`{say: abs pos} says 0 < |y| exactly when y ≠ 0: `have hne : x - 1 ≠ 0 := abs_pos.mp hx0`{say: have h n e, x minus 1 is not 0, from abs pos dot m p of h x 0}. With that among the facts, prove h x = x + 1 as a `have`: `unfold h`, then `field_simp` to clear the fraction, as in *Solving equations*, then `ring`. Rewrite the goal with it. Then h x − 2 is x − 1, which `ring` can show, so δ = ε works.
 
 ```exercise
 id: the-hole
@@ -247,20 +242,20 @@ The first factor is small when x is near a. The second is not small, and worse, 
 id: delta-after-x
 ```
 
-The way round is to keep x near a first. If |x − a| < 1, then |x + a| = |(x − a) + 2a| ≤ |x − a| + 2|a| < 2|a| + 1, whatever x it is. Now |x² − a²| < |x − a| · (2|a| + 1), and that is less than ε once |x − a| < ε/(2|a| + 1).
+The way round is to keep x near a first. If |x − a| < 1, then |x + a| = |(x − a) + 2a| ≤ |x − a| + 2|a| < 2|a| + 1, whatever x it is. Now |x² − a²| ≤ |x − a| · (2|a| + 1), and that is less than ε once |x − a| is less than ε divided by 2|a| + 1.
 
-So δ has two jobs: to be at most 1, and to be at most ε/(2|a| + 1). The smaller of the two does both, and Lean writes it `min 1 (…)`{say: min of 1 and something}. The facts `min_le_left` and `min_le_right`{say: min l e left, min l e right} say the minimum is at most each. Everything else in the proof is given. Choose the second condition.
+So δ has two jobs: to be at most 1, and to be at most ε/(2|a| + 1). The smaller of the two does both, and Lean writes it `min 1 (…)`{say: min of 1 and something}. The facts `min_le_left`{say: min l e left} and `min_le_right`{say: min l e right} say the minimum is at most each. Everything else in the proof is given. Choose the second condition.
 
 ```exercise
 id: x-squared
 ```
 
-Two of the wrong choices are near misses. ε/(2|a|) is the bound without the margin, and when a = 0 it is ε/0, which is 0 in Lean, and no δ may be 0. The +1 is what keeps δ positive for every a.
+ε divided by 2|a| is the bound without the margin. Within δ of a, |x + a| can be more than 2|a|, up to 2|a| + δ, so the product can pass ε, whatever a is. At a = 0 it is worse still: ε/0 is 0 in Lean, and no δ may be 0. The other wrong choice, 2|a| + 1, has no ε in it at all, so it cannot shrink when ε does.
 
 ## What you used
 
-- f x tends to L as x tends to a: for every ε > 0 there is a δ > 0 such that every x with 0 < |x − a| < δ has |f x − L| < ε.
+- f x tends to L as x tends to a: for every positive ε there is a positive δ such that every x with 0 < |x − a| < δ has |f x − L| < ε.
 - The order: ε first, then δ, then x. δ may depend on ε and on a, never on x.
 - x = a is left out, so a hole does not matter, and neither does Lean's value for it.
 - `use δ` for "there is a δ > 0" leaves an "and": that δ is positive, then the rest. `constructor` splits it.
-- When one condition on x is not enough, δ is the smaller of two: `min 1 (…)`.
+- When one condition on x is not enough, δ is the smaller of two: `min 1 (…)`{say: min of 1 and something}.
