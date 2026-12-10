@@ -1019,6 +1019,15 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   from x; and x² at a, where the learner fills the second condition of
   `min 1 (ε / (2 * |a| + 1))`. Widgets: two `epsilon-delta`, x² at 2 and
   the hole, each captioned as sampling.
+- "Continuity" (`lii-0lv.2.2`, `math-6-continuity`): the lesson's own
+  `ContAt` (recorded on the epic), beside `LimAt`. Six exercises:
+  continuity gives the limit; 2x + 5 is continuous; the sum law, with
+  `min δ₁ δ₂`; the composition law as a fill (what f is asked for: η);
+  a predict on asking a continuous step for ε = 1/2; and the step function
+  is not continuous at 0, the first proof that a definition fails. The
+  product law is in prose. `step` is given with its values as theorems
+  (`if_pos` is deprecated in this Mathlib). Widgets: a `plot` of x²/4 and
+  the step, and `epsilon-delta` on the step at 0.
 - A fill exercise no longer shows its answer beside the proof (`lii-u2i`).
   For a gap inside a move with no move within it (`use <gap>`,
   `obtain ⟨N, hN⟩ := exists_nat_gt (<gap>)`) Lean's state at the gap is the
@@ -1084,7 +1093,7 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.2.2` | Continuity (`math-6-continuity`) | 2 | `.2.1` |
+| `lii-0lv.2.10` | Epsilon and delta: shut a library route through Mathlib's limits, if one is open | 2 | |
 | `lii-0lv.2.3` | The derivative (`math-6-derivative`) | 2 | `.2.1` |
 | `lii-0lv.2.4` | The rules, proved (`math-6-rules`) | 2 | `.2.3`, `.1.5` |
 | `lii-0lv.2.5` | The mean value theorem (`math-6-mean-value`) | 2 | `.2.2`, `.2.3` |
