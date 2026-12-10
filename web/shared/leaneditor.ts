@@ -22,7 +22,7 @@ const KEYWORDS = new Set(
 export const TACTICS: string[] = [
   ...new Set([
     ...Object.keys(MOVES).filter((m) => m !== "rw_back"),
-    ..."have show calc cases rcases refine exact? apply? simp_all unfold specialize trivial tauto push_neg by_cases symm subst ext funext congr aesop norm_cast nth_rw rintro rename_i revert clear change conv first try repeat all_goals any_goals next case done skip assumption".split(
+    ..."have show calc cases rcases refine exact? apply? simp_all unfold specialize choose filter_upwards rify push trivial tauto push_neg by_cases symm subst ext funext congr aesop norm_cast nth_rw rintro rename_i revert clear change conv first try repeat all_goals any_goals next case done skip assumption".split(
       " ",
     ),
   ]),

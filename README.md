@@ -20,7 +20,7 @@
 
 ## Features
 
-Everything planned for the first version is built, and Levels 0 to 4 of the curriculum are written; Levels 5 to 8 are outlined. [`docs/STATUS.md`](docs/STATUS.md) is the full record.
+Everything planned for the first version is built, and Levels 0 to 5 of the curriculum are written; Levels 6 to 8 are outlined. [`docs/STATUS.md`](docs/STATUS.md) is the full record.
 
 <table>
   <tr>
@@ -42,7 +42,7 @@ Everything planned for the first version is built, and Levels 0 to 4 of the curr
       <img src="docs/screenshots/guided-path.png" alt="The Path page: Level 0 done and folded, Level 1 open with its lessons" width="100%">
       <br><sub><i>The Path: nine levels, from what a proof is to how large formalisations are built.</i></sub>
       <h3>A guided path</h3>
-      <p>Levels 0 to 8 in four linked tracks: logic and proof, a maths refresher towards calculus, Lean itself, and verified programs. Levels 0 to 4 are written; the rest are outlined. A level opens when enough of the one before it is mastered, a placement check lets you skip what you know, and what you have learned comes back for review.</p>
+      <p>Levels 0 to 8 in four linked tracks: logic and proof, a maths refresher towards calculus, Lean itself, and verified programs. Levels 0 to 5 are written; the rest are outlined. A level opens when enough of the one before it is mastered, a placement check lets you skip what you know, and what you have learned comes back for review.</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/screenshots/playground.png" alt="The Playground: a Lean editor with the goal panel and messages beside it" width="100%">

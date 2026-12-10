@@ -109,6 +109,11 @@ export function explain(message: string, context?: string): string | null {
   if ((m = /^Application type mismatch: The argument\n\s*(.+)\nhas type\n\s*(.+)\nbut is expected to have type\n\s*(.+)\nin the application\n\s*(.+)/.exec(message))) {
     return `In ${m[4].trim()}, ${m[1].trim()} says “${m[2].trim()}”, but what goes in that place has to say “${m[3].trim()}”.`;
   }
+  // filter_upwards on a goal that is not an "eventually": Lean names the
+  // library lemma it tried, which the learner never wrote.
+  if (/^Type mismatch\n\s*Filter\.mp_mem \S+ \?m\.\d+\n/.test(message)) {
+    return "filter_upwards proves a goal that says something holds eventually, such as ∀ᶠ n in Filter.atTop, p n, from facts that say so too. This goal is not an “eventually”.";
+  }
   if ((m = /^Type mismatch\n\s*(.+)\nhas type\n\s*(.+)\nbut is expected to have type\n\s*(.+)/i.exec(message))) {
     return `${m[1].trim()} says “${m[2].trim()}”, but the goal is “${m[3].trim()}”. exact needs a fact that says exactly what the goal says.`;
   }
@@ -199,6 +204,9 @@ export function explain(message: string, context?: string): string | null {
   }
   if (/^`?field_simp`? made no progress/.test(first)) {
     return "field_simp found no fraction it could clear. Either there is none, or it does not know that what is divided by is not zero.";
+  }
+  if ((m = /^`push (Not|Bool\.not)` made no progress/.exec(first))) {
+    return m[1] === "Not" ? "push Not found no “not” to move: there is none, or it is already as far in as it goes." : "Write push Not, with a capital N. With a small n, not is the function on true and false, and there is none of that here.";
   }
   if (/^`?simp`? made no progress/.test(first)) {
     return "simp found nothing in its library of facts that makes this goal simpler.";

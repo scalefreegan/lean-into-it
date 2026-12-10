@@ -32,8 +32,8 @@ export function Moves() {
           const level = levelOf(t);
           return (
             <li key={t} data-move={t} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
-              <code className="w-28 shrink-0 font-mono font-semibold text-fg">{t}</code>
-              <span className="min-w-0 flex-1 text-sm text-fg-2">{moveDoes(t)}</span>
+              <code className="w-36 shrink-0 font-mono font-semibold text-fg">{t}</code>
+              <span className="min-w-[12rem] flex-1 text-sm text-fg-2">{moveDoes(t)}</span>
               <span className="w-20 shrink-0 font-mono text-xs text-fg-3">Level {level.id}</span>
               <span className="w-32 shrink-0 text-right">
                 {m ? (
