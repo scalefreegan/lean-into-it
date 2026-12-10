@@ -241,17 +241,17 @@ with its own brackets and strings closed and no comment, which keeps an
 ordinary answer inside its gap; grading does not rest on that, since Lean
 checks the whole completed proof. `forbid` applies to the fill only; the
 proof around it may use anything. Beside the proof the learner sees what
-the missing step has to show: Lean's goals where the gap starts, when a
-step starts there (a whole line, or after a tactic block's `by`, a case's
-`=>`, `<;>` or `;`); otherwise the goals at the start of the step the gap
-is in (`rw [<gap>] at h`, `use <gap>`, `exact fun x => <gap>`, a term in a
-`calc` link, a later line of a long move), which for `have h : P := by
-exact <gap>` on one line is the goal before the `have`. Where steps start
-is read from the layout, so keep to the usual one: a move's later lines
-set in further than its first. A state is shown only if it is the same
-with the solution in the gap as with `sorry` there, so it cannot give the
-fill away, and is not the state just after the solution; failing that the
-next step out is tried, and failing all of them none is shown.
+the missing step has to show: Lean's goals at the nearest place, at or
+before the gap, where a step starts. For a gap that is a whole step that
+is the gap; for a gap inside a move (`rw [<gap>] at h`, `use <gap>`,
+`exact fun x => <gap>`, a term in a `calc` link, a later line of a long
+move) it is the start of that move. Lean says where steps start; the
+server looks at the gap, after each `by`, `=>`, `<;>` and `;` before it on
+its line, the start of its line, and the start of each line above that is
+set in no further (eight places at most). The state is read from the proof
+with `sorry` in the gap, so it cannot give the fill away. A step only Lean's
+`conv` mode or another mode of its own reads is not found: the step that
+mode is inside is used. Where no place will do, no state is shown.
 `npm run check:content` does not look at this: open the exercise and read
 the panel.
 Put the gap where a

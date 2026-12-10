@@ -834,34 +834,27 @@ test("fill the gap: Lean judges the proof with the fill in place, and says where
   assert.ok(sorry.diagnostics.some((d) => /declaration uses .?sorry/.test(d.message)), JSON.stringify(sorry.diagnostics));
 });
 
-test("fill the gap: where the state may be read from", () => {
+test("fill the gap: where a step might start", () => {
   const at = (proof: string) => gapPlaces(proof).map((p) => `${p.line}:${p.character}`);
-  // A step seems to start at the gap: the gap first, then the steps it is inside.
+  // The gap, then the start of its line, then the lines above set in no further.
   assert.deepEqual(at("<gap>"), ["0:0"]);
+  assert.deepEqual(at("use <gap>\nnorm_num"), ["0:4", "0:0"]);
   assert.deepEqual(at("constructor\n· <gap>\n· exact hQ"), ["1:2", "0:0"]);
+  assert.deepEqual(at("intro ε\n\n-- the choice\nuse <gap>"), ["3:4", "3:0", "0:0"]);
+  // On the gap's line, after each word a step can follow, nearest first.
   assert.deepEqual(at("calc x + y ≤ 2 + 3 := by <gap>\n  _ = 5 := by norm_num"), ["0:25", "0:0"]);
-  assert.deepEqual(at("cases h with\n| inl hp => <gap>\n| inr hq => exact hq"), ["1:12", "1:0", "0:0"]);
-  assert.deepEqual(at("have h : P := by\n  <gap>\nexact h"), ["1:2", "0:0"]);
-  // The last line of a wrapped `have` opens the block, however its lines are set in.
+  assert.deepEqual(at("have h : P := by exact <gap>\nexact h"), ["0:23", "0:17", "0:0"]);
+  assert.deepEqual(at("cases h with\n| inl hp => exact Or.inr <gap>\n| inr hq => exact hq"), ["1:25", "1:12", "1:0", "0:0"]);
+  assert.deepEqual(at("constructor <;> intro x; exact <gap>"), ["0:31", "0:25", "0:16", "0:0"]);
+  // A later line of a move: lines set in further are passed over, a line set in the same is not.
+  assert.deepEqual(at("intro ε\nobtain ⟨N, hN⟩ :=\n  exists_nat_gt (<gap>)\nuse N"), ["2:17", "2:2", "1:0", "0:0"]);
   assert.deepEqual(at("have h : P ∧\n    Q := by\n  <gap>\nexact h"), ["2:2", "0:0"]);
-  // Inside a move or a term: never the gap.
-  assert.deepEqual(at("use <gap>\nnorm_num"), ["0:0"]);
-  assert.deepEqual(at("rw [<gap>] at h"), ["0:0"]);
-  assert.deepEqual(at("calc |x + 1| ≤ |x| + |1| := <gap>\n  _ = |x| + 1 := by rw [abs_one]"), ["0:0"]);
-  assert.deepEqual(at("have h : P :=\n  foo\n    (by exact <gap>)\nexact h"), ["0:0"]);
-  // On a later line of a move, alone on it or not: the move's first line, then the line beside that.
-  assert.deepEqual(at("intro ε\nobtain ⟨N, hN⟩ :=\n  exists_nat_gt (<gap>)\nuse N"), ["1:0", "0:0"]);
-  assert.deepEqual(at("constructor\nexact\n  <gap>\nexact hQ"), ["1:0", "0:0"]);
-  assert.deepEqual(at("calc a ≤ b := by simp\n  _ ≤ c := <gap>"), ["0:0"]);
-  assert.deepEqual(at("intro ε\n\n-- the choice\nuse <gap>"), ["3:0", "0:0"]);
-  // Under a bullet: the step the gap is in, the one beside it, the step the bullets are under.
-  assert.deepEqual(at("constructor\n· trivial\n· obtain ⟨N, hN⟩ :=\n    f (<gap>)\n  use N"), ["2:2", "1:2", "0:0"]);
-  assert.deepEqual(at("constructor\n. intro x\n  use <gap>"), ["2:2", "1:2", "0:0"]);
-  // A later line of a move set in no further than its first: the line beside it is the move.
-  assert.deepEqual(at("constructor\n· trivial\n· obtain ⟨N, hN⟩ :=\n  f (<gap>)\n  use N"), ["3:2", "2:2", "0:0"]);
-  // The layout cannot tell a term's `=>` or a calc link from a step: both are offered, and Lean refuses them (below).
-  assert.deepEqual(at("constructor\nexact fun x => <gap>\nexact hQ"), ["1:15", "1:0", "0:0"]);
-  assert.deepEqual(at("constructor\ncalc a ≤ b := by\n      exact h1\n  _ ≤ c := <gap>\ntrivial"), ["3:2", "1:0", "0:0"]);
+  assert.deepEqual(at("constructor\ncalc a ≤ b := by\n      exact h1\n  _ ≤ c := <gap>\ntrivial"), ["3:11", "3:2", "1:0", "0:0"]);
+  // Under a bullet, of either spelling: past the bullet.
+  assert.deepEqual(at("constructor\n· trivial\n· obtain ⟨N, hN⟩ :=\n  f (<gap>)\n  use N"), ["3:5", "3:2", "2:2", "1:2", "0:0"]);
+  assert.deepEqual(at("constructor\n. intro x\n  use <gap>"), ["2:6", "2:2", "1:2", "0:0"]);
+  // No more than eight, however long the proof.
+  assert.equal(at(`${"intro x\n".repeat(20)}exact f (<gap>)`).length, 8);
 });
 
 test("fill the gap: the state shown is what the missing step has to prove", { skip }, async () => {
@@ -925,9 +918,34 @@ test("fill the gap: the state shown is what the missing step has to prove", { sk
   // A move under a bullet whose second line is set in no further than its first: the move's start.
   const flush = await checkExercise(leanServer(), { ...named, statement: "(ε : ℝ) : True ∧ ∃ N : ℕ, 2 / ε < N", proof: "constructor\n· trivial\n· obtain ⟨N, hN⟩ :=\n  exists_nat_gt (<gap>)\n  use N" }, "");
   assert.deepEqual(target(flush), ["∃ N, 2 / ε < ↑N"]);
-  // A gap in a proof inside a move's term, on a later line of the move: the move's start, not what it leaves.
+  // A gap in a proof inside a move's term, on a later line of the move: that proof's own goal.
   const inner = { ...typedFill, statement: "(P Q : Prop) (hP : P) (hQ : Q) : Q ∧ P", proof: "have h : P :=\n  id\n    (by exact <gap>)\nexact ⟨hQ, h⟩", solution: "hP", options: [] };
-  assert.deepEqual(target(await checkExercise(leanServer(), inner, "")), ["Q ∧ P"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), inner, "")), ["P"]);
+  // The same places whatever the reference fill is: one that ends in a proof of its own changes nothing.
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...link, solution: "by exact h2" }, "")), ["a ≤ c", "True"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...lam, solution: "id <| by exact x" }, "")), ["P → P", "Q"]);
+  // A step that leaves the state as it was (`show`) is still a step: its own state, not an earlier step's or another case's.
+  const shown = { ...typedFill, statement: "(P : ℕ → Prop) (h : ∀ n, P n) : ∀ n, P n", proof: "intro n\nshow <gap>\nexact h n", solution: "P n", options: [] };
+  for (const proof of [shown.proof, "intro n\n<gap>\nexact h n"]) {
+    const state = await checkExercise(leanServer(), { ...shown, proof, solution: proof === shown.proof ? "P n" : "show P n" }, "");
+    assert.deepEqual(target(state), ["P n"]);
+    assert.deepEqual(state.cursorGoals?.[0].hypotheses.map((x) => x.type), ["ℕ → Prop", "∀ (n : ℕ), P n", "ℕ"]);
+  }
+  const cased = { ...shown, statement: "(P : ℕ → Prop) (h : ∀ n, P n) (n : ℕ) : True ∧ P n", proof: "constructor\n· trivial\n· show <gap>\n  exact h n" };
+  assert.deepEqual(target(await checkExercise(leanServer(), cased, "")), ["P n"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...cased, statement: "(P : Prop) (hP : P) : P", proof: "show <gap>; exact hP", solution: "P" }, "")), ["P"]);
+  // After `by` or `;` on the gap's line: the step there, not the line's first.
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...inner, proof: "have h : P := by exact <gap>\nexact ⟨hQ, h⟩" }, "")), ["P"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...closes, proof: "constructor; exact <gap>\nexact hQ" }, "")), ["P", "Q"]);
+  // The state beside a typed fill is the empty gap's, right or wrong, and the marking step is in neither.
+  const beside = await checkExercise(leanServer(), closes, "hQ");
+  assert.equal(beside.solved, false);
+  assert.ok(sameGoals(beside.cursorGoals!, (await checkExercise(leanServer(), closes, "")).cursorGoals!));
+  assert.ok(!JSON.stringify(beside).includes("lii_here"));
+  // A refusal that needs no Lean does not ask it.
+  const never = { check: () => assert.fail("Lean was asked") } as unknown as ReturnType<typeof leanServer>;
+  assert.match((await checkExercise(never, { ...closes, proof: "constructor\nexact (<gap>\nexact hQ" }, "hP)")).refusal ?? "", /./);
+  assert.match((await checkExercise(never, { ...closes, proof: "constructor\nexact  <gap>\nexact hQ" }, "hR")).refusal ?? "", /not one of the choices/);
   // A term gap whose fill is a proof after `by` is still a term: the start of its line, whatever is typed.
   const byTerm = { ...choiceFill, proof: choiceFill.proof.replace("by <gap>", "<gap>"), solution: `by ${choiceFill.solution}`, options: [] };
   assert.notEqual(byTerm.proof, choiceFill.proof);

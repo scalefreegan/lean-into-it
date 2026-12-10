@@ -79,153 +79,108 @@ export async function checkExercise(lean: LeanServer, exercise: Exercise, answer
   if (isFixed(exercise.kind)) return checkFixed(exercise, answer);
   if (exercise.kind !== "fill") return checkBody(lean, exercise, answer, answer, cursor, map && exercise.kind === "prove");
   const fill = answer.trim();
-  // What the missing step has to prove: Lean's state at the gap, or at the
-  // start of the step the gap is in (`gapView`).
-  const at = await gapView(lean, exercise);
-  if (!fill) {
-    // Nothing in the gap yet. The state shown does not depend on what goes
-    // in, so it is read with the reference fill in place; only the state is
-    // kept, and an empty gap is never solved.
-    const reply = at ? await checkBody(lean, exercise, fillBody(exercise.proof, exercise.solution), "", at) : null;
-    return { ...refuse(null), cursorGoals: reply?.cursorGoals ?? [] };
-  }
+  // Nothing in the gap yet: only what the missing step has to prove, and an empty gap is never solved.
+  if (!fill) return { ...refuse(null), cursorGoals: await gapGoals(lean, exercise) };
   const wrong = fillProblem(fill);
   if (wrong) return refuse(wrong);
   if (exercise.options.length && !exercise.options.includes(fill)) return refuse("That is not one of the choices.");
-  const reply = await checkBody(lean, exercise, fillBody(exercise.proof, fill), fill, at ?? undefined);
-  // No place to read a state from: there is nothing to show, which is not "no answer yet" (null).
-  return at ? reply : { ...reply, cursorGoals: [] };
+  const reply = await checkBody(lean, exercise, fillBody(exercise.proof, fill), fill);
+  // The fill has been judged. If Lean is lost only now, the verdict stands and no state is shown with it.
+  let cursorGoals: Goal[] = [];
+  try {
+    cursorGoals = await gapGoals(lean, exercise);
+  } catch (e) {
+    if (!(e instanceof LeanUnavailable)) throw e;
+  }
+  return { ...reply, cursorGoals };
 }
 
-/** Per fill exercise (its statement, definitions, proof and solution): where its state is read, or null for nowhere. */
-const gapViews = new Map<string, Position | null>();
+/** Per fill exercise (its statement, definitions and proof): the state shown beside it. */
+const gapStates = new Map<string, Goal[]>();
 
-/** How far a line of a proof is set in. */
-const indentOf = (line: string) => /^\s*/.exec(line)![0].length;
 /** Where a line's own step starts: past the indentation, and past a bullet. */
 const stepStart = (line: string) => /^\s*(?:[·.]\s+)?/.exec(line)![0].length;
 /** A line with nothing on it but space or a comment. */
 const idle = (line: string) => !line.trim() || line.trim().startsWith("--");
-/** A line that ends by opening a block: what comes under it is likely steps, not more of it. */
-const opens = (line: string) => /(?:\bby|=>|\bwith)\s*$/.test(line.replace(/--.*$/, ""));
+
+/** The most places `gapGoals` asks Lean about: each costs an elaboration. */
+const GAP_PLACES = 8;
 
 /**
- * The line a line of a proof is set in under, or -1: none, or (under a
- * bullet, beside the bullet's other steps) none that matters.
- */
-function headOf(lines: string[], line: number): number {
-  const col = stepStart(lines[line]);
-  for (let above = line - 1; above >= 0; above--) {
-    const text = lines[above];
-    if (idle(text)) continue;
-    if (stepStart(text) < col) return above;
-    // A bullet further out, whose step starts no further out: this line is one of its case's steps.
-    if (stepStart(text) > indentOf(text) && indentOf(text) < col) return -1;
-  }
-  return -1;
-}
-
-/**
- * Whether a line looks like the start of a step: it has a bullet, or the
- * line before it opens a block (the last line of a wrapped `have … := by`),
- * or it is set in under nothing, or under a line that opens a block. A line
- * of a move's term does not. This reads the layout only, and can be wrong
- * (`fun x =>` opens no steps): `gapView` asks Lean about every place.
- */
-function startsStep(lines: string[], line: number): boolean {
-  if (stepStart(lines[line]) > indentOf(lines[line])) return true;
-  let before = line - 1;
-  while (before >= 0 && idle(lines[before])) before--;
-  if (before >= 0 && opens(lines[before])) return true;
-  const head = headOf(lines, line);
-  return head < 0 || opens(lines[head]);
-}
-
-/**
- * The places a fill exercise's state might be read from, nearest first:
+ * The places a step of a fill exercise's proof might start, at or before
+ * the gap, nearest first:
  *
- * - the gap, where a step seems to start there (it follows `by`, `=>`, `<;>`
- *   or `;`, or is first on a line that looks like the start of a step);
- * - the start of the gap's line, when the line looks like the start of a step;
- * - going up, the start of each line set in less than any so far that looks
- *   like the start of a step (the first line of the move the gap is in, then
- *   of the moves that one is inside), and at each such depth the one line
- *   before it that is set in the same: a move's later lines are sometimes
- *   set in no further than its first.
+ * - the gap;
+ * - on the gap's line, after each `by`, `=>`, `<;>` and `;` before the gap;
+ * - the start of the gap's line (past a bullet);
+ * - going up, the start of each line set in no further than any so far: the
+ *   first line of the move the gap is in, then the moves that one is in.
  *
- * The layout only says where to look. Which place is used, if any, Lean
- * decides (`gapView`).
+ * The layout only says where to look, and most of these are not the start
+ * of a step. Lean says which are (`gapGoals`).
  */
 export function gapPlaces(proof: string): Position[] {
   const gap = gapPosition(proof);
   if (!gap) return [];
   const lines = bodyLines(proof);
-  const places: Position[] = [];
+  const places: Position[] = [gap];
   const add = (p: Position) => {
     if (!places.some((q) => q.line === p.line && q.character === p.character)) places.push(p);
   };
-  const before = lines[gap.line].slice(stepStart(lines[gap.line]), gap.character);
-  if (/(?:\bby|=>|<;>|;)\s*$/.test(before) || (!before.trim() && startsStep(lines, gap.line))) add(gap);
+  const before = lines[gap.line].slice(0, gap.character);
+  for (const opener of [...before.matchAll(/(?:\bby|=>|<;>|;)\s+/g)].reverse()) add({ line: gap.line, character: opener.index + opener[0].length });
   let col = Infinity;
-  let beside = false;
   for (let line = gap.line; line >= 0; line--) {
     if (line !== gap.line && idle(lines[line])) continue;
     const at = stepStart(lines[line]);
-    if (at > col || (at === col && beside)) continue;
-    beside = at === col;
+    if (at > col) continue;
     col = at;
-    if (startsStep(lines, line)) add({ line, character: at });
+    add({ line, character: at });
   }
-  return places;
+  return places.slice(0, GAP_PLACES);
 }
 
-/** Where a fill ends once it is in the gap. */
-function gapEnd(proof: string, fill: string): Position | null {
-  const gap = gapPosition(proof);
-  if (!gap) return null;
-  const rows = fill.replace(/\r/g, "").trim().split("\n");
-  return rows.length === 1 ? { line: gap.line, character: gap.character + rows[0].length } : { line: gap.line + rows.length - 1, character: rows[rows.length - 1].length };
-}
+/** A step that changes nothing but to leave its name among the facts. Not a term: where no step can start, Lean cannot read it. */
+const HERE = "lii_here";
+const MARK = `obtain ${HERE} : True := trivial`;
 
 /**
- * Where to read the state shown beside a fill exercise: the first of
- * `gapPlaces` where Lean has a state that
+ * What the missing step of a fill exercise has to prove: Lean's state at
+ * the nearest of `gapPlaces` where a step starts. Lean is asked, a place at
+ * a time: the proof is given to it with `sorry` in the gap and a marking
+ * step written at the place. If the mark is among the facts just after it,
+ * a step ran there, so a step starts there, and Lean's state at that point
+ * is the state before it: before the gap's own step, or a step the gap is
+ * inside. Inside a term the mark does not run (there Lean would answer with
+ * the state the whole move leaves, which shows what the fill did).
  *
- * - is the same with the reference fill in the gap as with `sorry` there, so
- *   what is shown never depends on the fill and cannot give it away; and
- * - is not the state just after the fill. Inside a move's term Lean answers
- *   with the state the move leaves (after `exact <gap>`, the next goal),
- *   which is what it also answers just after the fill; where a step really
- *   starts, the state is the one before it.
- *
- * Null when there is no such place: no state is shown. Lean elaborates two
- * proofs for it, however many places; the answer is remembered, since an
- * exercise's proof does not change while the server runs its content.
- * Nothing is remembered when Lean cannot answer, and that is the caller's
- * to report, as for any check.
+ * No fill is in what Lean reads, the reference one included, so the state
+ * cannot give it away, and it is the same whatever is typed. It is
+ * remembered: an exercise's proof does not change while the server runs its
+ * content. Empty when no place will do: no state is shown. Nothing is
+ * remembered when Lean cannot answer.
  */
-async function gapView(lean: LeanServer, exercise: Exercise): Promise<Position | null> {
-  const key = JSON.stringify([exercise.statement, exercise.given, exercise.proof, exercise.solution]);
-  const known = gapViews.get(key);
-  if (known !== undefined) return known;
-  const places = gapPlaces(exercise.proof);
-  // A proof that steps outside a proof is never handed to Lean (checkBody refuses it too).
-  if (escapesIn(fillBody(exercise.proof, exercise.solution)).length) return null;
-  // Lean's state at each place, and last just after the fill. (Of that last
-  // only the reference fill's is used: `rw [sorry]` fails, and a move that
-  // failed leaves the state it started from.)
-  const states = async (fill: string) => {
-    const at = [...places, gapEnd(exercise.proof, fill)!].map((p) => toSource(p, exercise.given));
-    const result = await lean.check("exercise", assemble(exercise.statement, fillBody(exercise.proof, fill), exercise.given), at, true);
-    return at.map((_, i) => goalsAt(result, i));
-  };
-  // The reference fill second: the check that follows is of the same proof, or one like it.
-  const without = await states("sorry");
-  const withFill = await states(exercise.solution);
-  const n = places.length;
-  const view = places.find((_, i) => withFill[i].length && sameGoals(withFill[i], without[i]) && !sameGoals(withFill[i], withFill[n])) ?? null;
-  gapViews.set(key, view);
-  return view;
+async function gapGoals(lean: LeanServer, exercise: Exercise): Promise<Goal[]> {
+  const key = JSON.stringify([exercise.statement, exercise.given, exercise.proof]);
+  const known = gapStates.get(key);
+  if (known) return known;
+  const lines = bodyLines(fillBody(exercise.proof, "sorry"));
+  let found: Goal[] = [];
+  for (const place of gapPlaces(exercise.proof)) {
+    const marked = lines.map((text, i) => (i === place.line ? `${text.slice(0, place.character)}${MARK}; ${text.slice(place.character)}` : text)).join("\n");
+    // A proof that steps outside a proof is never handed to Lean (checkBody refuses it too).
+    if (escapesIn(marked).length) return [];
+    const after = { line: place.line, character: place.character + MARK.length };
+    const result = await lean.check("exercise", assemble(exercise.statement, marked, exercise.given), [place, after].map((p) => toSource(p, exercise.given)), true);
+    const [state, left] = [goalsAt(result, 0), goalsAt(result, 1)];
+    const has = (g: Goal) => g.hypotheses.some((h) => h.names.includes(HERE));
+    if (state.length && !state.some(has) && left.some(has)) {
+      found = state;
+      break;
+    }
+  }
+  gapStates.set(key, found);
+  return found;
 }
 
 const refuse = (refusal: string | null): CheckReply => ({ solved: false, goals: [], cursorGoals: null, error: null, diagnostics: [], forbidden: [], refusal });

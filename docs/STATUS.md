@@ -964,24 +964,29 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   one the move leaves, and with the reference fill in place the "At the
   gap" panel showed the answer: `find-n` in "Epsilon and N" showed 10 and
   `which-n` in "Proving a limit" showed 2 / ε; `choose-split` and
-  `either-way` showed the cases their fills make. Now `gapPlaces`
-  (`web/server/check.ts`) lists where a step seems to start, nearest
-  first: the gap, the start of its line, the first line of the move it
-  is in, the steps that one is inside. `gapView` takes the first where
-  Lean's state is the same with the reference fill as with `sorry`
-  (so it cannot show the fill) and is not the state just after the
-  fill (inside a term Lean answers with what the move leaves, the next
-  goal, which is not what the fill has to prove). Two elaborations on
-  an exercise's first view, remembered after, then the check itself.
-  Where there is no such place the panel says there is nothing to
-  show; when Lean cannot answer, the check fails as any check does. A
-  test holds every fill exercise of the lessons to it. What it rests
-  on: the layout only proposes places and Lean refuses the two kinds
-  above, but a place that passes both can still be further out than
-  the gap's own step (`have h : P := by exact <gap>` on one line shows
-  the goal before the `have`), and a proof laid out unusually (a
-  move's later line set in no further than its first, twice over) can
-  get an earlier step's state or none.
+  `either-way` showed the cases their fills make. Now the reference
+  fill is never in what the state is read from. `gapPlaces`
+  (`web/server/check.ts`) lists where a step might start, nearest
+  first: the gap, after each `by`, `=>`, `<;>` and `;` before it on its
+  line, the start of its line, the start of each line above set in no
+  further (eight at most). `gapGoals` gives Lean the proof with `sorry`
+  in the gap and a marking step (`obtain lii_here : True := trivial`)
+  written at a place: if the mark is among the facts just after it, a
+  step starts there, and Lean's state at that point is the one shown,
+  for the empty gap and beside every fill. Inside a term the mark does
+  not run, so the state a move leaves (the next goal, or the fill's
+  effect) is never shown. One elaboration per place tried on an
+  exercise's first view, remembered after. A fill refused without Lean
+  (brackets, not one of the choices) still does not ask Lean. Where no
+  place will do the panel says there is nothing to show; when Lean
+  cannot answer an empty gap, the check fails as any check does. Four
+  independent reviews shaped this; the first three versions compared
+  states and each showed a wrong goal in some layout. What it rests
+  on: the place is a real step start at or before the gap, but which
+  one is read from the layout, so a move whose later line is set in no
+  further than its first, with a step of an inner proof between them,
+  could get that inner step's state. `conv` steps are not found (the
+  mark is not a `conv` step): the step around them is used.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
