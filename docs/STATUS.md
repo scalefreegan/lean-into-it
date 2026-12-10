@@ -1034,7 +1034,11 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   judge). Its three proofs now forbid `fun_prop`, `continuity`,
   `"*ontinuous*"` (which also catches the instances the library's limit
   lemmas need), `"*Metric*"`, `"*dist_*"`, `"*edist*"`, `"*nndist*"`,
-  `"*tendsto*"`, `"*Tendsto*"` and `"*nhds*"`, as "Continuity" does. In
+  `"*tendsto*"`, `"*Tendsto*"`, `"*nhds*"` and `"*opolog*"`. That last
+  one is in "Continuity" too: a route with no limit or continuity name in it
+  (an order isomorphism of ℝ is a homeomorphism, so open sets do the work)
+  was accepted on both lessons, and is refused by the topology instances it
+  needs (`instOrderTopologyReal`, `HasSolidNorm.orderClosedTopology`). In
   5-04 and 5-05, `"*dist*"` refused honest algebra such as
   `mul_sub_left_distrib`; it is now `"*dist_*"`, `"*edist*"`, `"*nndist*"`.
   Every reference solution of the three lessons passes in the judge.

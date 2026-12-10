@@ -43,7 +43,7 @@ exercises:
     mode: typed
     says: 3x + 1 tends to 7 as x tends to 2.
     statement: ": LimAt (fun x => 3 * x + 1) 2 7"
-    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*", "*tendsto*", "*Tendsto*", "*nhds*"]
+    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*", "*opolog*", "*tendsto*", "*Tendsto*", "*nhds*"]
     solution: |
       intro ε hε
       use ε / 3
@@ -59,7 +59,7 @@ exercises:
     mode: typed
     says: The function whose value is always c tends to c at every point a.
     statement: "(a c : ℝ) : LimAt (fun _ => c) a c"
-    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*", "*tendsto*", "*Tendsto*", "*nhds*"]
+    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*", "*opolog*", "*tendsto*", "*Tendsto*", "*nhds*"]
     solution: |
       intro ε hε
       use 1
@@ -82,7 +82,7 @@ exercises:
     mode: typed
     says: (x² − 1)/(x − 1) tends to 2 as x tends to 1.
     statement: ": LimAt h 1 2"
-    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*", "*tendsto*", "*Tendsto*", "*nhds*"]
+    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*", "*opolog*", "*tendsto*", "*Tendsto*", "*nhds*"]
     solution: |
       intro ε hε
       use ε

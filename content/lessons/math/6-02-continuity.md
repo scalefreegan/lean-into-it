@@ -24,7 +24,7 @@ exercises:
     mode: typed
     says: If f is continuous at a, then f x tends to f a as x tends to a.
     statement: "(f : ℝ → ℝ) (a : ℝ) (hf : ContAt f a) : LimAt f a (f a)"
-    forbid: [simp, simp_all, simpa, aesop, grind, tauto, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*"]
+    forbid: [simp, simp_all, simpa, aesop, grind, tauto, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*", "*opolog*"]
     solution: |
       intro ε hε
       obtain ⟨δ, hδ, h⟩ := hf ε hε
@@ -38,7 +38,7 @@ exercises:
     mode: typed
     says: The function 2x + 5 is continuous at every point a.
     statement: "(a : ℝ) : ContAt (fun x => 2 * x + 5) a"
-    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*"]
+    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*", "*opolog*"]
     solution: |
       intro ε hε
       use ε / 2
@@ -54,7 +54,7 @@ exercises:
     mode: typed
     says: If f and g are continuous at a, so is the function whose value at x is f x + g x.
     statement: "(f g : ℝ → ℝ) (a : ℝ) (hf : ContAt f a) (hg : ContAt g a) : ContAt (fun x => f x + g x) a"
-    forbid: [simp, simp_all, simpa, aesop, grind, bound, polyrith, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*"]
+    forbid: [simp, simp_all, simpa, aesop, grind, bound, polyrith, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*", "*opolog*"]
     solution: |
       intro ε hε
       specialize hf (ε / 2) (by linarith)
@@ -107,7 +107,7 @@ exercises:
     mode: typed
     says: The step function, 0 to the left of 0 and 1 from 0 on, is not continuous at 0.
     statement: ": ¬ ContAt step 0"
-    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*"]
+    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, "*ontinuous*", "*Metric*", "*dist_*", "*edist*", "*nndist*", "*opolog*"]
     solution: |
       intro h
       obtain ⟨δ, hδ, hstep⟩ := h (1 / 2) (by norm_num)
