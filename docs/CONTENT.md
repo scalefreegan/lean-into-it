@@ -249,16 +249,19 @@ term in a `calc` link, a later line of a long move) it is the start of
 that move. Lean says where steps start and whether the gap is in reach of
 one; the server looks at the gap, after each `by`, `=>`, `<;>` and `;`
 before it on its line, the start of its line, and the start of each line
-above that is set in no further (eight places at most). The state is read
-from the proof with `sorry` in the gap, so it cannot give the fill away.
-Two limits: a step that only a mode of Lean's own reads (`conv`) is not
-found, and the step that mode is inside is used; and where Lean does not
-read what is in the gap (a name, as in `intro <gap>` or `fun <gap> =>`,
-and `rw [<gap>]`) it cannot say what the gap is in reach of, so the
-nearest step start is used unless a bracket closes, or a comma stands
-outside every bracket, between it and the gap. Where no place will do, no
-state is shown. `npm run check:content` does not look at this: open the
-exercise and read the panel.
+above that is set in no further (eight places at most, and none where a
+bracket open at the place closes before the gap). The state is read from
+the proof with `sorry` in the gap, so it cannot give the fill away. Three
+limits. A step that only a mode of Lean's own reads (`conv`) is not found,
+and the step that mode is inside is used. Where Lean does not read what
+is in the gap (a name, as in `intro <gap>`, `fun <gap> =>` or `h.<gap>`;
+`rw [<gap>]`; `unfold <gap>`) it cannot say what the gap is in reach of:
+the nearest step start is used, except one inside a bracket with a comma
+between it and the gap (`⟨by simp, fun <gap> => …⟩`). And when a place is
+passed over, the next may be an earlier step of the same block, whose
+state is the gap's step's less what the steps between added. Where no
+place will do, no state is shown. `npm run check:content` does not look
+at this: open the exercise and read the panel.
 Put the gap where a
 wrong answer fails on the gap's own line, not on a later one. The loader checks the shape; whether the solution compiles and
 the other options fail is checked by `npm test`, as for every solution.

@@ -969,7 +969,7 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   (`web/server/check.ts`) lists where a step might start, nearest
   first: the gap, after each `by`, `=>`, `<;>` and `;` before it on its
   line, the start of its line, the start of each line above set in no
-  further (eight at most; not after a `by` whose proof a bracket closes
+  further (eight at most; none where a bracket open at the place closes
   before the gap). `gapGoals` gives Lean the proof with a marking step
   (`obtain lii_here : True := trivial`) written at a place and, in the
   gap, a `sorry` behind a small proof of `lii_here = lii_here`. If the
@@ -982,24 +982,26 @@ Level 5, lesson by lesson (the level stays an outline, and so closed, until
   the marking step does not run, so the state a move leaves (the next
   goal, or the fill's effect) is never shown. One elaboration per place
   tried on an exercise's first view (one more when a place fails the
-  second test), remembered after, and shared by requests that arrive
-  while it is being found. A fill refused without Lean (brackets, not
+  second test), remembered after. A fill refused without Lean (brackets, not
   one of the choices) still does not ask Lean. Where no place will do
   the panel says there is nothing to show; when Lean cannot answer an
   empty gap, the check fails as any check does, and is tried again on
   the next. A test holds the nine fill exercises of the lessons to the
-  states read off their proofs. Six independent reviews shaped this;
+  states read off their proofs. Seven independent reviews shaped this;
   the first three versions compared states and each showed a wrong
   goal in some layout. What it rests on: where Lean does not read the
-  gap (a name, as in `intro <gap>`; `rw [<gap>]`) the second test
-  cannot be asked, and a comma outside every bracket between a place
-  on the gap's line and the gap stands in for it, which a term-mode
-  `match` arm would get past; a move whose later line is set in no
+  gap (a name, as in `intro <gap>` or `h.<gap>`; `rw [<gap>]`) the
+  second test cannot be asked, and in its place a place inside a
+  bracket is passed over when a comma lies between it and the gap,
+  which a term-mode `match` arm would get past; a place passed over
+  can give way to an earlier step of the same block, whose state lacks
+  what the steps between added; a move whose later line is set in no
   further than its first, with a step of the same block between them
-  in the layout, could get that step's state; `conv` steps are not
-  found (the mark is not a `conv` step) and the step around them is
-  used; a proof that Lean cannot finish in time with `sorry` in the
-  gap has no state, and costs the time limit on each view.
+  in the layout, could get that step's state; brackets and commas are
+  read by the character, strings and comments included; `conv` steps
+  are not found (the mark is not a `conv` step) and the step around
+  them is used; a proof that Lean cannot finish in time with `sorry`
+  in the gap has no state, and costs the time limit on each view.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

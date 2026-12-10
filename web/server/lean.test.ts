@@ -959,6 +959,19 @@ test("fill the gap: the state shown is what the missing step has to prove", { sk
   assert.deepEqual(target(await checkExercise(leanServer(), binder, "")), ["True ∧ (P → P)"]);
   assert.deepEqual(target(await checkExercise(leanServer(), { ...binder, proof: "refine ⟨by trivial, fun <gap> => ?_⟩\nexact hp", solution: "hp" }, "")), ["True ∧ (P → P)"]);
   assert.deepEqual(target(await checkExercise(leanServer(), { ...binder, proof: "refine ⟨by trivial, ?_⟩; intro <gap>\nexact hp", solution: "hp" }, "")), ["P → P"]);
+  // The same when that proof closed on an earlier line, with a comma or a bracket.
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...binder, proof: "refine ⟨by\n  trivial,\n  fun <gap> => ?_⟩\nexact hp", solution: "hp" }, "")), ["True ∧ (P → P)"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...binder, proof: "exact And.intro (by\n  trivial) fun <gap> => x" }, "")), ["True ∧ (P → P)"]);
+  assert.deepEqual(target(await checkExercise(leanServer(), { ...typedFill, statement: "(x : ℝ) (h : x = 2) : x = 1 + 1", proof: "rw [show (1:ℝ) + 1 = 2 by\n    norm_num,\n    <gap>]", solution: "h", options: [] }, "")), ["x = 1 + 1"]);
+  // A comma with no bracket around the step is the step's own: its state, with what the step before it left.
+  const comma = { ...typedFill, statement: "(a b : ℕ) (h : a = b ∧ True) : ∃ x, a = x", proof: "have t : True := trivial\nuse b, h.<gap>", solution: "1", options: [] };
+  assert.equal((await checkExercise(leanServer(), comma, "1")).solved, true);
+  const used = await checkExercise(leanServer(), comma, "");
+  assert.deepEqual(target(used), ["∃ x, a = x"]);
+  assert.deepEqual(used.cursorGoals?.[0].hypotheses.map((x) => x.names.join(" ")), ["a b", "h", "t"]);
+  const forall = { ...typedFill, statement: "(a : ℕ → ℝ) : (∀ n, 0 ≤ a n ∧ True) → 0 ≤ a 0", proof: "intro h\nhave key : ∀ n, 0 ≤ a n := fun n => (h n).<gap>\nexact key 0", solution: "1", options: [] };
+  assert.equal((await checkExercise(leanServer(), forall, "1")).solved, true);
+  assert.deepEqual((await checkExercise(leanServer(), forall, "")).cursorGoals?.[0].hypotheses.map((x) => x.names.join(" ")), ["a", "h"]);
   // Nor in `rw [<gap>]`: still the step after `by` on its line, when nothing between them says that proof is over.
   const rewrite = { ...typedFill, statement: "(x : ℝ) (h : x = 2) : x + 0 = 1 + 1", proof: "have h2 : x = 1 + 1 := by rw [<gap>]; norm_num\nsimpa using h2", solution: "h", options: [] };
   assert.equal((await checkExercise(leanServer(), rewrite, "h")).solved, true);
