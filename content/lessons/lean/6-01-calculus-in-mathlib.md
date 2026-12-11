@@ -161,7 +161,7 @@ example (x : ℝ) : HasDerivAt (fun x => x ^ 2) (2 * x) x := by
 id: product
 ```
 
-Keep the two steps apart: the `have`, then the `exact`. Written in one line, Lean can lose track of the chain rule's form before `ring` sees it.
+For the chain rule, keep the two steps apart: the `have`, then the `exact`. Written in one line, Lean leaves a hole in the derivative it is aiming at, and `ring` cannot fill it.
 
 ```exercise
 id: chain
@@ -193,7 +193,7 @@ id: by-continuity
 
 ## Mathlib's integral
 
-*Riemann sums and the integral* built the integral from rectangles. Mathlib's `∫ x in a..b, f x`{say: the integral of f x, x from a to b} is not built that way. It starts from **measure**: a way to give a size to sets of real numbers, and not only to intervals. Then it measures where f takes its values, rather than cutting the x-axis into strips. This is Lebesgue's integral; Mathlib's general form of it is called the Bochner integral. It covers more functions than Riemann's, including the one that is 1 at the rationals and 0 elsewhere, whose integral it says is 0. Where a function has no integral even this way, Mathlib's `∫`{say: integral} gives 0, as `deriv` does. For a continuous function on an interval the two agree, so every number the earlier lessons found is the number Mathlib gives.
+*Riemann sums and the integral* built the integral from rectangles. Mathlib's `∫ x in a..b, f x`{say: the integral of f x, x from a to b} is not built that way. It starts from **measure**: a way to give a size to sets of real numbers, and not only to intervals. Then it measures where f takes its values, rather than cutting the x-axis into strips. This is Lebesgue's integral; Mathlib's general form of it, which also integrates functions whose values are vectors, is called the Bochner integral. It covers more functions than Riemann's, including the one that is 1 at the rationals and 0 elsewhere, whose integral it says is 0. Where a function has no integral even this way, Mathlib's `∫`{say: integral} gives 0, as `deriv` does. For a continuous function on an interval the two agree, so every number the earlier lessons found is the number Mathlib gives.
 
 The library also knows the integrals of the basic functions, and `norm_num` and `simp` use them. The fundamental theorem is still underneath: that is how the library proves those facts. But you no longer have to apply it yourself.
 
