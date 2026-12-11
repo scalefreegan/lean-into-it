@@ -28,7 +28,23 @@
 // today; a loop would be a node of its own kind whose steps carry the state
 // and the invariant at each pass, with no change to how steps are walked.
 
+import { LEAN_WORDS } from "./leanwords.ts";
 import { escapesIn } from "./proof.ts";
+
+/** Lean's keywords the stepper parses itself, each only where it reads it
+ *  (`theorem` and `lemma` only to refuse them with a better reason). */
+const LEAN_OWN = new Set(["def", "inductive", "where", "if", "then", "else", "let", "deriving", "termination_by", "decreasing_by", "Type", "theorem", "lemma"]);
+
+/** Refuse a block comment, and any Lean keyword the stepper does not parse:
+ *  the text goes to Lean as written, so it must tokenise there as here. */
+function leanLike(raw: string, what: string): void {
+  // Lean's `/--` and `/-!` open comments the stepper's reading could
+  // disagree with; a line comment, `--`, is read the same by both.
+  if (raw.includes("/-")) fail(`${what}: write comments with \`--\`, not \`/- … -/\``);
+  for (const word of uncommented(raw).match(/[\p{L}_][\p{L}\p{N}_'!?]*(?:\.[\p{L}_][\p{L}\p{N}_'!?]*)*/gu) ?? [])
+    for (const w of [word, ...word.split(".")])
+      if (LEAN_WORDS.has(w) && !LEAN_OWN.has(w)) fail(`${what}: \`${w}\` is one of Lean's keywords, which the stepper does not run`);
+}
 
 export type Value = number | boolean | readonly Value[] | Ctor;
 export interface Ctor {
@@ -390,7 +406,11 @@ function binders(p: Parser): { name: string; type: string }[] {
   while (p.is("(")) {
     p.i++;
     const names: string[] = [];
-    while (p.peek()?.kind === "id" && !p.is(":")) names.push(p.toks[p.i++]!.text);
+    while (p.peek()?.kind === "id" && !p.is(":")) {
+      const name = p.toks[p.i++]!.text;
+      if (!/^[\p{L}_][\p{L}\p{N}_']*$/u.test(name) || KEYWORDS.has(name)) fail(`\`${name}\` cannot name a variable`);
+      names.push(name);
+    }
     p.take(":");
     const start = p.i;
     let depth = 0;
@@ -441,6 +461,7 @@ const DECREASING = new Set(["omega", "all_goals omega", "simp_wf", "all_goals si
 export function parseProgram(source: string): Program {
   const program: Program = { defs: new Map(), ctors: new Map(), types: new Map() };
   const defs: { name: string; header: Tok[]; caseLines: { text: string; line: number }[]; body: Tok[] | null; line: number; measure: Expr | null }[] = [];
+  leanLike(source, "`program`");
   for (const decl of declarations(source)) {
     // An attribute (`@[simp]`) changes nothing the stepper runs.
     const attribute = /^@\[[^\]]*\]\s*/.exec(decl.text)?.[0] ?? "";
@@ -1018,6 +1039,8 @@ export function becomes(t: Trace, n: TraceNode, done: ReadonlySet<number>): stri
 export interface Property {
   /** The statement's binders, which name the called function's arguments in order. */
   names: string[];
+  /** Each binder's type, as written. */
+  types: string[];
   binders: string;
   body: Expr;
   bodyText: string;
@@ -1025,6 +1048,7 @@ export interface Property {
 
 /** `(xs ys : List ℕ) : len (app xs ys) = len xs + len ys`. */
 export function parseProperty(statement: string): Property {
+  leanLike(statement, "`property`");
   const p = new Parser(lex(statement));
   const bs = binders(p);
   if (!bs.length) fail("`property` starts with its variables, as `(xs ys : List ℕ) :`");
@@ -1032,7 +1056,7 @@ export function parseProperty(statement: string): Property {
   p.take(":");
   const bodyToks = p.toks.slice(p.i);
   const body = parseExpr(text(bodyToks));
-  return { names: bs.map((b) => b.name), binders: bindersText, body, bodyText: text(bodyToks) };
+  return { names: bs.map((b) => b.name), types: bs.map((b) => b.type), binders: bindersText, body, bodyText: text(bodyToks) };
 }
 
 export interface Holds {
@@ -1172,6 +1196,7 @@ export function readStepper(params: Record<string, unknown>): Stepper | string {
       property = parseProperty(params.property);
       // Written to Lean as is: its names resolved now, as the program's are.
       resolve(program, property.body, new Set(property.names));
+      for (const type of property.types) if (!knownType(program, type)) fail(`\`property\`: the stepper runs ℕ, Bool, lists and the program's own inductive types, not \`${type}\``);
       const arity = program.defs.get(head)!.arity;
       if (property.names.length !== arity) return `\`property\` names ${property.names.length} variable${property.names.length === 1 ? "" : "s"}, and \`${head}\` takes ${arity} argument${arity === 1 ? "" : "s"}: they are its arguments, in order`;
       for (const n of t.nodes.filter((x) => x.fn === head)) holdsAt(program, property, n.args);

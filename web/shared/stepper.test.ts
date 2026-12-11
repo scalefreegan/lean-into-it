@@ -85,7 +85,7 @@ test("the property at every call, with both sides' values, true or false", () =>
   // `2 * sum n = n * (n + 1)` must not read `2 * 6 = 3 * 3 + 1` (false as
   // written; 3 * 3 + 1 is 10, not 12).
   const p = parseProgram("def sum : ℕ → ℕ\n  | 0 => 0\n  | n + 1 => sum n + (n + 1)");
-  const prop = { names: ["n"], binders: "(n : ℕ)", body: parseExpr("2 * sum n = n * (n + 1)"), bodyText: "2 * sum n = n * (n + 1)" };
+  const prop = { names: ["n"], types: ["ℕ"], binders: "(n : ℕ)", body: parseExpr("2 * sum n = n * (n + 1)"), bodyText: "2 * sum n = n * (n + 1)" };
   assert.deepEqual(holdsAt(p, prop, [3]), { holds: true, sides: "2 * 6 = 3 * (3 + 1)" });
 });
 
@@ -158,7 +158,7 @@ test("what the stepper refuses, and why", () => {
       "decreasing_by all_goals omega\n  axiom cheat : ∀ {p : Prop}, p\n  macro_rules | `(tactic| decide +kernel) => `(tactic| exact cheat)",
       'decreasing_by omega "x"',
       "decreasing_by",
-    ].map((d): [Record<string, unknown>, RegExp] => [{ program: `def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by n\n${d}`, call: "f 2" }, /`decreasing_by`/]),
+    ].map((d): [Record<string, unknown>, RegExp] => [{ program: `def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by n\n${d}`, call: "f 2" }, /`decreasing_by`|one of Lean's keywords/]),
     [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by n ++", call: "f 2" }, /ends too early/],
     [{ program: "def f (n : ℕ) : ℕ :=\n  let := 1\n  n", call: "f 2" }, /`let` needs a name/],
     [{ program: "def f : ℕ → ℕ\n  | n => f (n + 1)", call: "f 0" }, /more than 40 calls to draw/],
@@ -172,7 +172,7 @@ test("what the stepper refuses, and why", () => {
     [{ ...appEx!, proof: "induction xs with\n| nil => rfl\n| cons x xs ih => rfl\n| zero => rfl" }, /a `List ℕ` has no case `zero`/],
     // A `theorem` or `lemma` in `program` would reach Lean exactly as
     // written, unread by this parser: refused outright, whatever it hides.
-    [{ program: "theorem t : True := trivial\n  axiom evil : False", call: "f 1" }, /does not run a `theorem` written in `program`/],
+    [{ program: "theorem t : True := trivial\n  axiom evil : False", call: "f 1" }, /does not run a `theorem` written in `program`|`axiom` is one of Lean's keywords/],
     [{ program: "lemma t : True := trivial", call: "f 1" }, /does not run a `lemma` written in `program`/],
     // A number too big to read reliably is refused, not silently rounded.
     [{ program: lists, call: "len [99999999999999999999999999999999]" }, /is too large a number/],
@@ -182,16 +182,24 @@ test("what the stepper refuses, and why", () => {
     // Every name is resolved when the program is read: a branch no call
     // takes, a case no call matches, or a measure cannot carry a command
     // (the program reaches Lean as written).
-    [{ program: "def f : ℕ → ℕ\n  | 0 => 0\n  | n + 1 => f n\n  run_cmd IO.println 4444", call: "f 0" }, /`run_cmd` is not defined/],
-    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\n  run_cmd IO.println 4242", call: "f 0" }, /`run_cmd` is not defined/],
-    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by if n = 0 then n else n\n  run_cmd IO.println 4343", call: "f 0" }, /`run_cmd` is not defined/],
+    [{ program: "def f : ℕ → ℕ\n  | 0 => 0\n  | n + 1 => f n\n  run_cmd IO.println 4444", call: "f 0" }, /`run_cmd` is not defined|`run_cmd` is one of Lean's keywords/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\n  run_cmd IO.println 4242", call: "f 0" }, /`run_cmd` is not defined|`run_cmd` is one of Lean's keywords/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by if n = 0 then n else n\n  run_cmd IO.println 4343", call: "f 0" }, /`run_cmd` is not defined|`run_cmd` is one of Lean's keywords/],
     [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else g n", call: "f 0" }, /`g` is not defined/],
     [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f n n", call: "f 0" }, /`f` takes 1 argument, and is given 2/],
-    [{ program: lists, call: "len [1]", property: "(xs : List ℕ) : if len xs = 9 then run_cmd IO.println 1 else True" }, /is not defined/],
+    [{ program: lists, call: "len [1]", property: "(xs : List ℕ) : if len xs = 9 then run_cmd IO.println 1 else True" }, /is not defined|one of Lean's keywords/],
     // deriving and attributes are not lexed, so they are held to fixed forms.
     [{ program: 'inductive T where\n  | a\n  | b\n  deriving DecidableEq #eval IO.println "pwn"\n\ndef f (t : T) : ℕ := 0', call: "f .a" }, /cannot read `deriving/],
     [{ program: '@[deprecated "]\ndef f (n : ℕ) : ℕ := n -- " ] def f (n : Nat) : Nat := n #eval IO.println "pwn"', call: "f 2" }, /attributes `@\[simp\]` and `@\[reducible\]` only/],
     [{ program: "inductive T where\n  | a : Foo → T\n\ndef f (n : ℕ) : ℕ := n", call: "f 2" }, /`T.a`: .*not `Foo`/],
+    // The text goes to Lean as written, so it must tokenise there as the stepper reads it (the third review's reproducers).
+    [{ program: '/--/\n-- -/ run_cmd IO.println "DOC"\ndef f (n : ℕ) : ℕ := n', call: "f 1" }, /comments with `--`/],
+    [{ program: "def f (n : ℕ) : ℕ := n", call: "f 1", property: "(n : ℕ run_cmd IO.println (Nat.repr 4242)) : f n = n" }, /`run_cmd` is one of Lean's keywords/],
+    [{ program: "def f (n : ℕ) : ℕ := n", call: "f 1", property: "(n : ℤ) : f n = n" }, /`property`: .*not `ℤ`/],
+    [{ program: "def f (n run_cmd IO.println Nat.zero : ℕ) : ℕ := n", call: "f 1 2 3 4" }, /`run_cmd` is one of Lean's keywords/],
+    [{ program: "def f (n IO.x : ℕ) : ℕ := n", call: "f 1 2" }, /`IO.x` cannot name a variable/],
+    [{ program: "inductive open where\n  | a\n\ndef f (n : ℕ) : ℕ := n", call: "f 1" }, /`open` is one of Lean's keywords/],
+    [{ program: "def f (n : ℕ) : ℕ := n -- a line comment is fine\n  set_option x 1", call: "f 1" }, /`set_option` is one of Lean's keywords/],
   ];
   for (const [params, why] of cases) assert.match(refused(params), why, JSON.stringify(params));
   // The fixed forms that are taken.

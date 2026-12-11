@@ -1203,7 +1203,16 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   read (parameters, pattern and `let` names, the program's functions and
   constructors, each with its number of arguments), `deriving` takes
   class names only, attributes are `@[simp]` and `@[reducible]` only, and
-  a constructor's field types are held to the stepper's types. A Gallery example
+  a constructor's field types are held to the stepper's types. A third
+  review found the stepper and Lean could still read the text apart: a
+  `/--/` comment (an open doc comment to Lean), the property's binders
+  (written raw), and a Lean keyword as a bound name. So a program or
+  property may not contain a block comment, nor any of Lean's reserved
+  keywords the stepper does not parse itself (`web/shared/leanwords.ts`,
+  the word-like tokens of the pinned Lean with Mathlib, which
+  `contentcheck.test.ts` compares with Lean's own token table); a bound
+  name is a plain identifier; the property's types are the stepper's; and
+  the Tutor's word filter now reads the property too. A Gallery example
   (a binary search on a sorted list, by index with a `get` of its own) is
   checked by `contentcheck.test.ts`, with a `decreasing_by` that does not
   prove the decrease refused by Lean. A `termination_by` function needs
@@ -1215,7 +1224,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-22 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+23 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1237,6 +1246,7 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-0lv.3.5` | Sorted, and the same elements (`programs-7-sorted-permutation`) | 2 |  |
 | `lii-0lv.3.6` | Insertion sort, proved (`programs-7-insertion-sort`) | 2 | `.3.5` |
 | `lii-ayu` | Program stepper: an indented command after `proof` reaches Lean as a command (found in PR #102's review) | 1 |  |
+| `lii-0lv.3.13` | Word filter: a `/--/` comment hides Lean from `scratchProblems` (found in PR #102's third review) | 2 |  |
 | `lii-0lv.3.7` | Why it stops (`programs-7-termination`) | 2 | `.3.1` |
 | `lii-0lv.3.8` | Binary search (`programs-7-binary-search`) | 2 | `.3.1`, `.3.7` |
 | `lii-0lv.3.9` | Trees and structural induction (`programs-7-trees`) | 2 |  |

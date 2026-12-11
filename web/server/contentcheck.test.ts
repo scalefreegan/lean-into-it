@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { LEAN_WORDS } from "../shared/leanwords.ts";
 import type { CheckReply } from "../shared/wire.ts";
 import type { Content } from "../shared/content.ts";
 import { speakableText, spokenBlocks } from "../shared/tts/speakable.ts";
@@ -522,4 +523,32 @@ test("every lesson there is can be said: the spoken words line up, and nothing i
     }
   }
   assert.deepEqual(spokenCoverage(content), { formulas: [], symbols: [] });
+});
+
+test("the stepper's list of Lean's keywords is Lean's own: every word-like token of the pinned Lean with Mathlib", { skip }, () => {
+  // The stepper refuses these where it reads a name (web/shared/leanwords.ts):
+  // a keyword missing from the list could end Lean's term and start a command.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lii-words-"));
+  try {
+    const file = path.join(dir, "Words.lean");
+    fs.writeFileSync(
+      file,
+      [
+        "import Mathlib",
+        "open Lean in",
+        "run_cmd do",
+        "  let toks : Array String := (Lean.Parser.parserExtension.getState (← getEnv)).tokens.values",
+        "  let ids := toks.filter fun t => t.any Char.isAlpha && t.all (fun c => c.isAlphanum || c == '_' || c == '!' || c == '?' || c == '\\'' || c == '.')",
+        '  IO.println ("\\n".intercalate (ids.qsort (· < ·)).toList)',
+        "",
+      ].join("\n"),
+    );
+    const out = spawnSync("lake", ["env", "lean", file], { cwd: path.resolve(import.meta.dirname, "../../lean"), encoding: "utf8", timeout: 300_000 });
+    assert.equal(out.status, 0, out.stderr + out.stdout);
+    const words = out.stdout.split("\n").filter(Boolean);
+    assert.ok(words.length > 100, out.stdout);
+    assert.deepEqual(words.filter((w) => !LEAN_WORDS.has(w)), [], "regenerate web/shared/leanwords.ts");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
