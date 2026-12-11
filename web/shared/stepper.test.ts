@@ -142,7 +142,7 @@ test("what the stepper refuses, and why", () => {
     [{ program: lists, call: "nope [1]" }, /`call` must be a function of the program/],
     [{ program: lists, call: "len [1]", follow: ["rev"] }, /`follow`: `rev` is not a function/],
     [{ program: "def f : ℕ → ℕ\n  | 0 => 1", call: "f 3" }, /no case of `f` matches `f 3`/],
-    [{ program: "def f : ℤ → ℤ\n  | n => n", call: "f 3" }, /not `ℤ`/],
+    [{ program: "def f : ℤ → ℤ\n  | n => n", call: "f 3" }, /not `ℤ`|`ℤ` is one of Lean's keywords/],
     [{ program: "def f : ℕ → Bool\n  | n => n + n", call: "f 3" }, /`f` is declared to give a `Bool`, and gives `6`/],
     [{ program: "def f : ℕ → ℕ\n  | n => f (n + 1)\ntermination_by n => 0", call: "f 0" }, /without `x =>`/],
     [{ program: "def f : ℕ → ℕ\n  | 0 => 0\n  | n + 1 => f n\ntermination_by n", call: "f 2" }, /on a definition by `:=`/],
@@ -195,13 +195,23 @@ test("what the stepper refuses, and why", () => {
     // The text goes to Lean as written, so it must tokenise there as the stepper reads it (the third review's reproducers).
     [{ program: '/--/\n-- -/ run_cmd IO.println "DOC"\ndef f (n : ℕ) : ℕ := n', call: "f 1" }, /comments with `--`/],
     [{ program: "def f (n : ℕ) : ℕ := n", call: "f 1", property: "(n : ℕ run_cmd IO.println (Nat.repr 4242)) : f n = n" }, /`run_cmd` is one of Lean's keywords/],
-    [{ program: "def f (n : ℕ) : ℕ := n", call: "f 1", property: "(n : ℤ) : f n = n" }, /`property`: .*not `ℤ`/],
+    [{ program: "def f (n : ℕ) : ℕ := n", call: "f 1", property: "(n : Fin 3) : f n = n" }, /`property`: .*not `Fin 3`/],
     [{ program: "def f (n run_cmd IO.println Nat.zero : ℕ) : ℕ := n", call: "f 1 2 3 4" }, /`run_cmd` is one of Lean's keywords/],
     [{ program: "def f (n IO.x : ℕ) : ℕ := n", call: "f 1 2" }, /`IO.x` cannot name a variable/],
     [{ program: "inductive open where\n  | a\n\ndef f (n : ℕ) : ℕ := n", call: "f 1" }, /`open` is one of Lean's keywords/],
     [{ program: "def f (n : ℕ) : ℕ := n -- a line comment is fine\n  set_option x 1", call: "f 1" }, /`set_option` is one of Lean's keywords/],
+    // Lean reads the longer of a name and a token (the fourth review's reproducers): a word run on into a symbol.
+    [{ program: "inductive T where\n  | a (n : ℕ)\n  | b\n\ndef g (x : ℕ) : ℕ := x\n\ndef f (gen_injective_theorems T : ℕ) : ℕ := g gen_injective_theorems%T", call: "f 1 2" }, /`gen_injective_theorems%` is one of Lean's keywords/],
+    [{ program: "def eval : ℕ := 0\ndef f (n : ℕ) : ℕ := if n = 0 then 0 else n + eval%5", call: "f 0" }, /`eval%` is one of Lean's keywords/],
+    [{ program: "def ofNat (n : ℕ) : ℕ := n + 1\ndef f (n : ℕ) : ℕ := ofNat(n) - ofNat(n) + n", call: "f 2", follow: ["f", "ofNat"] }, /`ofNat\(` is one of Lean's keywords/],
+    [{ program: "def ofNat (n : ℕ) : ℕ := n + 1\ndef f (n : ℕ) : ℕ := n", call: "f 2", property: "(n : ℕ) : f n = ofNat(n)" }, /`ofNat\(` is one of Lean's keywords/],
+    // A number run on into a name: `0x1` is one number to Lean.
+    [{ program: "def f (a : ℕ) (b : Bool) : Bool := a = 0 && b\ndef g (x1 : Bool) : Bool := f 0x1 = f 0x1", call: "g true", follow: ["g", "f"] }, /write a space after the number `0`/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by structural n", call: "f 1" }, /`termination_by structural`/],
   ];
   for (const [params, why] of cases) assert.match(refused(params), why, JSON.stringify(params));
+  // With a space, the same words are names.
+  assert.equal(typeof readStepper({ program: "def ofNat (n : ℕ) : ℕ := n + 1\ndef f (n : ℕ) : ℕ := ofNat (n) - 1", call: "f 2" }), "object");
   // The fixed forms that are taken.
   assert.equal(typeof readStepper({ program: "inductive T where\n  | a\n  | b\n  deriving DecidableEq, Repr\n\n@[simp]\ndef f (t : T) : ℕ := 0", call: "f .a" }), "object");
   // A call that is fine where the function it follows is the one inside.

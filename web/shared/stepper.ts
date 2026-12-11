@@ -33,7 +33,7 @@ import { escapesIn } from "./proof.ts";
 
 /** Lean's keywords the stepper parses itself, each only where it reads it
  *  (`theorem` and `lemma` only to refuse them with a better reason). */
-const LEAN_OWN = new Set(["def", "inductive", "where", "if", "then", "else", "let", "deriving", "termination_by", "decreasing_by", "Type", "theorem", "lemma"]);
+const LEAN_OWN = new Set(["def", "inductive", "where", "if", "then", "else", "let", "deriving", "termination_by", "decreasing_by", "Type", "theorem", "lemma", "_", "ℕ"]);
 
 /** Refuse a block comment, and any Lean keyword the stepper does not parse:
  *  the text goes to Lean as written, so it must tokenise there as here. */
@@ -41,9 +41,16 @@ function leanLike(raw: string, what: string): void {
   // Lean's `/--` and `/-!` open comments the stepper's reading could
   // disagree with; a line comment, `--`, is read the same by both.
   if (raw.includes("/-")) fail(`${what}: write comments with \`--\`, not \`/- … -/\``);
-  for (const word of uncommented(raw).match(/[\p{L}_][\p{L}\p{N}_'!?]*(?:\.[\p{L}_][\p{L}\p{N}_'!?]*)*/gu) ?? [])
-    for (const w of [word, ...word.split(".")])
-      if (LEAN_WORDS.has(w) && !LEAN_OWN.has(w)) fail(`${what}: \`${w}\` is one of Lean's keywords, which the stepper does not run`);
+  const text = uncommented(raw);
+  // Lean reads the longer of a name and a token starting there (a tie goes
+  // to the token): `eval%5` is one token to Lean, a name and `%` here.
+  for (const m of text.matchAll(/[\p{L}_][\p{L}\p{N}_'!?]*(?:\.[\p{L}_][\p{L}\p{N}_'!?]*)*/gu)) {
+    const word = m[0];
+    for (const token of LEAN_WORDS)
+      if (token.length >= word.length && text.startsWith(token, m.index) && !(token === word && LEAN_OWN.has(word)))
+        fail(`${what}: \`${token}\` is one of Lean's keywords, which the stepper does not run`);
+    for (const part of word.split(".")) if (LEAN_WORDS.has(part) && !LEAN_OWN.has(part)) fail(`${what}: \`${part}\` is one of Lean's keywords, which the stepper does not run`);
+  }
 }
 
 export type Value = number | boolean | readonly Value[] | Ctor;
@@ -78,6 +85,8 @@ function lex(text: string): Tok[] {
       continue;
     }
     const num = /^\d+/.exec(text.slice(i));
+    // Lean reads `0x1` as one number (and `1e3`, `0b1` …); here it would be two tokens.
+    if (num && /^[\p{L}\p{N}_.']/u.test(text.slice(i + num[0].length))) fail(`write a space after the number \`${num[0]}\`: \`${text.slice(i, i + num[0].length + 2)}\` reads differently in Lean`);
     if (num) {
       out.push({ kind: "num", text: num[0] });
       i += num[0].length;
@@ -492,6 +501,8 @@ export function parseProgram(source: string): Program {
       if (!by) fail("`decreasing_by` needs a `termination_by` before it: say what shrinks");
       measureText = by![1]!.trim();
       if (!measureText) fail("`termination_by` needs what shrinks: `termination_by hi - lo`");
+      // `termination_by structural x` asks Lean for structural recursion: a keyword to Lean, a name here.
+      if (/^structural\b/.test(measureText)) fail("`termination_by structural` is not run by the stepper: write the measure itself");
       if (/^[^:]*=>/.test(measureText)) fail("write `termination_by` on a definition whose arguments are named before the colon, without `x =>`");
       const decreasing = /^\s*decreasing_by\b([\s\S]*)$/m.exec(tail)?.[1];
       if (decreasing !== undefined) {
@@ -1266,7 +1277,7 @@ export function stepperLean(params: Record<string, unknown>): string | { error: 
       seen.add(line);
     }
   }
-  if (typeof params.proof === "string") out.push("", `theorem lii_stepper_proof ${params.property} := by`, ...params.proof.trimEnd().split("\n").map((l) => `  ${l}`), "", AXIOM_CHECK);
+  if (typeof params.proof === "string") out.push("", `theorem lii_stepper_proof ${s.property!.binders} : ${s.property!.bodyText} := by`, ...params.proof.trimEnd().split("\n").map((l) => `  ${l}`), "", AXIOM_CHECK);
   return out.join("\n") + "\n";
 }
 
