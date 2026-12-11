@@ -149,7 +149,7 @@ Landed in the first PR, the foundation slice:
   tangent's), `riemann-sum` (n rectangles, left, right or midpoint, beside
   the area) and `sequence-limit` (an ε band and the first N from which
   every term drawn stays inside). Each says it is a picture, not a proof.
-  In the Lab under Limits; Level 5's lessons use `sequence-limit` now, and Level 6 is still an outline.
+  In the Lab under Limits; Level 5's lessons use `sequence-limit`, and Level 6's use `secant-tangent` and `riemann-sum`.
 - The content-check tests' Lean has the app's 20 s limit (`lii-z19`): with
   6 s an ordinary check timed out when the full suite loaded the machine.
 - Informal beside formal (`lii-53v.3`): the widget `informal-formal` sets a
@@ -398,7 +398,7 @@ Landed in the first PR, the foundation slice:
   `Function.cantor_surjective`, and every proof has `theorems: [Set.ext_iff]`:
   an empty `theorems` list set no limit at all, and is now refused (`lii-dvy.12.15`).
   While it was being written the level was an outline, so nothing could open
-  it (`lii-dvy.12.11`, which still holds for Levels 6–8). It opened with
+  it (`lii-dvy.12.11`, which still holds for Levels 7 and 8). It opened with
   its moves (`lii-dvy.12.10`): `show`, `change`, `rintro`, `ext`, `funext`
   and `refine`, each with a sentence and a Lab example Lean accepts. `show`
   and `change` joined the list because "Sets are predicates" teaches them
@@ -1106,6 +1106,22 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   on continuous functions; `norm_num` computes ∫ x² from 0 to 2. A match
   pairs four of the level's results with Mathlib's statements. One
   `proof-state` widget.
+- Level 6 opened (`lii-0lv.2.9`): `content/curriculum.yaml` drops its
+  `status: outline`, so it opens when enough of Level 5 is mastered, its
+  proofs count towards mastery and review, and placement covers it. Its
+  moves are `fun_prop` and `continuity`, as planned, each with a sentence
+  and a Lab example Lean accepts (`web/shared/lab.ts`), each coloured and
+  offered by the editor, and each with a watch line saying what to change
+  so it fails. No other tactic joins: `push_cast` is taught in "Riemann
+  sums and the integral" but no later lesson uses it, and `by_cases` only
+  stands in a fill's shown proof. (`unfold`, which lessons have used since
+  Level 4, is still listed as Level 7's move.) PRD, README and CONTENT.md
+  say Levels 0 to 6 are written. Tests that used Level 6 as their outline
+  now use Level 7 (`sorted-permutation`). Plain words for both moves'
+  failure on a function that is not continuous everywhere: `fun_prop`
+  names what it needed and could not prove, and `continuity`, whose error
+  names `aesop`, is said as the search it is, with the piece it was left
+  with.
 - Library routes shut in Level 5 and 6 (`lii-0lv.2.10`): in "Epsilon and
   delta" a learner could prove the Tendsto form with Mathlib and turn it
   back into `LimAt` (the constant exercise was accepted that way in the
@@ -1170,7 +1186,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-23 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+22 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1181,12 +1197,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-198` | push_neg is deprecated: the Famous Proof still uses it, and lessons forbid it but not push | 3 | |
 | `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
-
-### Level 6: Continuity, derivatives, integrals (epic `lii-0lv.2`)
-
-| Bead | Title | P | Needs |
-|---|---|---|---|
-| `lii-0lv.2.9` | Level 6 moves (fun_prop, continuity), and the level opened | 2 | the lessons above, `.1.9` |
 
 ### Level 7: Verified programs (epic `lii-0lv.3`)
 

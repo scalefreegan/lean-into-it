@@ -77,7 +77,7 @@ test("the prompt keeps claimed apart from verified, asks for sources it opened, 
   assert.match(p, /^Today is 2026-11-21\./);
   assert.match(p, /What about X\?/);
   assert.match(p, /- implication: /);
-  assert.match(p, /- function-limits: .*\(outlined, level 6, not yet written\)/);
+  assert.match(p, /- sorted-permutation: .*\(outlined, level 7, not yet written\)/);
 });
 
 test("a map is made, its links checked, saved with its date, listed, reopened and deleted", async (t) => {

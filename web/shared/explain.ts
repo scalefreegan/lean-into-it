@@ -208,6 +208,19 @@ export function explain(message: string, context?: string): string | null {
   if ((m = /^`push (Not|Bool\.not)` made no progress/.exec(first))) {
     return m[1] === "Not" ? "push Not found no “not” to move: there is none, or it is already as far in as it goes." : "Write push Not, with a capital N. With a small n, not is the function on true and false, and there is none of that here.";
   }
+  // Level 6's moves (Lean v4.36.0). fun_prop names what it could not prove;
+  // continuity is aesop underneath, and its failure names aesop, not continuity.
+  if ((m = /^`fun_prop` was unable to prove `([\s\S]+?)`(?:\n|$)/.exec(message))) {
+    const need = /Failed to prove necessary assumption `([^`]+)`/.exec(message);
+    return need
+      ? `fun_prop could not prove “${m[1].trim()}”. One piece needs “${need[1]}”, which is not true everywhere or not known: the function may fail to be continuous somewhere.`
+      : `fun_prop could not prove “${m[1].trim()}”. It takes the formula apart and looks up each piece, and one piece is not known to have the property.`;
+  }
+  if ((m = /^Tactic `aesop` failed, failed to prove the goal after exhaustive search\.\nInitial goal:\n\s*⊢ (Continuous [\s\S]*?)\n(?:Remaining goals after safe rules:\n[\s\S]*?⊢ (.+))?/.exec(message))) {
+    return m[2]
+      ? `The search (continuity, or aesop) found no proof that “${m[1].trim()}”. It got as far as “${m[2].trim()}”, a piece it does not know to be continuous: is the function continuous everywhere?`
+      : `The search (continuity, or aesop) found no proof that “${m[1].trim()}”. Is the function continuous everywhere?`;
+  }
   if (/^`?simp`? made no progress/.test(first)) {
     return "simp found nothing in its library of facts that makes this goal simpler.";
   }

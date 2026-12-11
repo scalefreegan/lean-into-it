@@ -180,7 +180,6 @@ levels:
   - id: 6
     title: Continuity, derivatives, integrals
     ladder: 4
-    status: outline
     summary: Calculus revisited, this time with every step justified.
     moves: [fun_prop, continuity]
     concepts:

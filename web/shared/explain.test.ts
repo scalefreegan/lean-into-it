@@ -88,6 +88,9 @@ test("the Level 2 moves' refusals, from Lean's own messages", () => {
   assert.match(explain("`push Bool.not` made no progress at `h`") ?? "", /capital N/);
   // filter_upwards on a goal that is not an "eventually" (Lean v4.36.0).
   assert.match(explain("Type mismatch\n  Filter.mp_mem h1 ?m.15\nhas type\n  ?m.20 ∈ Filter.atTop\nbut is expected to have type\n  ∀ (n : ℕ), 0 < f n") ?? "", /^filter_upwards proves a goal that says something holds eventually/);
+  // Level 6's moves, on a function that is not continuous everywhere (Lean v4.36.0).
+  assert.match(explain("`fun_prop` was unable to prove `Continuous fun x => x ^ 2 + x⁻¹`\n\nIssues:\n  Failed to prove necessary assumption `∀ (x : ℝ), x ≠ 0` when applying theorem `Continuous.fun_inv₀`.") ?? "", /^fun_prop could not prove “Continuous fun x => x \^ 2 \+ x⁻¹”\. One piece needs “∀ \(x : ℝ\), x ≠ 0”/);
+  assert.match(explain("Tactic `aesop` failed, failed to prove the goal after exhaustive search.\nInitial goal:\n  ⊢ Continuous fun x => Real.exp x * ↑⌊x⌋\nRemaining goals after safe rules:\n  case hg.hf\n  ⊢ Continuous Int.floor") ?? "", /^The search \(continuity, or aesop\) found no proof that “Continuous fun x => Real\.exp x \* ↑⌊x⌋”\. It got as far as “Continuous Int\.floor”/);
   assert.match(explain("Tactic `rfl` failed: The left-hand side\n  0 + a\nis not definitionally equal to the right-hand side\n  a\n\na : ℕ\n⊢ 0 + a = a") ?? "", /“0 \+ a” and “a”/);
 });
 
