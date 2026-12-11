@@ -1195,7 +1195,15 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   refused. The `decreasing_by` tactics reach Lean as written and outside
   any brackets, where an indented command is a command, so they must be
   among a few known lines (`omega`, `all_goals omega`, `simp_wf`,
-  `decreasing_tactic`, …), not merely pass `escapesIn`. A Gallery example
+  `decreasing_tactic`, …), not merely pass `escapesIn`. The review found
+  more of `program` reaching Lean unread (some on main before): a branch
+  no call takes, a case no call matches, or the measure could carry a
+  command (`run_cmd …`), and so could a `deriving` line or an attribute.
+  Now every name in the program and the property is resolved when it is
+  read (parameters, pattern and `let` names, the program's functions and
+  constructors, each with its number of arguments), `deriving` takes
+  class names only, attributes are `@[simp]` and `@[reducible]` only, and
+  a constructor's field types are held to the stepper's types. A Gallery example
   (a binary search on a sorted list, by index with a `get` of its own) is
   checked by `contentcheck.test.ts`, with a `decreasing_by` that does not
   prove the decrease refused by Lean. A `termination_by` function needs
