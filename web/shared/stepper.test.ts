@@ -148,8 +148,17 @@ test("what the stepper refuses, and why", () => {
     [{ program: "def f : ℕ → ℕ\n  | 0 => 0\n  | n + 1 => f n\ntermination_by n", call: "f 2" }, /on a definition by `:=`/],
     [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ndecreasing_by omega", call: "f 2" }, /needs a `termination_by` before it/],
     [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by", call: "f 2" }, /needs what shrinks/],
-    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by n\ndecreasing_by native_decide", call: "f 2" }, /“native_decide” is a way to step outside a proof/],
-    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by n\ndecreasing_by\n  omega\n  #eval 1", call: "f 2" }, /“#eval” is a way to step outside a proof/],
+    // decreasing_by's tactics reach Lean outside any brackets, where an
+    // indented command is a command: only a few known lines are taken.
+    ...[
+      "decreasing_by native_decide",
+      "decreasing_by\n  omega\n  #eval 1",
+      'decreasing_by all_goals first | fail "--" | omega #eval IO.println "ran"',
+      'decreasing_by all_goals omega\n  elab "boom" : command => IO.println "ran"\n  boom',
+      "decreasing_by all_goals omega\n  axiom cheat : ∀ {p : Prop}, p\n  macro_rules | `(tactic| decide +kernel) => `(tactic| exact cheat)",
+      'decreasing_by omega "x"',
+      "decreasing_by",
+    ].map((d): [Record<string, unknown>, RegExp] => [{ program: `def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by n\n${d}`, call: "f 2" }, /`decreasing_by`/]),
     [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by n ++", call: "f 2" }, /ends too early/],
     [{ program: "def f (n : ℕ) : ℕ :=\n  let := 1\n  n", call: "f 2" }, /`let` needs a name/],
     [{ program: "def f : ℕ → ℕ\n  | n => f (n + 1)", call: "f 0" }, /more than 40 calls to draw/],
@@ -250,14 +259,17 @@ test("recursion on something that shrinks: halving, and a binary search, with th
   const xs = "[1, 3, 5, 7, 9, 11, 13, 15]";
   assert.equal(becomes(s, s.nodes[0]!, new Set([1, 2, 3])), `if h : 0 < 8 then let mid := (0 + 8) / 2; if get ${xs} mid < 11 then 5 else search ${xs} 11 0 mid else 0`);
   assert.match(showExpr(s.program.defs.get("search")!.body!), /^if h : lo < hi then let mid := \(lo \+ hi\) \/ 2; if get xs mid < t then search xs t \(mid \+ 1\) hi else search xs t lo mid else lo$/);
+  // The few decreasing_by lines it takes, a comment beside them included.
+  for (const d of ["omega", "all_goals omega -- the gap shrinks", "\n  simp_wf\n  omega", "simp_wf; omega", "decreasing_tactic"])
+    assert.equal(typeof readStepper({ program: `def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by n\ndecreasing_by ${d}`, call: "f 2" }), "object", d);
   // A function with no termination_by shows no measure.
   assert.equal(read(lenEx!).trace.nodes[0]!.measure, undefined);
 });
 
-test("the Lean behind a termination_by program: values by decide +kernel (rfl does not unfold it), and the measure at every call", () => {
+test("the Lean behind a termination_by program: values by rfl or else decide +kernel (rfl does not unfold it), and the measure at every call", () => {
   const lean = stepperLean(searchEx!) as string;
-  assert.ok(lean.includes("example : search [1, 3, 5, 7, 9, 11, 13, 15] 11 0 8 = 5 := by decide +kernel"), lean);
-  assert.ok(lean.includes("example : (fun (_ : List ℕ) (_ : ℕ) (lo : ℕ) (hi : ℕ) => hi - lo) [1, 3, 5, 7, 9, 11, 13, 15] 11 5 6 = 1 := by decide +kernel"), lean);
+  assert.ok(lean.includes("example : search [1, 3, 5, 7, 9, 11, 13, 15] 11 0 8 = 5 := by first | rfl | decide +kernel"), lean);
+  assert.ok(lean.includes("example : (fun (_ : List ℕ) (_ : ℕ) (lo : ℕ) (hi : ℕ) => hi - lo) [1, 3, 5, 7, 9, 11, 13, 15] 11 5 6 = 1 := by first | rfl | decide +kernel"), lean);
   assert.ok(!/:= rfl/.test(lean), lean);
   assert.ok(!/native_decide/.test(lean), lean);
   // A structural program keeps rfl.

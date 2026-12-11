@@ -320,6 +320,11 @@ test("every program stepper in the registry is what Lean computes and proves; a 
   const search = WIDGETS["program-stepper"].examples.find((e) => /termination_by/.test(String(e.program)))!;
   const unproved = await checkStepper(lean(), { ...search, program: String(search.program).replace("decreasing_by all_goals omega", "decreasing_by all_goals simp") });
   assert.ok(unproved.length > 0 && unproved.some((m) => /^program stepper `search /.test(m)), unproved.join("\n"));
+  // A termination_by function beside a structural one on a type with no DecidableEq: the structural values are still checked, by rfl.
+  const tree = WIDGETS["program-stepper"].examples.find((e) => /BTree/.test(String(e.program)))!;
+  const mixed = { program: `${tree.program}\n\ndef halve (n : ℕ) : ℕ :=\n  if h : n ≤ 1 then 0 else 1 + halve (n / 2)\ntermination_by n\ndecreasing_by omega`, call: tree.call };
+  assert.deepEqual(await checkStepper(lean(), mixed), []);
+  assert.deepEqual(await checkStepper(lean(), { ...mixed, call: "halve 20" }), []);
 });
 
 test("Lean refuses a broken lesson, and each problem names the file, the exercise or line, and Lean's reason", { skip }, async () => {

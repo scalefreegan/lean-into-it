@@ -1189,13 +1189,17 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   by well-founded recursion by `rfl`, and `decide +kernel` does, resting
   on the same axioms (`propext`, `Quot.sound`; checked on Lean 4 v4.36.0),
   so a program with a `termination_by` has every drawn value, and the
-  measure at every call, confirmed that way (`stepperLean`);
-  `native_decide` stays refused. The `decreasing_by` tactics reach Lean as
-  written, so they are held to `escapesIn` as a proof is. A Gallery example
+  measure at every call, confirmed by `first | rfl | decide +kernel`
+  (`stepperLean`; `rfl` first, so a structural function beside it on a
+  type with no `DecidableEq` is still checked); `native_decide` stays
+  refused. The `decreasing_by` tactics reach Lean as written and outside
+  any brackets, where an indented command is a command, so they must be
+  among a few known lines (`omega`, `all_goals omega`, `simp_wf`,
+  `decreasing_tactic`, …), not merely pass `escapesIn`. A Gallery example
   (a binary search on a sorted list, by index with a `get` of its own) is
   checked by `contentcheck.test.ts`, with a `decreasing_by` that does not
-  prove the decrease refused by Lean. Needs `DecidableEq` on whatever a
-  drawn call returns (ℕ, Bool and lists have it; a program's own
+  prove the decrease refused by Lean. A `termination_by` function needs
+  `DecidableEq` on what it returns (ℕ, Bool and lists have it; a program's own
   inductive needs `deriving DecidableEq`).
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
@@ -1203,7 +1207,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-21 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+22 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1224,6 +1228,7 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-0lv.3.4` | What a specification leaves out (`programs-7-specifications`) | 2 |  |
 | `lii-0lv.3.5` | Sorted, and the same elements (`programs-7-sorted-permutation`) | 2 |  |
 | `lii-0lv.3.6` | Insertion sort, proved (`programs-7-insertion-sort`) | 2 | `.3.5` |
+| `lii-ayu` | Program stepper: an indented command after `proof` reaches Lean as a command (found in PR #102's review) | 1 |  |
 | `lii-0lv.3.7` | Why it stops (`programs-7-termination`) | 2 | `.3.1` |
 | `lii-0lv.3.8` | Binary search (`programs-7-binary-search`) | 2 | `.3.1`, `.3.7` |
 | `lii-0lv.3.9` | Trees and structural induction (`programs-7-trees`) | 2 |  |

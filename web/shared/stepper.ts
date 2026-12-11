@@ -380,6 +380,9 @@ function declarations(source: string): { text: string; line: number }[] {
   return out;
 }
 
+/** The tactics a `decreasing_by` may use, one to a line (or `;`). */
+const DECREASING = new Set(["omega", "all_goals omega", "simp_wf", "all_goals simp_wf", "decreasing_tactic", "all_goals decreasing_tactic", "decreasing_trivial", "all_goals decreasing_trivial"]);
+
 /** Read a program: its `def`s and `inductive`s. A `theorem` or `lemma` is
  *  left for Lean (it may be what the shown proof uses) and not run. */
 export function parseProgram(source: string): Program {
@@ -397,9 +400,13 @@ export function parseProgram(source: string): Program {
     // the proof belongs in `proof`, which is read in full.
     if (keyword === "theorem" || keyword === "lemma") fail(`the stepper does not run a \`${keyword}\` written in \`program\`: write the proof with \`proof\` instead`);
     // `termination_by` and `decreasing_by` end a definition: what shrinks,
-    // which the stepper shows at each call, and the tactics that prove it
-    // does, which reach Lean as written and so are held to what an
-    // exercise's body is (escapesIn, proof.ts).
+    // which the stepper shows at each call (parsed in full, like the body),
+    // and the tactics that prove it does. Those tactics reach Lean as
+    // written, outside any brackets, where an indented command would be
+    // read as a command of its own (an `axiom`, an `elab`, a `macro_rules`
+    // redefining the very tactic the values are checked with): so they are
+    // not held to escapesIn, which is made for a body inside brackets, but
+    // must be one of the few lines in DECREASING.
     const endAt = lines.findIndex((l) => /^\s*(termination_by|decreasing_by)\b/.test(l));
     let measureText: string | null = null;
     if (endAt >= 0) {
@@ -410,9 +417,13 @@ export function parseProgram(source: string): Program {
       measureText = by![1]!.trim();
       if (!measureText) fail("`termination_by` needs what shrinks: `termination_by hi - lo`");
       if (/^[^:]*=>/.test(measureText)) fail("write `termination_by` on a definition whose arguments are named before the colon, without `x =>`");
-      const decreasing = /^\s*decreasing_by\b([\s\S]*)$/m.exec(tail)?.[1] ?? "";
-      const escape = escapesIn(decreasing)[0] ?? escapesIn(measureText)[0];
-      if (escape) fail(`\`decreasing_by\`: “${escape.name}” is a way to step outside a proof, so it is refused here as it would be in an exercise's body.`);
+      const decreasing = /^\s*decreasing_by\b([\s\S]*)$/m.exec(tail)?.[1];
+      if (decreasing !== undefined) {
+        const steps = decreasing.split(/\n|;/).map((l) => l.trim().replace(/\s+/g, " ")).filter(Boolean);
+        const odd = steps.find((l) => !DECREASING.has(l));
+        if (!steps.length) fail("`decreasing_by` needs its tactics: `decreasing_by all_goals omega`");
+        if (odd !== undefined) fail(`\`decreasing_by\`: the stepper takes ${[...DECREASING].map((t) => `\`${t}\``).join(", ")}, one per line, and not \`${odd}\``);
+      }
     }
     // In Lean a line break ends a `let`'s value; the parser reads one line.
     for (const [n, l] of lines.entries()) if (/^\s*let\b/.test(l) && !/;\s*$/.test(l)) lines[n] = `${l} ;`;
@@ -653,7 +664,7 @@ export function showExpr(e: Expr, env?: ReadonlyMap<string, Value>, fill?: (e: E
       return min > 0 ? `(${s})` : s;
     }
     case "let": {
-      // The value is shown as it came to, when it is known.
+      // The let's own name is not replaced in its body: its value is shown as written, with the call's arguments put in.
       const inner = env && new Map(env);
       inner?.delete(e.name);
       const s = `let ${e.name} := ${go(e.v, 0)}; ${showExpr(e.body, inner, fill, 0)}`;
@@ -1122,9 +1133,12 @@ export function stepperLean(params: Record<string, unknown>): string | { error: 
   // A definition by well-founded recursion (`termination_by`) does not
   // compute by `rfl`: Lean will not unfold it that way. `decide +kernel`
   // has the kernel itself evaluate the claim, resting on the same axioms
-  // (`native_decide`, which trusts compiled code, stays refused).
+  // (`native_decide`, which trusts compiled code, stays refused). It needs
+  // decidable equality on the result, which `rfl` does not, so a program
+  // with one tries `rfl` first: a structural function on a type with no
+  // `DecidableEq` is still checked.
   const wellFounded = [...s.trace.program.defs.values()].some((d) => d.measure);
-  const by = wellFounded ? "by decide +kernel" : "rfl";
+  const by = wellFounded ? "by first | rfl | decide +kernel" : "rfl";
   for (const n of s.trace.nodes) {
     const line = `example : ${n.fn}${n.args.map((a) => ` ${leanArg(a)}`).join("")} = ${showValue(n.result!, true)} := ${by}`;
     if (!seen.has(line)) out.push(line);
@@ -1136,7 +1150,7 @@ export function stepperLean(params: Record<string, unknown>): string | { error: 
     if (!def.measure || n.measure === undefined) continue;
     const used = namesIn(def.measure);
     const binders = def.params.map((p, i) => `(${used.has(p) ? p : "_"} : ${def.types[i]})`).join(" ");
-    const line = `example : (fun ${binders} => ${showExpr(def.measure)})${n.args.map((a) => ` ${leanArg(a)}`).join("")} = ${showValue(n.measure, true)} := by decide +kernel`;
+    const line = `example : (fun ${binders} => ${showExpr(def.measure)})${n.args.map((a) => ` ${leanArg(a)}`).join("")} = ${showValue(n.measure, true)} := ${by}`;
     if (!seen.has(line)) out.push(line);
     seen.add(line);
   }
