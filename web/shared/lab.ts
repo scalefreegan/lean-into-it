@@ -26,7 +26,7 @@ export const TYPED_ONLY: Record<string, string> = {
   rify: "Move a fact about natural numbers into the real numbers, so linarith can use it beside facts about reals.",
   push: "With push Not at h, move a “not” inwards through “for every”, “there is” and the comparisons, changing each as it passes.",
   fun_prop: "Prove that a function built from known pieces is continuous, or differentiable: it takes the formula apart and looks up each piece.",
-  continuity: "Prove that a function is continuous by a wider search through the library's continuity facts; slower than fun_prop.",
+  continuity: "Prove that a function is continuous by a general search (aesop) through the library's continuity facts; try fun_prop first.",
 };
 
 /** One line on what a move does, in plain words; empty when nothing is written for it. */

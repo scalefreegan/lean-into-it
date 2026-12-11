@@ -1009,7 +1009,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `choose` without `using` are reported under other tactics' names
   (`lii-0lv.1.10`).
 - "Epsilon and delta" (`lii-0lv.2.1`, `math-6-epsilon-delta`), the first
-  Level 6 lesson (the level stays an outline until `lii-0lv.2.9`): the
+  Level 6 lesson (the level stayed an outline until `lii-0lv.2.9`, below): the
   lesson's own `LimAt` in `given` (the text is recorded on the epic
   `lii-0lv.2`), and h(x) = (x² − 1)/(x − 1) for a function with a hole.
   Eight exercises: a match of four statements about h, one of them ε-N;
