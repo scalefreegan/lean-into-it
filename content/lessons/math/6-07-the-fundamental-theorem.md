@@ -227,7 +227,7 @@ id: negative-area
 
 ## The other half
 
-The theorem has a second half that runs the other way. Start with f and make a new function: the area under f from a to u, as u moves. Its derivative is f. Integrating and then differentiating gives back what you started with.
+The theorem has a second half that runs the other way. Start with f and make a new function: the area under f from a to u, as u moves. When f is continuous, its derivative is f. Integrating and then differentiating gives back what you started with.
 
 ```exercise
 id: slope-of-the-area

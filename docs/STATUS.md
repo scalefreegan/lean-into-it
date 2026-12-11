@@ -1088,7 +1088,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   again) and of sin from 0 to π; 1 divided by x² from −1 to 1 as a flaw;
   and reading the second half (read). `norm_num`, `simp` and the library's
   closed forms (`integral_pow`, `integral_zpow`, `integral_rpow`,
-  `integral_id`, `integral_sin`) are refused in the judge, and so is
+  `integral_id`, `integral_sin`; `integral_cpow` and `integral_comp*` are forbidden too) are refused in the judge, and so is
   `intervalIntegrable_pow` on the integrability exercise (pattern
   `*intervalIntegrable_*`). `riemann-sum` for x² and `secant-tangent` for
   x³/3.
