@@ -1064,6 +1064,17 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `derivAt_iff` and the library's monotonicity routes, refused in the
   judge. Two `plot`s: x² with its chord and parallel tangent, and |x| on
   [−1, 1].
+- "Riemann sums and the integral" (`lii-0lv.2.6`, `math-6-integral`):
+  `leftSum` and `rightSum` on 0 to 1 in the lesson's `given`, with Level
+  5's `TendsTo`. Eight exercises: the left sum of x with four rectangles
+  (truefalse); Gauss's sum among the reals (`push_cast` met); a predict on
+  taking the common factors out with `Finset.sum_mul` and `Finset.sum_div`
+  read backwards; the closed form (n − 1)/(2n); the left sums tend to 1/2
+  by the definition; left sum at most right sum for a monotone f
+  (`Finset.sum_le_sum`); the function 1 on the rationals and 0 elsewhere as
+  a flaw; and Mathlib's `∫ x in 0..1, x = 1/2` by `integral_id` (with
+  `norm_num` and `simp` forbidden, refused in the judge when nested).
+  `riemann-sum` widget with f x = x.
 - Library routes shut in Level 5 and 6 (`lii-0lv.2.10`): in "Epsilon and
   delta" a learner could prove the Tendsto form with Mathlib and turn it
   back into `LimAt` (the constant exercise was accepted that way in the
@@ -1128,7 +1139,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-26 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+25 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1144,7 +1155,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.2.6` | Riemann sums and the integral (`math-6-integral`) | 2 | `.1.3` |
 | `lii-0lv.2.7` | The fundamental theorem (`math-6-fundamental-theorem`) | 2 | `.2.5`, `.2.6` |
 | `lii-0lv.2.8` | Calculus in Mathlib (`lean-6-calculus-api`) | 2 | `.2.4`, `.2.7`, `.1.8` |
 | `lii-0lv.2.9` | Level 6 moves (fun_prop, continuity), and the level opened | 2 | the lessons above, `.1.9` |
