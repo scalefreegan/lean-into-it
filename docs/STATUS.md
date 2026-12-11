@@ -1092,6 +1092,20 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `intervalIntegrable_pow` on the integrability exercise (pattern
   `*intervalIntegrable_*`). `riemann-sum` for x² and `secant-tangent` for
   x³/3.
+- "Calculus in Mathlib" (`lii-0lv.2.8`, `lean-6-calculus-api`): `HasDerivAt`
+  (a statement) against `deriv` (a number, 0 where there is no derivative):
+  `deriv |x|` at 0 is 0 (truefalse; `deriv_abs_zero` and `deriv_abs` forbidden) and |x| has no derivative there
+  (typed). A predict opens `HasDerivAt` with
+  `hasDerivAt_iff_tendsto_slope`, read against the level's `DerivAt`; a
+  checked snippet opens `ContinuousAt` with `Metric.continuousAt_iff`. The
+  product and chain rules from `HasDerivAt.mul` and `.comp`, with
+  `congr_deriv (by ring)` (`convert` and `HasDerivAt.sin` refused in the
+  judge). `fun_prop` and `continuity`, one exercise each, each forbidding
+  the other (a hand-built continuity proof is accepted, as honest).
+  Mathlib's integral as Lebesgue's, from measure, agreeing with Riemann's
+  on continuous functions; `norm_num` computes ∫ x² from 0 to 2. A match
+  pairs four of the level's results with Mathlib's statements. One
+  `proof-state` widget.
 - Library routes shut in Level 5 and 6 (`lii-0lv.2.10`): in "Epsilon and
   delta" a learner could prove the Tendsto form with Mathlib and turn it
   back into `LimAt` (the constant exercise was accepted that way in the
@@ -1156,7 +1170,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-24 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+23 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1172,7 +1186,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.2.8` | Calculus in Mathlib (`lean-6-calculus-api`) | 2 | `.2.4`, `.2.7`, `.1.8` |
 | `lii-0lv.2.9` | Level 6 moves (fun_prop, continuity), and the level opened | 2 | the lessons above, `.1.9` |
 
 ### Level 7: Verified programs (epic `lii-0lv.3`)
