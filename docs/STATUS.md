@@ -1052,6 +1052,18 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   with the rule itself left to Mathlib's `HasDerivAt.comp`; and
   x · x + 3x by the rules alone (its own `given` carries them as
   `rule_*`; `intro` forbidden). `secant-tangent` on x · x + 3x at 1.
+- "The mean value theorem" (`lii-0lv.2.5`, `math-6-mean-value`): the
+  theorem taken from Mathlib (`exists_hasDerivAt_eq_slope`, shown in a
+  checked snippet with each hypothesis explained), and said plainly why:
+  its proof needs the extreme value theorem. The lesson's `given` carries
+  the bridge `derivAt_iff` and `mean_value`, the theorem restated with
+  `DerivAt` on the closed interval. Five exercises: reading `Set.Ioo`
+  against `Set.Icc` (read); a predict on what `mean_value` hands over;
+  derivative zero gives a constant; positive derivative gives increasing
+  (`informal-formal`); and 1/x on [−1, 1] as a flaw. Both proofs forbid
+  `derivAt_iff` and the library's monotonicity routes, refused in the
+  judge. Two `plot`s: x² with its chord and parallel tangent, and |x| on
+  [−1, 1].
 - Library routes shut in Level 5 and 6 (`lii-0lv.2.10`): in "Epsilon and
   delta" a learner could prove the Tendsto form with Mathlib and turn it
   back into `LimAt` (the constant exercise was accepted that way in the
@@ -1126,12 +1138,12 @@ planned in `content/curriculum.yaml`; the levels open in order.
 |---|---|---|---|
 | `lii-198` | push_neg is deprecated: the Famous Proof still uses it, and lessons forbid it but not push | 3 | |
 | `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
+| `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
 
 ### Level 6: Continuity, derivatives, integrals (epic `lii-0lv.2`)
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.2.5` | The mean value theorem (`math-6-mean-value`) | 2 | `.2.2`, `.2.3` |
 | `lii-0lv.2.6` | Riemann sums and the integral (`math-6-integral`) | 2 | `.1.3` |
 | `lii-0lv.2.7` | The fundamental theorem (`math-6-fundamental-theorem`) | 2 | `.2.5`, `.2.6` |
 | `lii-0lv.2.8` | Calculus in Mathlib (`lean-6-calculus-api`) | 2 | `.2.4`, `.2.7`, `.1.8` |
