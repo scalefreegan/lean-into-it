@@ -14,7 +14,7 @@ exercises:
     statement: ": deriv (fun x : ℝ => |x|) 0 = 0"
     truth: true
     why: "|x| has no derivative at 0, and deriv is a function that must give some number everywhere. Where there is no derivative, it gives 0, as division by 0 gives 0. So deriv says 0 here, though the slope is −1 on the left and 1 on the right."
-    forbid: [simp, simp_all, simpa, norm_num, aesop, grind, exact?, apply?, rw?, hint]
+    forbid: [simp, simp_all, simpa, norm_num, aesop, grind, exact?, apply?, rw?, hint, deriv_abs_zero, deriv_abs]
     solution: |
       exact deriv_zero_of_not_differentiableAt not_differentiableAt_abs_zero
   - id: no-derivative
@@ -104,13 +104,13 @@ Mathlib has two ways to speak of a derivative, and they are different kinds of t
 - `HasDerivAt f f' a`{say: has deriv at f, f prime, a} is a **statement**: f has derivative f prime at a. It can be true or false, and it can be proved.
 - `deriv f a`{say: deriv f a} is a **number**: the derivative of f at a.
 
-The second has a catch, the one from *Which numbers?* in Level 3. `deriv` is a function, and a Lean function gives a value at every input. Where f has no derivative, there is nothing for it to give, so Mathlib makes it give 0, as it makes 1 divided by 0 give 0. Take |x| at 0, the corner of *The derivative*.
+The second has a catch, the one from *Which numbers?* in Level 3. `deriv` is a function, and a Lean function gives a value at every input. Where f has no derivative, there is nothing for it to give, so Mathlib makes it give 0, as it makes 1 divided by 0 give 0. Take |x| at 0, the corner of *The derivative*. Two library facts settle it. `not_differentiableAt_abs_zero`{say: not differentiable at abs zero} says |x| is not differentiable at 0, and `deriv_zero_of_not_differentiableAt`{say: deriv zero of not differentiable at} turns a proof that f is not differentiable at a into a proof that `deriv f a = 0`{say: deriv f a equals 0}.
 
 ```exercise
 id: deriv-at-the-corner
 ```
 
-So `deriv f a = 0` does not say that f has a flat tangent at a. The statement says more: there is no derivative at all at the corner, 0 or any other. The library's `not_differentiableAt_abs_zero`{say: not differentiable at abs zero} says |x| is not differentiable at 0, and if `h` proves `HasDerivAt f f' a`{say: has deriv at f, f prime, a}, then `h.differentiableAt`{say: h dot differentiable at} proves that f is differentiable at a.
+So `deriv f a = 0`{say: deriv f a equals 0} does not say that f has a flat tangent at a. The statement says more: there is no derivative at all at the corner, 0 or any other. If `h` proves `HasDerivAt f f' a`{say: has deriv at f, f prime, a}, then `h.differentiableAt`{say: h dot differentiable at} proves that f is differentiable at a.
 
 ```exercise
 id: no-derivative
@@ -161,6 +161,8 @@ example (x : ℝ) : HasDerivAt (fun x => x ^ 2) (2 * x) x := by
 id: product
 ```
 
+Keep the two steps apart: the `have`, then the `exact`. Written in one line, Lean can lose track of the chain rule's form before `ring` sees it.
+
 ```exercise
 id: chain
 ```
@@ -191,7 +193,7 @@ id: by-continuity
 
 ## Mathlib's integral
 
-*Riemann sums and the integral* built the integral from rectangles. Mathlib's `∫ x in a..b, f x`{say: the integral of f x, x from a to b} is not built that way. It starts from **measure**: a way to give a size to sets of real numbers, and not only to intervals. Then it measures where f takes its values, rather than cutting the x-axis into strips. This is Lebesgue's integral. It covers more functions than Riemann's, including the one that is 1 at the rationals and 0 elsewhere, whose integral it says is 0. For a continuous function on an interval the two agree, so every number the earlier lessons found is the number Mathlib gives.
+*Riemann sums and the integral* built the integral from rectangles. Mathlib's `∫ x in a..b, f x`{say: the integral of f x, x from a to b} is not built that way. It starts from **measure**: a way to give a size to sets of real numbers, and not only to intervals. Then it measures where f takes its values, rather than cutting the x-axis into strips. This is Lebesgue's integral; Mathlib's general form of it is called the Bochner integral. It covers more functions than Riemann's, including the one that is 1 at the rationals and 0 elsewhere, whose integral it says is 0. Where a function has no integral even this way, Mathlib's `∫`{say: integral} gives 0, as `deriv` does. For a continuous function on an interval the two agree, so every number the earlier lessons found is the number Mathlib gives.
 
 The library also knows the integrals of the basic functions, and `norm_num` and `simp` use them. The fundamental theorem is still underneath: that is how the library proves those facts. But you no longer have to apply it yourself.
 

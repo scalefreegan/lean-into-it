@@ -1094,7 +1094,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   x³/3.
 - "Calculus in Mathlib" (`lii-0lv.2.8`, `lean-6-calculus-api`): `HasDerivAt`
   (a statement) against `deriv` (a number, 0 where there is no derivative):
-  `deriv |x|` at 0 is 0 (truefalse) and |x| has no derivative there
+  `deriv |x|` at 0 is 0 (truefalse; `deriv_abs_zero` and `deriv_abs` forbidden) and |x| has no derivative there
   (typed). A predict opens `HasDerivAt` with
   `hasDerivAt_iff_tendsto_slope`, read against the level's `DerivAt`; a
   checked snippet opens `ContinuousAt` with `Metric.continuousAt_iff`. The
