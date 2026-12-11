@@ -42,7 +42,7 @@ interface Tok {
   text: string;
 }
 
-const SYMBOLS = ["=>", ":=", "::", "++", "->", "<=", ">=", "==", "!=", "&&", "||", "(", ")", "[", "]", ",", "|", ":", "+", "-", "*", "/", "%", "^", "=", "≠", "<", "≤", ">", "≥", "→", "∧", "∨", "¬", "!"];
+const SYMBOLS = ["=>", ":=", "::", "++", "->", "<=", ">=", "==", "!=", "&&", "||", "(", ")", "[", "]", ",", "|", ":", ";", "+", "-", "*", "/", "%", "^", "=", "≠", "<", "≤", ">", "≥", "→", "∧", "∨", "¬", "!"];
 const KEYWORDS = new Set(["if", "then", "else", "def", "inductive", "where", "match", "with", "fun", "let", "do", "theorem", "lemma", "deriving"]);
 
 class StepperError extends Error {}
@@ -90,7 +90,8 @@ export type Expr =
   | { k: "app"; fn: string; args: Expr[] }
   | { k: "bin"; op: string; l: Expr; r: Expr }
   | { k: "not"; e: Expr }
-  | { k: "if"; c: Expr; t: Expr; e: Expr };
+  | { k: "if"; c: Expr; t: Expr; e: Expr; h?: string }
+  | { k: "let"; name: string; v: Expr; body: Expr };
 
 /** Lean's binding powers: [left, right]. Left-associative ops bind their right side one tighter. */
 const INFIX: Record<string, [number, number]> = {
@@ -144,11 +145,29 @@ class Parser {
     let left: Expr;
     if (this.is("if")) {
       this.i++;
+      // `if h : c then …`: the condition named, as a definition by
+      // well-founded recursion writes it so decreasing_by can use it.
+      let h: string | undefined;
+      if (this.peek()?.kind === "id" && this.toks[this.i + 1]?.text === ":" && this.toks[this.i + 1]?.kind === "sym") {
+        h = this.toks[this.i]!.text;
+        this.i += 2;
+      }
       const c = this.expr();
       this.take("then");
       const t = this.expr();
       this.take("else");
-      return { k: "if", c, t, e: this.expr() };
+      const e = this.expr();
+      return h === undefined ? { k: "if", c, t, e } : { k: "if", c, t, e, h };
+    } else if (this.is("let")) {
+      this.i++;
+      const name = this.peek();
+      if (name?.kind !== "id" || KEYWORDS.has(name.text)) fail("`let` needs a name: `let x := …`");
+      this.i++;
+      this.take(":=");
+      const v = this.expr();
+      // A line break ends the value in Lean; parseProgram marks it with `;`.
+      this.take(";");
+      return { k: "let", name: name!.text, v, body: this.expr() };
     } else if (this.is("¬") || this.is("!")) {
       this.i++;
       left = { k: "not", e: this.expr(40) };
@@ -258,6 +277,10 @@ export interface Def {
   cases: Case[] | null;
   body: Expr | null;
   line: number;
+  /** `termination_by`: what shrinks at every call, in the parameters' names. */
+  measure: Expr | null;
+  /** The same, as Lean text, for display. */
+  measureText: string | null;
 }
 
 interface CtorInfo {
@@ -361,7 +384,7 @@ function declarations(source: string): { text: string; line: number }[] {
  *  left for Lean (it may be what the shown proof uses) and not run. */
 export function parseProgram(source: string): Program {
   const program: Program = { defs: new Map(), ctors: new Map(), types: new Map() };
-  const defs: { name: string; header: Tok[]; caseLines: { text: string; line: number }[]; body: Tok[] | null; line: number }[] = [];
+  const defs: { name: string; header: Tok[]; caseLines: { text: string; line: number }[]; body: Tok[] | null; line: number; measure: Expr | null }[] = [];
   for (const decl of declarations(source)) {
     // An attribute (`@[simp]`) changes nothing the stepper runs.
     const attribute = /^@\[[^\]]*\]\s*/.exec(decl.text)?.[0] ?? "";
@@ -373,7 +396,26 @@ export function parseProgram(source: string): Program {
     // unread by this parser (and anything indented under it, unread too):
     // the proof belongs in `proof`, which is read in full.
     if (keyword === "theorem" || keyword === "lemma") fail(`the stepper does not run a \`${keyword}\` written in \`program\`: write the proof with \`proof\` instead`);
-    if (lines.some((l) => /^\s*(termination_by|decreasing_by)\b/.test(l))) fail("the stepper runs structural recursion only: no `termination_by` or `decreasing_by`");
+    // `termination_by` and `decreasing_by` end a definition: what shrinks,
+    // which the stepper shows at each call, and the tactics that prove it
+    // does, which reach Lean as written and so are held to what an
+    // exercise's body is (escapesIn, proof.ts).
+    const endAt = lines.findIndex((l) => /^\s*(termination_by|decreasing_by)\b/.test(l));
+    let measureText: string | null = null;
+    if (endAt >= 0) {
+      if (keyword !== "def") fail("`termination_by` belongs to a `def`");
+      const tail = lines.splice(endAt).join("\n");
+      const by = /^\s*termination_by\b([\s\S]*?)(?=^\s*decreasing_by\b|$(?![\s\S]))/m.exec(tail);
+      if (!by) fail("`decreasing_by` needs a `termination_by` before it: say what shrinks");
+      measureText = by![1]!.trim();
+      if (!measureText) fail("`termination_by` needs what shrinks: `termination_by hi - lo`");
+      if (/^[^:]*=>/.test(measureText)) fail("write `termination_by` on a definition whose arguments are named before the colon, without `x =>`");
+      const decreasing = /^\s*decreasing_by\b([\s\S]*)$/m.exec(tail)?.[1] ?? "";
+      const escape = escapesIn(decreasing)[0] ?? escapesIn(measureText)[0];
+      if (escape) fail(`\`decreasing_by\`: “${escape.name}” is a way to step outside a proof, so it is refused here as it would be in an exercise's body.`);
+    }
+    // In Lean a line break ends a `let`'s value; the parser reads one line.
+    for (const [n, l] of lines.entries()) if (/^\s*let\b/.test(l) && !/;\s*$/.test(l)) lines[n] = `${l} ;`;
     if (keyword === "inductive") {
       const m = /^inductive\s+([\p{L}_][\p{L}\p{N}_']*)\s*(?::\s*Type\s*)?(?:where)?\s*$/u.exec(first);
       if (!m) fail(`cannot read \`${first}\`: write \`inductive Name where\`, then one \`| ctor …\` line per constructor`);
@@ -421,7 +463,8 @@ export function parseProgram(source: string): Program {
       }
     const name = header[1]?.text;
     if (!name || header[1]!.kind !== "id") fail(`\`${first}\`: \`def\` needs a name`);
-    defs.push({ name: name!, header: header.slice(2), caseLines, body, line: line0 });
+    if (measureText !== null && caseAt >= 0) fail(`\`${name}\`: \`termination_by\` is run here on a definition by \`:=\`, with its arguments named before the colon`);
+    defs.push({ name: name!, header: header.slice(2), caseLines, body, line: line0, measure: measureText === null ? null : parseExpr(measureText) });
   }
   // Signatures first, so a case may name a function defined below it.
   for (const d of defs) {
@@ -435,7 +478,7 @@ export function parseProgram(source: string): Program {
     const arrows = arrowTypes.length;
     if (d.body && arrows) fail(`\`${d.name}\`: with \`:=\` its arguments are named before the colon, as \`(xs : List ℕ)\``);
     const result = text(topSplit(after.map((t) => (t.text === "->" ? { ...t, text: "→" } : t)), "→").pop()!);
-    program.defs.set(d.name, { name: d.name, params: named, arity: named.length + arrows, types: [...bound.map((b) => b.type), ...arrowTypes], result, cases: null, body: null, line: d.line });
+    program.defs.set(d.name, { name: d.name, params: named, arity: named.length + arrows, types: [...bound.map((b) => b.type), ...arrowTypes], result, cases: null, body: null, line: d.line, measure: d.measure, measureText: d.measure && showExpr(d.measure) });
   }
   for (const def of program.defs.values())
     for (const type of [...def.types, def.result])
@@ -606,7 +649,14 @@ export function showExpr(e: Expr, env?: ReadonlyMap<string, Value>, fill?: (e: E
       return min > 40 ? `(${s})` : s;
     }
     case "if": {
-      const s = `if ${go(e.c, 0)} then ${go(e.t, 0)} else ${go(e.e, 0)}`;
+      const s = `if ${e.h ? `${e.h} : ` : ""}${go(e.c, 0)} then ${go(e.t, 0)} else ${go(e.e, 0)}`;
+      return min > 0 ? `(${s})` : s;
+    }
+    case "let": {
+      // The value is shown as it came to, when it is known.
+      const inner = env && new Map(env);
+      inner?.delete(e.name);
+      const s = `let ${e.name} := ${go(e.v, 0)}; ${showExpr(e.body, inner, fill, 0)}`;
       return min > 0 ? `(${s})` : s;
     }
     case "bin": {
@@ -643,6 +693,8 @@ export interface CallNode {
   /** The calls inside `rhs` that became children, by their place in it. */
   filled: Map<Expr, number>;
   result?: Value;
+  /** The value of what shrinks (`termination_by`) at this call. */
+  measure?: Value;
 }
 
 export type TraceNode = CallNode;
@@ -719,6 +771,7 @@ function call(run: Run, def: Def, args: Value[], parent: CallNode | null, site: 
     if (drawn) {
       if (run.nodes.length >= MAX_NODES) fail(`the call makes more than ${MAX_NODES} calls to draw; give it a smaller input, or follow fewer functions`);
       node = { id: run.nodes.length, kind: "call", fn: def.name, args, parent: parent?.id ?? null, children: [], case: index, line, bindings: dedupeBindings(bindings), rhs, filled: new Map() };
+      if (def.measure) node.measure = evaluate({ ...run, nodes: [], steps: [], traced: false }, def.measure, new Map(bindings), null, false);
       run.nodes.push(node);
       if (parent) {
         parent.children.push(node.id);
@@ -778,6 +831,8 @@ function evaluate(run: Run, e: Expr, env: Map<string, Value>, node: CallNode | n
       return !truth(ev(e.e), "`¬`");
     case "if":
       return truth(ev(e.c), "`if`") ? ev(e.t) : ev(e.e);
+    case "let":
+      return evaluate(run, e.body, new Map(env).set(e.name, ev(e.v)), node, own);
     case "bin": {
       if (e.op === "&&" || e.op === "∧") return truth(ev(e.l), `\`${e.op}\``) && truth(ev(e.r), `\`${e.op}\``);
       if (e.op === "||" || e.op === "∨") return truth(ev(e.l), `\`${e.op}\``) || truth(ev(e.r), `\`${e.op}\``);
@@ -1064,8 +1119,24 @@ export function stepperLean(params: Record<string, unknown>): string | { error: 
   if (typeof s === "string") return { error: s };
   const out = [String(params.program).trimEnd(), ""];
   const seen = new Set<string>();
+  // A definition by well-founded recursion (`termination_by`) does not
+  // compute by `rfl`: Lean will not unfold it that way. `decide +kernel`
+  // has the kernel itself evaluate the claim, resting on the same axioms
+  // (`native_decide`, which trusts compiled code, stays refused).
+  const wellFounded = [...s.trace.program.defs.values()].some((d) => d.measure);
+  const by = wellFounded ? "by decide +kernel" : "rfl";
   for (const n of s.trace.nodes) {
-    const line = `example : ${n.fn}${n.args.map((a) => ` ${leanArg(a)}`).join("")} = ${showValue(n.result!, true)} := rfl`;
+    const line = `example : ${n.fn}${n.args.map((a) => ` ${leanArg(a)}`).join("")} = ${showValue(n.result!, true)} := ${by}`;
+    if (!seen.has(line)) out.push(line);
+    seen.add(line);
+  }
+  // What shrinks, at every drawn call: the measure applied to the call's arguments.
+  for (const n of s.trace.nodes) {
+    const def = s.trace.program.defs.get(n.fn)!;
+    if (!def.measure || n.measure === undefined) continue;
+    const used = namesIn(def.measure);
+    const binders = def.params.map((p, i) => `(${used.has(p) ? p : "_"} : ${def.types[i]})`).join(" ");
+    const line = `example : (fun ${binders} => ${showExpr(def.measure)})${n.args.map((a) => ` ${leanArg(a)}`).join("")} = ${showValue(n.measure, true)} := by decide +kernel`;
     if (!seen.has(line)) out.push(line);
     seen.add(line);
   }
@@ -1081,6 +1152,37 @@ export function stepperLean(params: Record<string, unknown>): string | { error: 
   }
   if (typeof params.proof === "string") out.push("", `theorem lii_stepper_proof ${params.property} := by`, ...params.proof.trimEnd().split("\n").map((l) => `  ${l}`), "", AXIOM_CHECK);
   return out.join("\n") + "\n";
+}
+
+/** The names an expression mentions. */
+function namesIn(e: Expr, out = new Set<string>()): Set<string> {
+  switch (e.k) {
+    case "var":
+      out.add(e.name);
+      break;
+    case "app":
+      out.add(e.fn);
+      for (const a of e.args) namesIn(a, out);
+      break;
+    case "list":
+      for (const a of e.items) namesIn(a, out);
+      break;
+    case "bin":
+      namesIn(e.l, out);
+      namesIn(e.r, out);
+      break;
+    case "not":
+      namesIn(e.e, out);
+      break;
+    case "if":
+      for (const x of [e.c, e.t, e.e]) namesIn(x, out);
+      break;
+    case "let":
+      namesIn(e.v, out);
+      namesIn(e.body, out);
+      break;
+  }
+  return out;
 }
 
 const leanArg = (v: Value): string => {

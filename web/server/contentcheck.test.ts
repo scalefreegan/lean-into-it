@@ -316,6 +316,10 @@ test("every program stepper in the registry is what Lean computes and proves; a 
   // A proof that leaves its work to sorry is refused too.
   const sorried = await checkStepper(lean(), { ...withProof, proof: "induction xs with\n| nil => sorry\n| cons x xs ih => sorry" });
   assert.ok(sorried.some((m) => /sorry/.test(m)), sorried.join("\n"));
+  // A termination_by program whose decreasing_by does not prove the measure goes down: the stepper runs it, Lean refuses it.
+  const search = WIDGETS["program-stepper"].examples.find((e) => /termination_by/.test(String(e.program)))!;
+  const unproved = await checkStepper(lean(), { ...search, program: String(search.program).replace("decreasing_by all_goals omega", "decreasing_by all_goals simp") });
+  assert.ok(unproved.length > 0 && unproved.some((m) => /^program stepper `search /.test(m)), unproved.join("\n"));
 });
 
 test("Lean refuses a broken lesson, and each problem names the file, the exercise or line, and Lean's reason", { skip }, async () => {

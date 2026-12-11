@@ -7,7 +7,7 @@ import { AXIOM_CHECK, becomes, callText, frameAt, holdsAt, parseExpr, parseProgr
 // is checked against the real Lean in web/server/contentcheck.test.ts; here,
 // the trees, the stepping, and what it refuses.
 
-const [lenEx, appEx, revEx, accEx, treeEx] = WIDGETS["program-stepper"].examples;
+const [lenEx, appEx, revEx, accEx, treeEx, searchEx] = WIDGETS["program-stepper"].examples;
 
 const read = (params: Record<string, unknown>): Stepper => {
   const s = readStepper(params);
@@ -144,7 +144,14 @@ test("what the stepper refuses, and why", () => {
     [{ program: "def f : ℕ → ℕ\n  | 0 => 1", call: "f 3" }, /no case of `f` matches `f 3`/],
     [{ program: "def f : ℤ → ℤ\n  | n => n", call: "f 3" }, /not `ℤ`/],
     [{ program: "def f : ℕ → Bool\n  | n => n + n", call: "f 3" }, /`f` is declared to give a `Bool`, and gives `6`/],
-    [{ program: "def f : ℕ → ℕ\n  | n => f (n + 1)\ntermination_by n => 0", call: "f 0" }, /structural recursion only/],
+    [{ program: "def f : ℕ → ℕ\n  | n => f (n + 1)\ntermination_by n => 0", call: "f 0" }, /without `x =>`/],
+    [{ program: "def f : ℕ → ℕ\n  | 0 => 0\n  | n + 1 => f n\ntermination_by n", call: "f 2" }, /on a definition by `:=`/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ndecreasing_by omega", call: "f 2" }, /needs a `termination_by` before it/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by", call: "f 2" }, /needs what shrinks/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by n\ndecreasing_by native_decide", call: "f 2" }, /“native_decide” is a way to step outside a proof/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by n\ndecreasing_by\n  omega\n  #eval 1", call: "f 2" }, /“#eval” is a way to step outside a proof/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by n ++", call: "f 2" }, /ends too early/],
+    [{ program: "def f (n : ℕ) : ℕ :=\n  let := 1\n  n", call: "f 2" }, /`let` needs a name/],
     [{ program: "def f : ℕ → ℕ\n  | n => f (n + 1)", call: "f 0" }, /more than 40 calls to draw/],
     [{ program: lists, call: "len [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]" }, /more than 40 calls/],
     [{ program: lists, call: "app [1] [2]", property: "(xs : List ℕ) : len xs = 0" }, /names 1 variable, and `app` takes 2/],
@@ -221,4 +228,38 @@ test("the Lean that backs a stepper: every value drawn, the property (or its neg
   // A `theorem` written in `program` would reach Lean exactly as written,
   // unread by this parser: refused before any of it does.
   assert.deepEqual(stepperLean({ program: "theorem t : True := trivial", call: "f" }), { error: "the stepper does not run a `theorem` written in `program`: write the proof with `proof` instead" });
+});
+
+test("recursion on something that shrinks: halving, and a binary search, with the measure at every call", () => {
+  const halve = "def halve (n : ℕ) : ℕ :=\n  if h : n ≤ 1 then 0 else 1 + halve (n / 2)\ntermination_by n\ndecreasing_by omega";
+  const h = read({ program: halve, call: "halve 20" }).trace;
+  assert.deepEqual(tree(h), ["halve 20 = 4", "  halve 10 = 3", "    halve 5 = 2", "      halve 2 = 1", "        halve 1 = 0"]);
+  assert.deepEqual(h.nodes.map((n) => n.measure), [20, 10, 5, 2, 1]);
+  assert.equal(h.program.defs.get("halve")!.measureText, "n");
+  // The search: get is not followed, so only search's calls are drawn; hi − lo goes down at each.
+  const s = read(searchEx!).trace;
+  assert.deepEqual(tree(s), [
+    "search [1, 3, 5, 7, 9, 11, 13, 15] 11 0 8 = 5",
+    "  search [1, 3, 5, 7, 9, 11, 13, 15] 11 5 8 = 5",
+    "    search [1, 3, 5, 7, 9, 11, 13, 15] 11 5 6 = 5",
+    "      search [1, 3, 5, 7, 9, 11, 13, 15] 11 5 5 = 5",
+  ]);
+  assert.deepEqual(s.nodes.map((n) => n.measure), [8, 3, 1, 0]);
+  assert.equal(s.program.defs.get("search")!.measureText, "hi - lo");
+  // `let` and the named condition read back as written, the let's value shown where it is known.
+  const xs = "[1, 3, 5, 7, 9, 11, 13, 15]";
+  assert.equal(becomes(s, s.nodes[0]!, new Set([1, 2, 3])), `if h : 0 < 8 then let mid := (0 + 8) / 2; if get ${xs} mid < 11 then 5 else search ${xs} 11 0 mid else 0`);
+  assert.match(showExpr(s.program.defs.get("search")!.body!), /^if h : lo < hi then let mid := \(lo \+ hi\) \/ 2; if get xs mid < t then search xs t \(mid \+ 1\) hi else search xs t lo mid else lo$/);
+  // A function with no termination_by shows no measure.
+  assert.equal(read(lenEx!).trace.nodes[0]!.measure, undefined);
+});
+
+test("the Lean behind a termination_by program: values by decide +kernel (rfl does not unfold it), and the measure at every call", () => {
+  const lean = stepperLean(searchEx!) as string;
+  assert.ok(lean.includes("example : search [1, 3, 5, 7, 9, 11, 13, 15] 11 0 8 = 5 := by decide +kernel"), lean);
+  assert.ok(lean.includes("example : (fun (_ : List ℕ) (_ : ℕ) (lo : ℕ) (hi : ℕ) => hi - lo) [1, 3, 5, 7, 9, 11, 13, 15] 11 5 6 = 1 := by decide +kernel"), lean);
+  assert.ok(!/:= rfl/.test(lean), lean);
+  assert.ok(!/native_decide/.test(lean), lean);
+  // A structural program keeps rfl.
+  assert.match(stepperLean(lenEx!) as string, /len \[5, 7, 9\] = 3 := rfl/);
 });

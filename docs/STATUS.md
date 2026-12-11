@@ -9,7 +9,7 @@ gives a bead's full brief, and the PR that closes a bead moves its row from
 Remaining to Done in this file. `.beads/issues.jsonl` is the exported copy of
 the beads that git tracks.
 
-Last updated 2026-12-10.
+Last updated 2026-12-11.
 
 ## Done
 
@@ -1181,12 +1181,29 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   in the gap fails the check of its empty gap, shows no state beside a
   fill, and costs the time limit on each view.
 
+- Program stepper, recursion on something that shrinks (`lii-0lv.3.1`): a
+  `def` by one body may end with `termination_by` and `decreasing_by`, and
+  its body may use `let x := …` and `if h : … then … else …`; each call's
+  node then shows the measure's value (`hi - lo = 3`), so it is seen going
+  down. The finding the bead asked for: Lean will not unfold a definition
+  by well-founded recursion by `rfl`, and `decide +kernel` does, resting
+  on the same axioms (`propext`, `Quot.sound`; checked on Lean 4 v4.36.0),
+  so a program with a `termination_by` has every drawn value, and the
+  measure at every call, confirmed that way (`stepperLean`);
+  `native_decide` stays refused. The `decreasing_by` tactics reach Lean as
+  written, so they are held to `escapesIn` as a proof is. A Gallery example
+  (a binary search on a sorted list, by index with a `get` of its own) is
+  checked by `contentcheck.test.ts`, with a `decreasing_by` that does not
+  prove the decrease refused by Lean. Needs `DecidableEq` on whatever a
+  drawn call returns (ℕ, Bool and lists have it; a program's own
+  inductive needs `deriving DecidableEq`).
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-22 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+21 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1202,7 +1219,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.3.1` | Program stepper: recursion on something that shrinks (termination_by) | 2 |  |
 | `lii-0lv.3.2` | Decide how Level 7 proves a loop in the pinned Lean | 2 |  |
 | `lii-0lv.3.3` | Program stepper: a loop with its state and invariant | 2 | `.3.2` |
 | `lii-0lv.3.4` | What a specification leaves out (`programs-7-specifications`) | 2 |  |
