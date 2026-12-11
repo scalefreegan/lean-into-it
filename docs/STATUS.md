@@ -1075,6 +1075,23 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   a flaw; and Mathlib's `∫ x in 0..1, x = 1/2` by `integral_id` (with
   `norm_num` and `simp` forbidden, refused in the judge when nested).
   `riemann-sum` widget with f x = x.
+- "The fundamental theorem" (`lii-0lv.2.7`, `math-6-fundamental-theorem`):
+  both halves taken from Mathlib and named:
+  `intervalIntegral.integral_eq_sub_of_hasDerivAt` (its two conditions,
+  `Set.uIcc` and `IntervalIntegrable`, explained) and, for continuous f,
+  `Continuous.integral_hasStrictDerivAt` (a checked snippet). The textbook
+  argument through the mean value theorem and a telescoping sum is in the
+  prose. The derivatives of x³/3, x²/2 and −cos are given, since Mathlib's
+  derivative lemmas come in `lean-6-calculus-api`. Eight exercises: reading
+  `Set.uIcc` (read); continuous so integrable; a predict on the rewrite;
+  the integrals of x² from 0 to 1, of x from 0 to 1 (the last lesson's 1/2
+  again) and of sin from 0 to π; 1 divided by x² from −1 to 1 as a flaw;
+  and reading the second half (read). `norm_num`, `simp` and the library's
+  closed forms (`integral_pow`, `integral_zpow`, `integral_rpow`,
+  `integral_id`, `integral_sin`; `integral_cpow` and `integral_comp*` are forbidden too) are refused in the judge, and so is
+  `intervalIntegrable_pow` on the integrability exercise (pattern
+  `*intervalIntegrable_*`). `riemann-sum` for x² and `secant-tangent` for
+  x³/3.
 - Library routes shut in Level 5 and 6 (`lii-0lv.2.10`): in "Epsilon and
   delta" a learner could prove the Tendsto form with Mathlib and turn it
   back into `LimAt` (the constant exercise was accepted that way in the
@@ -1139,7 +1156,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-25 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+24 beads in 4 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1155,7 +1172,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.2.7` | The fundamental theorem (`math-6-fundamental-theorem`) | 2 | `.2.5`, `.2.6` |
 | `lii-0lv.2.8` | Calculus in Mathlib (`lean-6-calculus-api`) | 2 | `.2.4`, `.2.7`, `.1.8` |
 | `lii-0lv.2.9` | Level 6 moves (fun_prop, continuity), and the level opened | 2 | the lessons above, `.1.9` |
 
