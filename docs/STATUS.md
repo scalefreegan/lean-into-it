@@ -1087,8 +1087,10 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   the integrals of x² from 0 to 1, of x from 0 to 1 (the last lesson's 1/2
   again) and of sin from 0 to π; 1 divided by x² from −1 to 1 as a flaw;
   and reading the second half (read). `norm_num`, `simp` and the library's
-  `integral_pow`, `integral_id`, `integral_sin` and `intervalIntegrable_pow`
-  are refused in the judge. `riemann-sum` for x² and `secant-tangent` for
+  closed forms (`integral_pow`, `integral_zpow`, `integral_rpow`,
+  `integral_id`, `integral_sin`) are refused in the judge, and so is
+  `intervalIntegrable_pow` on the integrability exercise (pattern
+  `*intervalIntegrable_*`). `riemann-sum` for x² and `secant-tangent` for
   x³/3.
 - Library routes shut in Level 5 and 6 (`lii-0lv.2.10`): in "Epsilon and
   delta" a learner could prove the Tendsto form with Mathlib and turn it

@@ -61,7 +61,7 @@ exercises:
     mode: typed
     says: The integral of x² from 0 to 1 is 1/3.
     statement: ": ∫ x in (0 : ℝ)..1, x ^ 2 = 1 / 3"
-    forbid: [simp, simp_all, simpa, norm_num, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, measurability, "*integral_pow*", "*integral_id*", "*integral_comp*"]
+    forbid: [simp, simp_all, simpa, norm_num, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, measurability, "*integral_pow*", "*integral_zpow*", "*integral_rpow*", "*integral_cpow*", "*integral_id*", "*integral_comp*"]
     solution: |
       have hd : ∀ x ∈ Set.uIcc (0 : ℝ) 1, HasDerivAt (fun x => x ^ 3 / 3) (x ^ 2) x := by
         intro x _
@@ -75,7 +75,7 @@ exercises:
     mode: typed
     says: The integral of x from 0 to 1 is 1/2, by the theorem this time.
     statement: ": ∫ x in (0 : ℝ)..1, x = 1 / 2"
-    forbid: [simp, simp_all, simpa, norm_num, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, measurability, "*integral_pow*", "*integral_id*", "*integral_comp*"]
+    forbid: [simp, simp_all, simpa, norm_num, aesop, grind, bound, exact?, apply?, rw?, hint, fun_prop, continuity, measurability, "*integral_pow*", "*integral_zpow*", "*integral_rpow*", "*integral_cpow*", "*integral_id*", "*integral_comp*"]
     solution: |
       have hd : ∀ x ∈ Set.uIcc (0 : ℝ) 1, HasDerivAt (fun x => x ^ 2 / 2) x x := by
         intro x _
@@ -112,14 +112,14 @@ exercises:
   - id: slope-of-the-area
     kind: read
     title: The other half
-    statement: "(f : ℝ → ℝ) (a b : ℝ) : HasDerivAt (fun u => ∫ x in a..u, f x) (f b) b"
+    statement: "(f : ℝ → ℝ) (hf : Continuous f) (a b : ℝ) : HasDerivAt (fun u => ∫ x in a..u, f x) (f b) b"
     options:
       - The area under f from a to u, as a function of u, has derivative f b at b.
       - The derivative of f at b is the area under f from a to b.
       - The area under f from a to b is f b − f a.
       - The area under f from u to b, as a function of u, has derivative f b at b.
     solution: The area under f from a to u, as a function of u, has derivative f b at b.
-    why: "fun u => ∫ x in a..u, f x is the area from a up to a moving end u. The statement says its slope at b is the height of f there: as the end moves on by a little h, the area grows by about f b times h."
+    why: "fun u => ∫ x in a..u, f x is the area from a up to a moving end u. For a continuous f, the statement says its slope at b is the height of f there: as the end moves on by a little h, the area grows by about f b times h."
 ---
 
 The last lesson found the area under y = x from 0 to 1 by adding up rectangles and taking a limit. It took four exercises, and it was the easiest case there is. The area under x² goes the same way with a harder sum, and the area under the sine curve that way is a real struggle.
@@ -136,7 +136,7 @@ Here is the argument a textbook gives, and the mean value theorem from two lesso
 
 So for every n there is a Riemann sum of f that equals F(b) − F(a) exactly. As the pieces get thinner, the Riemann sums tend to the integral, when f has one. A sequence that is constant has only one limit, so the integral is F(b) − F(a).
 
-The last step is where f must have an integral, and so the theorem asks for it separately. Mathlib's statement, `intervalIntegral.integral_eq_sub_of_hasDerivAt`{say: interval integral, integral eq sub of has deriv at}, has two conditions:
+The last step is where f must have an integral: there are functions with an antiderivative and no integral. This argument works for Riemann's integral. Mathlib's integral covers more functions and is proved another way, but its condition does the same job, and so the theorem asks for it separately. Mathlib's statement, `intervalIntegral.integral_eq_sub_of_hasDerivAt`{say: interval integral, integral eq sub of has deriv at}, has two conditions:
 
 ```lean
 example (F f : ℝ → ℝ) (a b : ℝ)
@@ -146,13 +146,11 @@ example (F f : ℝ → ℝ) (a b : ℝ)
   intervalIntegral.integral_eq_sub_of_hasDerivAt hd hi
 ```
 
-The first, `hd`, says where F must have derivative f. Read it.
+`HasDerivAt`{say: has deriv at} is Mathlib's version of the `DerivAt` of *The derivative*: the two say the same thing. The first condition, `hd`, says where F must have derivative f. Read it.
 
 ```exercise
 id: between-a-and-b
 ```
-
-`HasDerivAt`{say: has deriv at} is Mathlib's version of the `DerivAt` of *The derivative*: the two say the same thing.
 
 The second condition, `hi`, says that f has an integral from a to b. `MeasureTheory.volume`{say: measure theory volume} is the usual length on the real line; it is there because Mathlib's integral can measure in other ways too. You saw in the last lesson that some functions have no integral, but a continuous function always has one, and Mathlib says so: if `h` proves that f is continuous, then `h.intervalIntegrable a b`{say: h dot interval integrable a b} proves that it has an integral from a to b. The library's `continuous_pow 2`{say: continuous pow 2} proves that x² is continuous.
 
@@ -164,7 +162,7 @@ id: continuous-integrable
 
 The plan for an integral is the same every time:
 
-1. Find F, a function whose derivative is f. This is the hard part, and the theorem does not help with it. For x², F x = x³/3 will do, since the derivative of x³ is 3x². This lesson gives the derivatives it needs as facts: `deriv_cube x`{say: deriv cube x} says x³/3 has derivative x² at x.
+1. Find F, a function whose derivative is f. This is the hard part, and the theorem does not help with it. For x², F x = x³/3 will do, since the derivative of x³ is 3x². Mathlib's own rules for derivatives come in *Calculus in Mathlib*; here the derivatives are given as facts, so that the lesson can stay on integrals. `deriv_cube x`{say: deriv cube x} says x³/3 has derivative x² at x.
 2. `have hd`{say: have h d} for the first condition. After `intro x _`{say: intro x, and an underscore}, the goal is the derivative at x; the underscore stands for the fact that x lies between the ends, which is not needed when the derivative exists everywhere.
 3. `have hi`{say: have h i} for the second.
 4. `rw` with the theorem, given both: `rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hd hi]`{say: rewrite with integral eq sub of has deriv at, h d, h i}. The integral is replaced by F(b) − F(a).
@@ -176,7 +174,7 @@ What does step 4 leave?
 id: after-the-theorem
 ```
 
-`ring` finishes it. Now write the whole proof. The area is 1/3, which the rectangles also find, more slowly:
+`ring` finishes it. The area is 1/3, which the rectangles also find, more slowly:
 
 ```widget
 type: riemann-sum
@@ -188,10 +186,6 @@ rule: left
 caption: "Left rectangles under x² from 0 to 1. As n grows, their total closes in on 1/3, the number x³/3 gives at once."
 ```
 
-```exercise
-id: x-squared
-```
-
 The slope of F at each point is the height of f there. Here is x³/3 with a secant through 0.5; as it turns into the tangent, its slope settles on 0.25, the value of x² at 0.5.
 
 ```widget
@@ -201,6 +195,12 @@ at: 0.5
 h: 0.5
 x: [-0.5, 1.5]
 caption: "The curve x³/3 with a secant through x = 0.5. Slide h toward 0: the slope settles on 0.25, the height of x² at 0.5."
+```
+
+Area under f in the first picture, slope of F in the second: the theorem says they go together. Now write the whole proof.
+
+```exercise
+id: x-squared
 ```
 
 Now the check against the last lesson. There, the left sums of x tended to 1/2. The theorem, with F x = x²/2, should agree. `deriv_sq_half x`{say: deriv square half x} is the derivative fact, and x is continuous by `continuous_id`{say: continuous i d}.
