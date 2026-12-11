@@ -54,7 +54,7 @@ exercises:
   - id: left-sum-x
     title: Every left sum of x
     mode: typed
-    says: For n at least 1, the left sum of f x = x with n rectangles is (n − 1)/(2n).
+    says: For n at least 1, the left sum of f x = x with n rectangles is (n − 1) divided by 2n.
     statement: "(n : ℕ) (hn : 0 < n) : leftSum (fun x => x) n = (n - 1) / (2 * n)"
     given: |
       theorem gauss_real (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (i : ℝ) = n * (n - 1) := by
@@ -114,7 +114,7 @@ exercises:
     mode: typed
     says: For an increasing f, every left sum is at most the right sum with the same number of rectangles.
     statement: "(f : ℝ → ℝ) (hf : Monotone f) (n : ℕ) : leftSum f n ≤ rightSum f n"
-    forbid: [simp, simp_all, simpa, aesop, grind, bound, exact?, apply?, rw?, hint, "*integral*"]
+    forbid: [simp, simp_all, simpa, aesop, grind, bound, gcongr, exact?, apply?, rw?, hint, "*integral*"]
     solution: |
       unfold leftSum rightSum
       apply Finset.sum_le_sum
@@ -209,7 +209,7 @@ The left sums are (n − 1) divided by 2n, and their distance from 1/2 is 1 divi
 2. n is positive, since it is at least N, which is above the positive 1 divided by ε. Say so with a `have`, because `left_sum_x` needs it.
 3. The goal still speaks of `(fun n => …) n`{say: the function applied to n}. `show |leftSum (fun x => x) n - 1 / 2| < ε`{say: show the distance from the left sum to a half is less than epsilon} restates it plainly, so that `rw` can use `left_sum_x`.
 4. A `have` that (n − 1) divided by 2n, minus 1/2, is minus 1 divided by 2n: `field_simp`, then `ring`.
-5. Then as before: `abs_neg`{say: abs neg} and `abs_of_pos`{say: abs of pos} take the bars off, `div_lt_comm₀`{say: div l t comm zero} turns the fraction over, and `linarith` finishes.
+5. Then the end of *Proving a limit*: take the bars off, turn the fraction over, and finish. A minus sign inside the bars comes off with `abs_neg`{say: abs neg}.
 
 ```exercise
 id: tends-to-half
@@ -221,13 +221,13 @@ So the area under y = x from 0 to 1 is 1/2: the triangle's half of the unit squa
 
 The right sums of x are (n + 1) divided by 2n, just above 1/2, by the same steps. For an increasing function this is the general picture. Each left rectangle stops at the lowest point of its strip and each right one reaches the highest, so the area lies between the left sum and the right sum. Prove the first half of that: the left sum is at most the right one.
 
-`Finset.sum_le_sum`{say: finset sum le sum} says that a sum is at most another over the same range if each term is. After `apply` and `intro i hi`{say: intro i, h i}, the goal is one term. `mul_le_mul_of_nonneg_right`{say: mul le mul of nonneg right} compares the products, given that the common width is not negative; `hf` compares the heights, given the points in order; and `div_le_div_of_nonneg_right`{say: div le div of nonneg right} compares i divided by n with i + 1 divided by n, given that n is not negative.
+`Finset.sum_le_sum`{say: finset sum le sum} says that a sum is at most another over the same range if each term is. After `apply` and `intro i hi`{say: intro i, h i}, the goal is one term. `mul_le_mul_of_nonneg_right`{say: mul le mul of nonneg right} compares the products, given that the common width is not negative; `hf` compares the heights, given the points in order; and `div_le_div_of_nonneg_right`{say: div le div of nonneg right} compares i divided by n with i + 1 divided by n, given that n is not negative. `gcongr` would make all these comparisons at once; it is switched off here so that the steps underneath show.
 
 ```exercise
 id: left-below-right
 ```
 
-The two sums differ by f(1) − f(0), divided by n: the rectangles that differ stack into one column of that width. That goes to 0, so for an increasing function the left and the right sums close in on the same number, the area, from both sides. This is Level 5's squeeze.
+The two sums differ by f(1) − f(0), divided by n: the rectangles that differ stack into one column of that width. That goes to 0. The area lies between the two sums, so for an increasing function both close in on it, one from below and one from above. This is Level 5's squeeze.
 
 ## When there is no area
 
@@ -248,7 +248,7 @@ example (a b : ℝ) : ∫ x in a..b, x = (b ^ 2 - a ^ 2) / 2 :=
   integral_id
 ```
 
-From 0 to 1 that should be 1/2, the number the left sums found. Rewrite with `integral_id`{say: integral i d} and let `ring` do the arithmetic.
+From 0 to 1 that should be 1/2, the number the left sums found. Check it.
 
 ```exercise
 id: mathlib-agrees
