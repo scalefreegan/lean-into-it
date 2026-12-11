@@ -25,6 +25,8 @@ export const TYPED_ONLY: Record<string, string> = {
   filter_upwards: "Prove an “eventually” goal from “eventually” facts: the goal becomes one about any n from which all of them hold, with no place to name.",
   rify: "Move a fact about natural numbers into the real numbers, so linarith can use it beside facts about reals.",
   push: "With push Not at h, move a “not” inwards through “for every”, “there is” and the comparisons, changing each as it passes.",
+  fun_prop: "Prove that a function built from known pieces is continuous, or differentiable: it takes the formula apart and looks up each piece.",
+  continuity: "Prove that a function is continuous by a general search (aesop) through the library's continuity facts; try fun_prop first.",
 };
 
 /** One line on what a move does, in plain words; empty when nothing is written for it. */
@@ -192,6 +194,14 @@ export const TACTIC_EXAMPLES: Record<string, TacticExample> = {
   push: {
     lean: "example (f : ℕ → ℕ) (h : ¬∀ n, f n ≤ 10) : ∃ n, 10 < f n := by\n  push Not at h\n  exact h",
     watch: "h said “not every value is at most 10”. After push Not it says some value is more than 10: the “not” went through the “for every” and turned ≤ into <.",
+  },
+  fun_prop: {
+    lean: "example : Continuous (fun x : ℝ => x ^ 2 + Real.sin x) := by\n  fun_prop",
+    watch: "x ^ 2 and Real.sin are continuous, and so is a sum of continuous functions: fun_prop puts that together. Change Real.sin x to x⁻¹, which is not continuous at 0: fun_prop fails and says what it could not prove.",
+  },
+  continuity: {
+    lean: "example : Continuous (fun x : ℝ => Real.exp x * Real.cos x) := by\n  continuity",
+    watch: "A product of two continuous functions is continuous, and the search finds the facts that say so. Change Real.cos x to (⌊x⌋ : ℝ), which jumps at every whole number: continuity fails and shows the piece it was left with.",
   },
 };
 

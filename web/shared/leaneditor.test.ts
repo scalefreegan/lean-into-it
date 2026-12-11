@@ -44,7 +44,7 @@ test("completion: tactics where a tactic starts, the goal's names anywhere, noth
   const names = ["hP", "hPQ", "h✝", "n"];
   const labels = (before: string) => completionsFor(before, names)?.options.map((o) => o.label) ?? null;
   assert.deepEqual(labels("in"), ["induction", "intro"]);
-  assert.deepEqual(labels("  · con"), ["congr", "constructor", "contradiction", "conv"]);
+  assert.deepEqual(labels("  · con"), ["congr", "constructor", "continuity", "contradiction", "conv"]);
   assert.deepEqual(labels("cases h with | inl a => ex"), ["exact", "exact?", "exfalso", "ext"]);
   assert.deepEqual(labels("constructor <;> li"), ["linarith"]);
   // After a tactic, only names: `exact h` offers hypotheses, not `have`.

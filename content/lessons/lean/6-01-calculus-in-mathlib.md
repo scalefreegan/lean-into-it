@@ -178,8 +178,8 @@ state: |
 caption: "A side condition. The formula is built from pieces Mathlib knows to be continuous, joined by sums and products, which keep continuity."
 ```
 
-- `fun_prop` proves that a function built from known pieces has a property: continuous, differentiable, measurable. It takes the formula apart and looks up each piece. It is fast and it is the one to reach for first.
-- `continuity` proves continuity only, by a broader search through the library's lemmas. It is slower, and now and then it finds a proof that `fun_prop` does not.
+- `fun_prop` proves that a function built from known pieces has a property: continuous, differentiable, measurable. It takes the formula apart and looks up each piece. It is the one to reach for first.
+- `continuity` proves continuity only, by a broader search through the library's lemmas. It runs the general search tactic `aesop` with those lemmas, so it is less predictable: try `fun_prop` first.
 
 Neither is trusted. Each builds an ordinary proof out of the library's lemmas, and Lean checks that proof like any other.
 
