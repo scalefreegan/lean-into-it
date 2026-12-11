@@ -78,14 +78,14 @@ exercises:
   - id: one-over-x
     kind: flaw
     title: A function that decreases, and does not
-    says: A proof that f x = 1/x has f 1 < f (−1).
+    says: A proof that f x = 1 divided by x has f 1 < f (−1).
     steps:
-      - "Wherever 1/x has a derivative, it is −1/x², which is negative."
-      - "Take a = −1 and b = 1. By the mean value theorem there is c between them with f prime of c equal to (f(1) − f(−1)) / 2."
+      - "Wherever 1 divided by x has a derivative, it is −1 divided by x², which is negative."
+      - "Take a = −1 and b = 1. By the mean value theorem there is c between them with f prime of c equal to (f(1) − f(−1)) divided by 2."
       - "f prime of c is negative, so f(1) − f(−1) is negative."
       - "So f(1) < f(−1), that is, 1 < −1."
     flaw: 2
-    why: "The theorem needs f continuous on the whole interval from −1 to 1 and with a derivative inside it. 1/x has neither at 0, which lies between −1 and 1. From 1 to 2, or from −2 to −1, the argument is sound and 1/x does decrease there."
+    why: "The theorem needs f continuous on the whole interval from −1 to 1 and with a derivative inside it. 1 divided by x has neither at 0, which lies between −1 and 1. From 1 to 2, or from −2 to −1, the argument is sound and 1 divided by x does decrease there."
 ---
 
 On a long drive, if you covered 120 kilometres in two hours, then at some moment the speedometer read exactly 60. You were not at 60 all the time, but you could not average 60 without passing through it. That is the **mean value theorem**, and it is how the derivative at single points tells you what a function does over a whole stretch.
