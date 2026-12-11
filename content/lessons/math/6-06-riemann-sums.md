@@ -248,7 +248,7 @@ example (a b : ℝ) : ∫ x in a..b, x = (b ^ 2 - a ^ 2) / 2 :=
   integral_id
 ```
 
-From 0 to 1 that should be 1/2, the number the left sums found. Check it.
+From 0 to 1 that should be 1/2, the number the left sums found. Check it: rewrite with that fact, then finish the arithmetic.
 
 ```exercise
 id: mathlib-agrees
