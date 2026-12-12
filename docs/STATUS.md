@@ -1241,7 +1241,12 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   taken as `def`, Lean's keywords as names (`deriving Repr, theorem`), and
   tabs and lone carriage returns in lines the lexer does not read. The
   first word is now read whole, a declared or derived name may not be a
-  Lean keyword, and the raw text may hold only spaces and line breaks. A Gallery example
+  Lean keyword, and the raw text may hold only spaces and line breaks. A
+  ninth review found no way in; it found `\r\n` refused in a definition of
+  several lines (now read as a line break, as Lean does), a few of Lean's
+  keywords still taken as variable names (`termination_by`, `Type`; now
+  refused as Lean refuses them), and `@[simp]` taken on an `inductive`
+  (now only on a `def`). A Gallery example
   (a binary search on a sorted list, by index with a `get` of its own) is
   checked by `contentcheck.test.ts`, with a `decreasing_by` that does not
   prove the decrease refused by Lean. A `termination_by` function needs

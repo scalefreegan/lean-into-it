@@ -217,7 +217,7 @@ class Parser {
     } else if (this.is("let")) {
       this.i++;
       const name = this.peek();
-      if (name?.kind !== "id" || KEYWORDS.has(name.text)) fail("`let` needs a name: `let x := …`");
+      if (name?.kind !== "id" || KEYWORDS.has(name.text) || LEAN_WORDS.has(name.text)) fail("`let` needs a name: `let x := …`");
       this.i++;
       this.take(":=");
       const v = this.expr();
@@ -446,7 +446,7 @@ function binders(p: Parser): { name: string; type: string }[] {
     const names: string[] = [];
     while (p.peek()?.kind === "id" && !p.is(":")) {
       const name = p.toks[p.i++]!.text;
-      if (!new RegExp(`^${PLAIN}$`, "u").test(name) || KEYWORDS.has(name)) fail(`\`${name}\` cannot name a variable`);
+      if (!new RegExp(`^${PLAIN}$`, "u").test(name) || KEYWORDS.has(name) || LEAN_WORDS.has(name)) fail(`\`${name}\` cannot name a variable`);
       names.push(name);
     }
     p.take(":");
@@ -500,12 +500,15 @@ export function parseProgram(source: string): Program {
   const program: Program = { defs: new Map(), ctors: new Map(), types: new Map() };
   const defs: { name: string; header: Tok[]; caseLines: { text: string; line: number }[]; body: Tok[] | null; line: number; measure: Expr | null }[] = [];
   leanLike(source, "`program`");
+  // Lean reads `\r\n` as a line break; the lines below are split on `\n`.
+  source = source.replace(/\r\n/g, "\n");
   for (const decl of declarations(source)) {
     // An attribute (`@[simp]`) changes nothing the stepper runs.
     const attribute = /^@\[[^\]]*\]\s*/.exec(decl.text)?.[0] ?? "";
     // An attribute reaches Lean as written, unread by the lexer: only a few, by name.
     if (attribute && !/^@\[\s*(simp|reducible)(\s*,\s*(simp|reducible))*\s*\]\s*$/.test(attribute)) fail(`the stepper takes the attributes \`@[simp]\` and \`@[reducible]\` only, not \`${attribute.trim()}\``);
     const lines = decl.text.slice(attribute.length).split("\n");
+    if (attribute && !/^\s*def\b/.test(lines[0]!.trim() ? lines[0]! : (lines.find((l) => l.trim()) ?? ""))) fail("an attribute (`@[simp]`) belongs to a `def`");
     const line0 = decl.line + (attribute.match(/\n/g)?.length ?? 0);
     const first = lines[0]!.trim();
     // The whole first word, as Lean reads a name: `def'` or `def.x` is a name to Lean, not `def`.
@@ -699,6 +702,7 @@ function toPattern(program: Program, e: Expr): Pat {
         return { k: "ctor", ctor: c, args: [] };
       }
       if (e.name.includes(".")) fail(`no constructor \`${e.name}\``);
+      if (LEAN_WORDS.has(e.name)) fail(`\`${e.name}\` is one of Lean's keywords and cannot name a variable`);
       return { k: "var", name: e.name };
     }
     case "list":

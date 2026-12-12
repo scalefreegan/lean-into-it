@@ -234,6 +234,13 @@ test("what the stepper refuses, and why", () => {
     [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n / 2)\ntermination_by n\ndecreasing_by all_goals\tomega", call: "f 1" }, /write a plain space/],
     [{ program: "inductive\tT where\n  | a\ndef g (n : ℕ) : ℕ := n", call: "g 1" }, /write a plain space/],
     [{ program: "def f (n : ℕ) : ℕ :=\r  n + 1", call: "f 1" }, /write a plain space/],
+    // The ninth review: Lean's keywords as variable names, an attribute on an inductive.
+    [{ program: "def f (termination_by : ℕ) : ℕ := termination_by", call: "f 1" }, /`termination_by` cannot name a variable/],
+    [{ program: "def f (Type : ℕ) : ℕ := Type", call: "f 1" }, /`Type` cannot name a variable/],
+    [{ program: "def f (n : ℕ) : ℕ :=\n  let termination_by := n ;\n  0", call: "f 1" }, /`let` needs a name/],
+    [{ program: "def f : ℕ → ℕ\n  | 0 => 0\n  | termination_by + 1 => termination_by", call: "f 1" }, /`termination_by` is one of Lean's keywords/],
+    [{ program: "inductive T where\n  | a (termination_by : ℕ)\ndef g (n : ℕ) : ℕ := n", call: "g 1" }, /`termination_by` cannot name a variable/],
+    [{ program: "@[simp] inductive T where\n  | a\ndef g (n : ℕ) : ℕ := n", call: "g 1" }, /belongs to a `def`/],
   ];
   for (const [params, why] of cases) assert.match(refused(params), why, JSON.stringify(params));
   // With a space, the same words are names.
@@ -242,6 +249,8 @@ test("what the stepper refuses, and why", () => {
   assert.equal(typeof readStepper({ program: "def g (b : Bool) : Bool := if b then true else ! (1 = 0)", call: "g false" }), "object");
   assert.equal(typeof readStepper({ program: "def f (α₁ é : ℕ) : ℕ := α₁ + é", call: "f 1 2" }), "object");
   assert.equal(typeof readStepper({ program: "def f (n : ℕ) : ℕ :=\r\n  n + 1\r\n", call: "f 1" }), "object");
+  assert.equal(typeof readStepper({ program: "def f : ℕ → ℕ\r\n  | 0 => 0\r\n  | n + 1 => f n\r\n\r\ndef g (n : ℕ) : ℕ :=\r\n  let m := n\r\n  m\r\n\r\ndef h (n : ℕ) : ℕ := if n = 0 then 0 else h (n / 2)\r\ntermination_by n\r\ndecreasing_by all_goals omega\r\n", call: "f 2" }), "object");
+  assert.equal(typeof readStepper({ program: "@[simp]\ndef f (n : ℕ) : ℕ := n", call: "f 1" }), "object");
   assert.equal(typeof readStepper({ program: "def f (a : ℕ) : Bool := a < 0 -- a comment after a space\ndef g : List ℕ → ℕ\n  | [] => 0\n  | x::xs => 1 + g xs", call: "g [1, 2]" }), "object");
   // The fixed forms that are taken.
   assert.equal(typeof readStepper({ program: "inductive T where\n  | a\n  | b\n  deriving DecidableEq, Repr\n\n@[simp]\ndef f (t : T) : ℕ := 0", call: "f .a" }), "object");
