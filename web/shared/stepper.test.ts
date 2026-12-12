@@ -211,11 +211,20 @@ test("what the stepper refuses, and why", () => {
     // The fifth review: the same rule at a symbol, `≤i` is one token to Lean.
     [{ program: "def i (x : ℕ) : ℕ := x\ndef f (a : ℕ) : Bool := a ≤i a", call: "f 3", follow: ["f", "i"] }, /`≤i` is one token in Lean/],
     [{ program: "def f (n : ℕ) : ℕ := n", call: "f 1", property: "(n : ℕ) : f n = n →* True" }, /`→\*` is one token in Lean/],
+    // The sixth review: tokens that begin with an ASCII symbol (`![1]` is a vector to Lean), and Lean's own name characters.
+    [{ program: "def g (b : Bool) : Bool := if b then true else ![1] = 0", call: "g true" }, /`!\[` is one token in Lean/],
+    [{ program: "def g (b : Bool) : Bool := if b then true else !![1] = 0", call: "g true" }, /`!!\[` is one token in Lean/],
+    [{ program: "def O (l : List ℕ) (b : ℕ) : ℕ := b\ndef f (a l b : ℕ) : Bool := a =O[l] b", call: "f 1 2 3" }, /`=O\[` is one token in Lean/],
+    [{ program: "def i (x : ℕ) : ℕ := x\ndef f (a b : ℕ) : Bool := a <i b", call: "f 1 2" }, /`<i` is one token in Lean/],
+    [{ program: "def f (xᶜ : ℕ) : ℕ := xᶜ", call: "f 1" }, /cannot read `ᶜ`/],
+    [{ program: "def fλ (x : ℕ) : ℕ := x", call: "fλ 1" }, /cannot read|λ/],
   ];
   for (const [params, why] of cases) assert.match(refused(params), why, JSON.stringify(params));
   // With a space, the same words are names.
   assert.equal(typeof readStepper({ program: "def ofNat (n : ℕ) : ℕ := n + 1\ndef f (n : ℕ) : ℕ := ofNat (n) - 1", call: "f 2" }), "object");
   assert.equal(typeof readStepper({ program: "def i (x : ℕ) : ℕ := x\ndef f (a : ℕ) : Bool := a ≤ i a", call: "f 3" }), "object");
+  assert.equal(typeof readStepper({ program: "def g (b : Bool) : Bool := if b then true else ! (1 = 0)", call: "g false" }), "object");
+  assert.equal(typeof readStepper({ program: "def f (α₁ é : ℕ) : ℕ := α₁ + é", call: "f 1 2" }), "object");
   // The fixed forms that are taken.
   assert.equal(typeof readStepper({ program: "inductive T where\n  | a\n  | b\n  deriving DecidableEq, Repr\n\n@[simp]\ndef f (t : T) : ℕ := 0", call: "f .a" }), "object");
   // A call that is fine where the function it follows is the one inside.

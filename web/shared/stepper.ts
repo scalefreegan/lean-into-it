@@ -28,8 +28,12 @@
 // today; a loop would be a node of its own kind whose steps carry the state
 // and the invariant at each pass, with no change to how steps are walked.
 
-import { LEAN_WORDS } from "./leanwords.ts";
+import { ID_FIRST, ID_REST, LEAN_TOKENS, LEAN_WORDS } from "./leanwords.ts";
 import { escapesIn } from "./proof.ts";
+
+/** A name as Lean reads one, perhaps dotted: Lean's own characters (`λ`, `ᶜ`, `²` are not). */
+const PLAIN = `[${ID_FIRST}][${ID_REST}]*`;
+const NAME = `${PLAIN}(?:\\.${PLAIN})*`;
 
 /** Lean's keywords the stepper parses itself, each only where it reads it
  *  (`theorem` and `lemma` only to refuse them with a better reason). */
@@ -44,20 +48,13 @@ function leanLike(raw: string, what: string): void {
   const text = uncommented(raw);
   // Lean reads the longer of a name and a token starting there (a tie goes
   // to the token): `eval%5` is one token to Lean, a name and `%` here.
-  for (const m of text.matchAll(/[\p{L}_][\p{L}\p{N}_'!?]*(?:\.[\p{L}_][\p{L}\p{N}_'!?]*)*/gu)) {
+  for (const m of text.matchAll(new RegExp(NAME, "gu"))) {
     const word = m[0];
     for (const token of LEAN_WORDS)
       if (token.length >= word.length && text.startsWith(token, m.index) && !(token === word && LEAN_OWN.has(word)))
         fail(`${what}: \`${token}\` is one of Lean's keywords, which the stepper does not run`);
     for (const part of word.split(".")) if (LEAN_WORDS.has(part) && !LEAN_OWN.has(part)) fail(`${what}: \`${part}\` is one of Lean's keywords, which the stepper does not run`);
   }
-  // The same rule at the stepper's own one-character symbols outside ASCII:
-  // `a ≤i a` is Mathlib's `≤i` to Lean, `≤` then `i` here. (ASCII symbols
-  // the lexer reads itself, and refuses what it cannot.)
-  for (const m of text.matchAll(/[→∧∨¬≤≥≠]/gu))
-    for (const token of LEAN_WORDS)
-      if (token.length > m[0].length && text.startsWith(token, m.index))
-        fail(`${what}: \`${token}\` is one token in Lean: write a space after \`${m[0]}\``);
 }
 
 export type Value = number | boolean | readonly Value[] | Ctor;
@@ -100,7 +97,7 @@ function lex(text: string): Tok[] {
       continue;
     }
     // A name, perhaps dotted (`BTree.node`), or a constructor written `.node`.
-    const id = /^\.?[\p{L}_][\p{L}\p{N}_'!?]*(?:\.[\p{L}_][\p{L}\p{N}_'!?]*)*/u.exec(text.slice(i));
+    const id = new RegExp(`^\\.?${NAME}`, "u").exec(text.slice(i));
     if (id) {
       out.push({ kind: "id", text: id[0] });
       i += id[0].length;
@@ -108,6 +105,9 @@ function lex(text: string): Tok[] {
     }
     const sym = SYMBOLS.find((s) => text.startsWith(s, i));
     if (!sym) fail(`cannot read \`${c}\``);
+    // Lean reads the longest token starting here: `![1]` is a vector to Lean, `!` then a list here.
+    for (const token of LEAN_TOKENS)
+      if (token.length > sym!.length && text.startsWith(token, i)) fail(`\`${token}\` is one token in Lean: write a space after \`${sym}\``);
     out.push({ kind: "sym", text: sym! });
     i += sym!.length;
   }
@@ -424,7 +424,7 @@ function binders(p: Parser): { name: string; type: string }[] {
     const names: string[] = [];
     while (p.peek()?.kind === "id" && !p.is(":")) {
       const name = p.toks[p.i++]!.text;
-      if (!/^[\p{L}_][\p{L}\p{N}_']*$/u.test(name) || KEYWORDS.has(name)) fail(`\`${name}\` cannot name a variable`);
+      if (!new RegExp(`^${PLAIN}$`, "u").test(name) || KEYWORDS.has(name)) fail(`\`${name}\` cannot name a variable`);
       names.push(name);
     }
     p.take(":");
@@ -522,7 +522,7 @@ export function parseProgram(source: string): Program {
     // In Lean a line break ends a `let`'s value; the parser reads one line.
     for (const [n, l] of lines.entries()) if (/^\s*let\b/.test(l) && !/;\s*$/.test(l)) lines[n] = `${l} ;`;
     if (keyword === "inductive") {
-      const m = /^inductive\s+([\p{L}_][\p{L}\p{N}_']*)\s*(?::\s*Type\s*)?(?:where)?\s*$/u.exec(first);
+      const m = new RegExp(`^inductive\\s+(${PLAIN})\\s*(?::\\s*Type\\s*)?(?:where)?\\s*$`, "u").exec(first);
       if (!m) fail(`cannot read \`${first}\`: write \`inductive Name where\`, then one \`| ctor …\` line per constructor`);
       const type = m![1]!;
       if (program.types.has(type) || program.defs.has(type)) fail(`\`${type}\` is declared twice`);

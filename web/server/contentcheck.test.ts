@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { LEAN_WORDS, LEAN_WORDS_SOURCE } from "../shared/leanwords.ts";
+import { ID_FIRST, ID_REST, LEAN_IDS_SOURCE, LEAN_TOKENS, LEAN_TOKENS_SOURCE } from "../shared/leanwords.ts";
 import type { CheckReply } from "../shared/wire.ts";
 import type { Content } from "../shared/content.ts";
 import { speakableText, spokenBlocks } from "../shared/tts/speakable.ts";
@@ -525,20 +525,43 @@ test("every lesson there is can be said: the spoken words line up, and nothing i
   assert.deepEqual(spokenCoverage(content), { formulas: [], symbols: [] });
 });
 
-test("the stepper's list of Lean's keywords is Lean's own: every token of the pinned Lean with Mathlib that begins as a name would", { skip }, () => {
-  // The stepper refuses these where it reads a name (web/shared/leanwords.ts):
-  // a token missing from the list could be read by Lean where the stepper reads a name.
+function leanOutput(source: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lii-words-"));
   try {
     const file = path.join(dir, "Words.lean");
-    fs.writeFileSync(file, LEAN_WORDS_SOURCE);
+    fs.writeFileSync(file, source);
     const out = spawnSync("lake", ["env", "lean", file], { cwd: path.resolve(import.meta.dirname, "../../lean"), encoding: "utf8", timeout: 300_000 });
     assert.equal(out.status, 0, out.stderr + out.stdout);
-    const words = out.stdout.split("\n").filter(Boolean);
-    assert.ok(words.length > 500 && words.includes("eval%") && words.includes("run_cmd"), out.stdout);
-    assert.deepEqual(words.filter((w) => !LEAN_WORDS.has(w)), [], "Lean has tokens the list lacks: regenerate web/shared/leanwords.ts");
-    assert.deepEqual([...LEAN_WORDS].filter((w) => !words.includes(w)), [], "the list has tokens Lean lacks: regenerate web/shared/leanwords.ts");
+    return out.stdout;
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+}
+
+test("the stepper's list of Lean's tokens is Lean's own: every token of the pinned Lean with Mathlib", { skip }, () => {
+  // The stepper refuses a token longer than what it reads where it starts (web/shared/leanwords.ts):
+  // a token missing from the list could be read by Lean where the stepper reads something shorter.
+  const words = leanOutput(LEAN_TOKENS_SOURCE).split("\n").filter(Boolean);
+  assert.ok(words.length > 1000 && ["eval%", "run_cmd", "![", "=O[", "≤i"].every((w) => words.includes(w)), words.join(" "));
+  assert.deepEqual(words.filter((w) => !LEAN_TOKENS.has(w)), [], "Lean has tokens the list lacks: regenerate web/shared/leanwords.ts");
+  assert.deepEqual([...LEAN_TOKENS].filter((w) => !words.includes(w)), [], "the list has tokens Lean lacks: regenerate web/shared/leanwords.ts");
+});
+
+test("the stepper's name characters are Lean's own (isIdFirst, isIdRest), up to U+1FFFF", { skip }, () => {
+  const ranges = (cls: string): string => {
+    const re = new RegExp(`^[${cls}]$`, "u");
+    const out: string[] = [];
+    let start = -1;
+    for (let n = 0; n <= 0x20000; n++) {
+      const ok = n < 0x20000 && !(n >= 0xd800 && n <= 0xdfff) && re.test(String.fromCodePoint(n));
+      if (ok && start < 0) start = n;
+      if (!ok && start >= 0) {
+        out.push(`(${start}, ${n - 1})`);
+        start = -1;
+      }
+    }
+    return `[${out.join(", ")}]`;
+  };
+  const lines = leanOutput(LEAN_IDS_SOURCE).trim().split("\n");
+  assert.deepEqual(lines, [`first ${ranges(ID_FIRST)}`, `rest ${ranges(ID_REST)}`]);
 });
