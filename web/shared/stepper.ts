@@ -51,6 +51,13 @@ function leanLike(raw: string, what: string): void {
         fail(`${what}: \`${token}\` is one of Lean's keywords, which the stepper does not run`);
     for (const part of word.split(".")) if (LEAN_WORDS.has(part) && !LEAN_OWN.has(part)) fail(`${what}: \`${part}\` is one of Lean's keywords, which the stepper does not run`);
   }
+  // The same rule at the stepper's own one-character symbols outside ASCII:
+  // `a ≤i a` is Mathlib's `≤i` to Lean, `≤` then `i` here. (ASCII symbols
+  // the lexer reads itself, and refuses what it cannot.)
+  for (const m of text.matchAll(/[→∧∨¬≤≥≠]/gu))
+    for (const token of LEAN_WORDS)
+      if (token.length > m[0].length && text.startsWith(token, m.index))
+        fail(`${what}: \`${token}\` is one token in Lean: write a space after \`${m[0]}\``);
 }
 
 export type Value = number | boolean | readonly Value[] | Ctor;

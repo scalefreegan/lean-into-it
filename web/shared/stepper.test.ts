@@ -208,10 +208,14 @@ test("what the stepper refuses, and why", () => {
     // A number run on into a name: `0x1` is one number to Lean.
     [{ program: "def f (a : ℕ) (b : Bool) : Bool := a = 0 && b\ndef g (x1 : Bool) : Bool := f 0x1 = f 0x1", call: "g true", follow: ["g", "f"] }, /write a space after the number `0`/],
     [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by structural n", call: "f 1" }, /`termination_by structural`/],
+    // The fifth review: the same rule at a symbol, `≤i` is one token to Lean.
+    [{ program: "def i (x : ℕ) : ℕ := x\ndef f (a : ℕ) : Bool := a ≤i a", call: "f 3", follow: ["f", "i"] }, /`≤i` is one token in Lean/],
+    [{ program: "def f (n : ℕ) : ℕ := n", call: "f 1", property: "(n : ℕ) : f n = n →* True" }, /`→\*` is one token in Lean/],
   ];
   for (const [params, why] of cases) assert.match(refused(params), why, JSON.stringify(params));
   // With a space, the same words are names.
   assert.equal(typeof readStepper({ program: "def ofNat (n : ℕ) : ℕ := n + 1\ndef f (n : ℕ) : ℕ := ofNat (n) - 1", call: "f 2" }), "object");
+  assert.equal(typeof readStepper({ program: "def i (x : ℕ) : ℕ := x\ndef f (a : ℕ) : Bool := a ≤ i a", call: "f 3" }), "object");
   // The fixed forms that are taken.
   assert.equal(typeof readStepper({ program: "inductive T where\n  | a\n  | b\n  deriving DecidableEq, Repr\n\n@[simp]\ndef f (t : T) : ℕ := 0", call: "f .a" }), "object");
   // A call that is fine where the function it follows is the one inside.

@@ -1220,7 +1220,10 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   rule is applied: a token at least as long starting there is refused,
   unless it is one of the few keywords the stepper parses. A number may
   not run into a name, `termination_by structural` is refused, and the
-  proof's statement is the property as the stepper read it. A Gallery example
+  proof's statement is the property as the stepper read it. A fifth review
+  found the same rule missing at the stepper's own symbols outside ASCII
+  (`a ≤i a` is Mathlib's `≤i` to Lean; Lean refused the check, so nothing
+  was certified), and it is now applied there too. A Gallery example
   (a binary search on a sorted list, by index with a `get` of its own) is
   checked by `contentcheck.test.ts`, with a `decreasing_by` that does not
   prove the decrease refused by Lean. A `termination_by` function needs
