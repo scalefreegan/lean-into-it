@@ -7,7 +7,7 @@ import { AXIOM_CHECK, becomes, callText, frameAt, holdsAt, parseExpr, parseProgr
 // is checked against the real Lean in web/server/contentcheck.test.ts; here,
 // the trees, the stepping, and what it refuses.
 
-const [lenEx, appEx, revEx, accEx, treeEx] = WIDGETS["program-stepper"].examples;
+const [lenEx, appEx, revEx, accEx, treeEx, searchEx] = WIDGETS["program-stepper"].examples;
 
 const read = (params: Record<string, unknown>): Stepper => {
   const s = readStepper(params);
@@ -85,7 +85,7 @@ test("the property at every call, with both sides' values, true or false", () =>
   // `2 * sum n = n * (n + 1)` must not read `2 * 6 = 3 * 3 + 1` (false as
   // written; 3 * 3 + 1 is 10, not 12).
   const p = parseProgram("def sum : ℕ → ℕ\n  | 0 => 0\n  | n + 1 => sum n + (n + 1)");
-  const prop = { names: ["n"], binders: "(n : ℕ)", body: parseExpr("2 * sum n = n * (n + 1)"), bodyText: "2 * sum n = n * (n + 1)" };
+  const prop = { names: ["n"], types: ["ℕ"], binders: "(n : ℕ)", body: parseExpr("2 * sum n = n * (n + 1)"), bodyText: "2 * sum n = n * (n + 1)" };
   assert.deepEqual(holdsAt(p, prop, [3]), { holds: true, sides: "2 * 6 = 3 * (3 + 1)" });
 });
 
@@ -142,9 +142,25 @@ test("what the stepper refuses, and why", () => {
     [{ program: lists, call: "nope [1]" }, /`call` must be a function of the program/],
     [{ program: lists, call: "len [1]", follow: ["rev"] }, /`follow`: `rev` is not a function/],
     [{ program: "def f : ℕ → ℕ\n  | 0 => 1", call: "f 3" }, /no case of `f` matches `f 3`/],
-    [{ program: "def f : ℤ → ℤ\n  | n => n", call: "f 3" }, /not `ℤ`/],
+    [{ program: "def f : ℤ → ℤ\n  | n => n", call: "f 3" }, /not `ℤ`|`ℤ` is one of Lean's keywords/],
     [{ program: "def f : ℕ → Bool\n  | n => n + n", call: "f 3" }, /`f` is declared to give a `Bool`, and gives `6`/],
-    [{ program: "def f : ℕ → ℕ\n  | n => f (n + 1)\ntermination_by n => 0", call: "f 0" }, /structural recursion only/],
+    [{ program: "def f : ℕ → ℕ\n  | n => f (n + 1)\ntermination_by n => 0", call: "f 0" }, /without `x =>`/],
+    [{ program: "def f : ℕ → ℕ\n  | 0 => 0\n  | n + 1 => f n\ntermination_by n", call: "f 2" }, /on a definition by `:=`/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ndecreasing_by omega", call: "f 2" }, /needs a `termination_by` before it/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by", call: "f 2" }, /needs what shrinks/],
+    // decreasing_by's tactics reach Lean outside any brackets, where an
+    // indented command is a command: only a few known lines are taken.
+    ...[
+      "decreasing_by native_decide",
+      "decreasing_by\n  omega\n  #eval 1",
+      'decreasing_by all_goals first | fail "--" | omega #eval IO.println "ran"',
+      'decreasing_by all_goals omega\n  elab "boom" : command => IO.println "ran"\n  boom',
+      "decreasing_by all_goals omega\n  axiom cheat : ∀ {p : Prop}, p\n  macro_rules | `(tactic| decide +kernel) => `(tactic| exact cheat)",
+      'decreasing_by omega "x"',
+      "decreasing_by",
+    ].map((d): [Record<string, unknown>, RegExp] => [{ program: `def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by n\n${d}`, call: "f 2" }, /`decreasing_by`|one of Lean's keywords/]),
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by n ++", call: "f 2" }, /ends too early/],
+    [{ program: "def f (n : ℕ) : ℕ :=\n  let := 1\n  n", call: "f 2" }, /`let` needs a name/],
     [{ program: "def f : ℕ → ℕ\n  | n => f (n + 1)", call: "f 0" }, /more than 40 calls to draw/],
     [{ program: lists, call: "len [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]" }, /more than 40 calls/],
     [{ program: lists, call: "app [1] [2]", property: "(xs : List ℕ) : len xs = 0" }, /names 1 variable, and `app` takes 2/],
@@ -156,15 +172,61 @@ test("what the stepper refuses, and why", () => {
     [{ ...appEx!, proof: "induction xs with\n| nil => rfl\n| cons x xs ih => rfl\n| zero => rfl" }, /a `List ℕ` has no case `zero`/],
     // A `theorem` or `lemma` in `program` would reach Lean exactly as
     // written, unread by this parser: refused outright, whatever it hides.
-    [{ program: "theorem t : True := trivial\n  axiom evil : False", call: "f 1" }, /does not run a `theorem` written in `program`/],
+    [{ program: "theorem t : True := trivial\n  axiom evil : False", call: "f 1" }, /does not run a `theorem` written in `program`|`axiom` is one of Lean's keywords/],
     [{ program: "lemma t : True := trivial", call: "f 1" }, /does not run a `lemma` written in `program`/],
     // A number too big to read reliably is refused, not silently rounded.
     [{ program: lists, call: "len [99999999999999999999999999999999]" }, /is too large a number/],
     // A proof may not step outside itself any more than an exercise's body may.
     [{ ...appEx!, proof: "induction xs with\n| nil => rfl\n| cons x xs ih => rfl\n#eval 1" }, /“#eval” is a way to step outside a proof/],
     [{ ...appEx!, proof: "induction xs with\n| nil => rfl\n| cons x xs ih => native_decide" }, /“native_decide” is a way to step outside a proof/],
+    // Every name is resolved when the program is read: a branch no call
+    // takes, a case no call matches, or a measure cannot carry a command
+    // (the program reaches Lean as written).
+    [{ program: "def f : ℕ → ℕ\n  | 0 => 0\n  | n + 1 => f n\n  run_cmd IO.println 4444", call: "f 0" }, /`run_cmd` is not defined|`run_cmd` is one of Lean's keywords/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\n  run_cmd IO.println 4242", call: "f 0" }, /`run_cmd` is not defined|`run_cmd` is one of Lean's keywords/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by if n = 0 then n else n\n  run_cmd IO.println 4343", call: "f 0" }, /`run_cmd` is not defined|`run_cmd` is one of Lean's keywords/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else g n", call: "f 0" }, /`g` is not defined/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f n n", call: "f 0" }, /`f` takes 1 argument, and is given 2/],
+    [{ program: lists, call: "len [1]", property: "(xs : List ℕ) : if len xs = 9 then run_cmd IO.println 1 else True" }, /is not defined|one of Lean's keywords/],
+    // deriving and attributes are not lexed, so they are held to fixed forms.
+    [{ program: 'inductive T where\n  | a\n  | b\n  deriving DecidableEq #eval IO.println "pwn"\n\ndef f (t : T) : ℕ := 0', call: "f .a" }, /cannot read `deriving/],
+    [{ program: '@[deprecated "]\ndef f (n : ℕ) : ℕ := n -- " ] def f (n : Nat) : Nat := n #eval IO.println "pwn"', call: "f 2" }, /attributes `@\[simp\]` and `@\[reducible\]` only/],
+    [{ program: "inductive T where\n  | a : Foo → T\n\ndef f (n : ℕ) : ℕ := n", call: "f 2" }, /`T.a`: .*not `Foo`/],
+    // The text goes to Lean as written, so it must tokenise there as the stepper reads it (the third review's reproducers).
+    [{ program: '/--/\n-- -/ run_cmd IO.println "DOC"\ndef f (n : ℕ) : ℕ := n', call: "f 1" }, /comments with `--`/],
+    [{ program: "def f (n : ℕ) : ℕ := n", call: "f 1", property: "(n : ℕ run_cmd IO.println (Nat.repr 4242)) : f n = n" }, /`run_cmd` is one of Lean's keywords/],
+    [{ program: "def f (n : ℕ) : ℕ := n", call: "f 1", property: "(n : Fin 3) : f n = n" }, /`property`: .*not `Fin 3`/],
+    [{ program: "def f (n run_cmd IO.println Nat.zero : ℕ) : ℕ := n", call: "f 1 2 3 4" }, /`run_cmd` is one of Lean's keywords/],
+    [{ program: "def f (n IO.x : ℕ) : ℕ := n", call: "f 1 2" }, /`IO.x` cannot name a variable/],
+    [{ program: "inductive open where\n  | a\n\ndef f (n : ℕ) : ℕ := n", call: "f 1" }, /`open` is one of Lean's keywords/],
+    [{ program: "def f (n : ℕ) : ℕ := n -- a line comment is fine\n  set_option x 1", call: "f 1" }, /`set_option` is one of Lean's keywords/],
+    // Lean reads the longer of a name and a token (the fourth review's reproducers): a word run on into a symbol.
+    [{ program: "inductive T where\n  | a (n : ℕ)\n  | b\n\ndef g (x : ℕ) : ℕ := x\n\ndef f (gen_injective_theorems T : ℕ) : ℕ := g gen_injective_theorems%T", call: "f 1 2" }, /`gen_injective_theorems%` is one of Lean's keywords/],
+    [{ program: "def eval : ℕ := 0\ndef f (n : ℕ) : ℕ := if n = 0 then 0 else n + eval%5", call: "f 0" }, /`eval%` is one of Lean's keywords/],
+    [{ program: "def ofNat (n : ℕ) : ℕ := n + 1\ndef f (n : ℕ) : ℕ := ofNat(n) - ofNat(n) + n", call: "f 2", follow: ["f", "ofNat"] }, /`ofNat\(` is one of Lean's keywords/],
+    [{ program: "def ofNat (n : ℕ) : ℕ := n + 1\ndef f (n : ℕ) : ℕ := n", call: "f 2", property: "(n : ℕ) : f n = ofNat(n)" }, /`ofNat\(` is one of Lean's keywords/],
+    // A number run on into a name: `0x1` is one number to Lean.
+    [{ program: "def f (a : ℕ) (b : Bool) : Bool := a = 0 && b\ndef g (x1 : Bool) : Bool := f 0x1 = f 0x1", call: "g true", follow: ["g", "f"] }, /write a space after the number `0`/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by structural n", call: "f 1" }, /`termination_by structural`/],
+    // The fifth review: the same rule at a symbol, `≤i` is one token to Lean.
+    [{ program: "def i (x : ℕ) : ℕ := x\ndef f (a : ℕ) : Bool := a ≤i a", call: "f 3", follow: ["f", "i"] }, /`≤i` is one token in Lean/],
+    [{ program: "def f (n : ℕ) : ℕ := n", call: "f 1", property: "(n : ℕ) : f n = n →* True" }, /`→\*` is one token in Lean/],
+    // The sixth review: tokens that begin with an ASCII symbol (`![1]` is a vector to Lean), and Lean's own name characters.
+    [{ program: "def g (b : Bool) : Bool := if b then true else ![1] = 0", call: "g true" }, /`!\[` is one token in Lean/],
+    [{ program: "def g (b : Bool) : Bool := if b then true else !![1] = 0", call: "g true" }, /`!!\[` is one token in Lean/],
+    [{ program: "def O (l : List ℕ) (b : ℕ) : ℕ := b\ndef f (a l b : ℕ) : Bool := a =O[l] b", call: "f 1 2 3" }, /`=O\[` is one token in Lean/],
+    [{ program: "def i (x : ℕ) : ℕ := x\ndef f (a b : ℕ) : Bool := a <i b", call: "f 1 2" }, /`<i` is one token in Lean/],
+    [{ program: "def f (xᶜ : ℕ) : ℕ := xᶜ", call: "f 1" }, /cannot read `ᶜ`/],
+    [{ program: "def fλ (x : ℕ) : ℕ := x", call: "fλ 1" }, /cannot read|λ/],
   ];
   for (const [params, why] of cases) assert.match(refused(params), why, JSON.stringify(params));
+  // With a space, the same words are names.
+  assert.equal(typeof readStepper({ program: "def ofNat (n : ℕ) : ℕ := n + 1\ndef f (n : ℕ) : ℕ := ofNat (n) - 1", call: "f 2" }), "object");
+  assert.equal(typeof readStepper({ program: "def i (x : ℕ) : ℕ := x\ndef f (a : ℕ) : Bool := a ≤ i a", call: "f 3" }), "object");
+  assert.equal(typeof readStepper({ program: "def g (b : Bool) : Bool := if b then true else ! (1 = 0)", call: "g false" }), "object");
+  assert.equal(typeof readStepper({ program: "def f (α₁ é : ℕ) : ℕ := α₁ + é", call: "f 1 2" }), "object");
+  // The fixed forms that are taken.
+  assert.equal(typeof readStepper({ program: "inductive T where\n  | a\n  | b\n  deriving DecidableEq, Repr\n\n@[simp]\ndef f (t : T) : ℕ := 0", call: "f .a" }), "object");
   // A call that is fine where the function it follows is the one inside.
   assert.equal(typeof readStepper({ program: lists, call: "len (app [1] [2])", follow: ["app"] }), "object");
 });
@@ -221,4 +283,41 @@ test("the Lean that backs a stepper: every value drawn, the property (or its neg
   // A `theorem` written in `program` would reach Lean exactly as written,
   // unread by this parser: refused before any of it does.
   assert.deepEqual(stepperLean({ program: "theorem t : True := trivial", call: "f" }), { error: "the stepper does not run a `theorem` written in `program`: write the proof with `proof` instead" });
+});
+
+test("recursion on something that shrinks: halving, and a binary search, with the measure at every call", () => {
+  const halve = "def halve (n : ℕ) : ℕ :=\n  if h : n ≤ 1 then 0 else 1 + halve (n / 2)\ntermination_by n\ndecreasing_by omega";
+  const h = read({ program: halve, call: "halve 20" }).trace;
+  assert.deepEqual(tree(h), ["halve 20 = 4", "  halve 10 = 3", "    halve 5 = 2", "      halve 2 = 1", "        halve 1 = 0"]);
+  assert.deepEqual(h.nodes.map((n) => n.measure), [20, 10, 5, 2, 1]);
+  assert.equal(h.program.defs.get("halve")!.measureText, "n");
+  // The search: get is not followed, so only search's calls are drawn; hi − lo goes down at each.
+  const s = read(searchEx!).trace;
+  assert.deepEqual(tree(s), [
+    "search [1, 3, 5, 7, 9, 11, 13, 15] 11 0 8 = 5",
+    "  search [1, 3, 5, 7, 9, 11, 13, 15] 11 5 8 = 5",
+    "    search [1, 3, 5, 7, 9, 11, 13, 15] 11 5 6 = 5",
+    "      search [1, 3, 5, 7, 9, 11, 13, 15] 11 5 5 = 5",
+  ]);
+  assert.deepEqual(s.nodes.map((n) => n.measure), [8, 3, 1, 0]);
+  assert.equal(s.program.defs.get("search")!.measureText, "hi - lo");
+  // `let` and the named condition read back as written, the let's value shown where it is known.
+  const xs = "[1, 3, 5, 7, 9, 11, 13, 15]";
+  assert.equal(becomes(s, s.nodes[0]!, new Set([1, 2, 3])), `if h : 0 < 8 then let mid := (0 + 8) / 2; if get ${xs} mid < 11 then 5 else search ${xs} 11 0 mid else 0`);
+  assert.match(showExpr(s.program.defs.get("search")!.body!), /^if h : lo < hi then let mid := \(lo \+ hi\) \/ 2; if get xs mid < t then search xs t \(mid \+ 1\) hi else search xs t lo mid else lo$/);
+  // The few decreasing_by lines it takes, a comment beside them included.
+  for (const d of ["omega", "all_goals omega -- the gap shrinks", "\n  simp_wf\n  omega", "simp_wf; omega", "decreasing_tactic"])
+    assert.equal(typeof readStepper({ program: `def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n - 1)\ntermination_by n\ndecreasing_by ${d}`, call: "f 2" }), "object", d);
+  // A function with no termination_by shows no measure.
+  assert.equal(read(lenEx!).trace.nodes[0]!.measure, undefined);
+});
+
+test("the Lean behind a termination_by program: values by rfl or else decide +kernel (rfl does not unfold it), and the measure at every call", () => {
+  const lean = stepperLean(searchEx!) as string;
+  assert.ok(lean.includes("example : search [1, 3, 5, 7, 9, 11, 13, 15] 11 0 8 = 5 := by first | rfl | decide +kernel"), lean);
+  assert.ok(lean.includes("example : (fun (_ : List ℕ) (_ : ℕ) (lo : ℕ) (hi : ℕ) => hi - lo) [1, 3, 5, 7, 9, 11, 13, 15] 11 5 6 = 1 := by first | rfl | decide +kernel"), lean);
+  assert.ok(!/:= rfl/.test(lean), lean);
+  assert.ok(!/native_decide/.test(lean), lean);
+  // A structural program keeps rfl.
+  assert.match(stepperLean(lenEx!) as string, /len \[5, 7, 9\] = 3 := rfl/);
 });
