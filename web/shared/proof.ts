@@ -154,7 +154,8 @@ function leanString(text: string): string {
  *  then run, so the open namespaces and notation they bring are in force as
  *  they are for the theorem), else the line after HEADER. */
 function commandsFrom(source: string): number {
-  const at = source.split("\n").findIndex((l) => l.startsWith(DISPLAY));
+  // The theorem's own line, the last that could be it: a line of the given cannot stand in for it.
+  const at = source.split("\n").findLastIndex((l) => l.startsWith(`${DISPLAY}theorem ${THEOREM} `));
   return at >= 0 ? at : HEADER.split("\n").length - 1;
 }
 
@@ -191,6 +192,8 @@ export function commandsOf(diagnostics: Diagnostic[], source: string): LeanComma
   for (const entry of report.message.slice("lii-commands:".length).split("\n").filter((e) => e.trim())) {
     const m = /^(\d+):(\d+):(.*):(ok|error)$/.exec(entry.trim());
     if (!m) return null;
+    // The reading starts at a command we wrote, at its first character, or it is not the file's reading.
+    if (!out.length && (m[1] !== "1" || m[2] !== "0")) return null;
     out.push({ line: from + Number(m[1]) - 1, character: Number(m[2]), kind: m[3]!, ok: m[4] === "ok" });
   }
   return out;
@@ -370,7 +373,9 @@ function escapesOf(code: string, bare: string): Escape[] {
     for (const { pattern, name } of ESCAPES) {
       if (!pattern.test(text)) continue;
       const message =
-        name === THEOREM
+        name === "`("
+          ? "“`(” starts a syntax quotation, which no proof needs, so it is not accepted in an exercise."
+          : name === THEOREM
           ? `“${THEOREM}” is the name this exercise is checked under; a proof cannot use it.`
           : `“${name}” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise. The Playground will run it.`;
       found.push({ name, line, message });

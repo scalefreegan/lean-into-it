@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assemble, axiomsOf, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
+import { assemble, axiomsOf, commandsOf, commandsSource, DISPLAY, THEOREM, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
 
 /** judge with nothing forbidden, Lean's report that no axiom is used, and the kernel replay's "ok", unless said otherwise. */
 const judge = (diagnostics: BodyDiagnostic[], body: string, forbid: string[] = [], axioms: string[] | null = [], replay: string | null = "ok") => judgeWith(diagnostics, body, forbid, axioms, replay);
@@ -488,4 +488,23 @@ test("theorems a proof really uses are judged: by the forbid list, and against a
   assert.deepEqual(judgeWith([], "exact Set.inter_comm A B", ["inter_comm"], [], "ok", undefined, ["Set.inter_comm"]).forbidden, ["inter_comm"]);
   // In a fill or a counterexample the app wrote part of the proof: its theorems are not judged.
   assert.deepEqual(judgeWith([], "rw [abs_lt] at h\nlinarith", ["abs_lt"], [], "ok", "linarith", ["abs_lt"]).forbidden, []);
+});
+
+test("Lean's reading of a file is made at the theorem's own line, after the given, and must start at a command we wrote", () => {
+  // A line of the given that looks like the theorem's does not move it (the third review of lii-ayu).
+  const given = "set_option pp.beta true in def two : Nat := 2\n\nnotation \"⟪\" x \"⟫\" => x + two";
+  const source = assemble("(n : ℕ) : n = n", "rfl", given);
+  const asked = commandsSource(source).split("\n");
+  const at = asked.findIndex((l) => l.startsWith("#lii_commands "));
+  assert.equal(at, source.split("\n").findIndex((l) => l.startsWith(`${DISPLAY}theorem ${THEOREM} `)));
+  assert.deepEqual(asked.slice(0, at), source.split("\n").slice(0, at));
+  const info = (message: string) => [{ severity: "info" as const, message, start: { line: at, character: 0 }, end: { line: at, character: 1 } }];
+  // A report whose first command is not at the start of the text read is no reading of it.
+  assert.equal(commandsOf(info("lii-commands:\n2:4:Lean.Parser.Command.elab:ok"), source), null);
+  assert.deepEqual(commandsOf(info("lii-commands:\n1:0:Lean.Parser.Command.in:ok\n3:4:Lean.Parser.Command.elab:ok"), source)?.map((c) => [c.line, c.kind]), [
+    [at, "Lean.Parser.Command.in"],
+    [at + 2, "Lean.Parser.Command.elab"],
+  ]);
+  // An error on the line of the reading is no reading.
+  assert.equal(commandsOf([{ ...info("lii-commands:\n1:0:x:ok")[0]!, severity: "error" as const }], source), null);
 });

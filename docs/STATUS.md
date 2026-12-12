@@ -1272,7 +1272,13 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   or notation there is in force for it as it is for Lean (the PR's second
   review: with `open Real`, `rename_i π` hid a quotation's `elab` from a
   reading made before them), a report that stops short counts as none, and
-  a syntax quotation in a body is refused. Not covered: a
+  a syntax quotation in a body is refused. The third review: the reading
+  is made at the theorem's own line (a line of the given cannot stand in
+  for it) and must start at a command we wrote, and a source whose reading
+  was clean is not read again (a bounded set in `check.ts`), so a re-check
+  of the same proof costs what it did. A new proof still pays one more
+  round, and Lean's reuse of a proof's earlier steps from one check to the
+  next is lost, since the reading sits between them (not measured). Not covered: a
   lesson's Lean snippets, author content checked as before.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
