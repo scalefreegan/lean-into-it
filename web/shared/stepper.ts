@@ -45,6 +45,12 @@ function leanLike(raw: string, what: string): void {
   // Lean's `/--` and `/-!` open comments the stepper's reading could
   // disagree with; a line comment, `--`, is read the same by both.
   if (raw.includes("/-")) fail(`${what}: write comments with \`--\`, not \`/- … -/\``);
+  // A `--` is a comment only between Lean's tokens: in `a <-- #eval …`
+  // Lean reads `<-`, and the rest of the line is not a comment to it.
+  for (const m of raw.matchAll(/--/g))
+    for (let j = Math.max(0, m.index - 8); j < m.index; j++)
+      for (const token of LEAN_TOKENS)
+        if (j + token.length > m.index && raw.startsWith(token, j)) fail(`${what}: \`${token}\` runs into \`--\`, which Lean does not read as a comment there: write a space before \`--\``);
   const text = uncommented(raw);
   // Lean reads the longer of a name and a token starting there (a tie goes
   // to the token): `eval%5` is one token to Lean, a name and `%` here.
@@ -84,10 +90,16 @@ function lex(text: string): Tok[] {
   let i = 0;
   while (i < text.length) {
     const c = text[i]!;
-    if (/\s/.test(c)) {
+    // Lean's whitespace is a space or a line break (a tab is an error to it).
+    if (c === " " || c === "\n" || c === "\r") {
       i++;
       continue;
     }
+    if (/\s/.test(c)) fail(`write a plain space, not ${JSON.stringify(c)}: Lean reads only spaces and line breaks as space`);
+    // Lean reads `g(n)` as an error, `xs[0]` as indexing and `(x).a` as a field: an argument needs a space before it.
+    const prev = out.at(-1);
+    if (prev && i > 0 && !/[ \n\r]/.test(text[i - 1]!) && (prev.kind === "id" || prev.text === ")" || prev.text === "]") && (c === "(" || c === "[" || c === "."))
+      fail(`write a space before \`${c}\` after \`${prev.text}\`: Lean reads it differently without one`);
     const num = /^\d+/.exec(text.slice(i));
     // Lean reads `0x1` as one number (and `1e3`, `0b1` …); here it would be two tokens.
     if (num && /^[\p{L}\p{N}_.']/u.test(text.slice(i + num[0].length))) fail(`write a space after the number \`${num[0]}\`: \`${text.slice(i, i + num[0].length + 2)}\` reads differently in Lean`);

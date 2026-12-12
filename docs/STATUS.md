@@ -1230,7 +1230,13 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   one (`xᶜ`, `fλ`). `leanwords.ts` now holds every token (1154), the lexer
   refuses one longer than the symbol it reads at the same place, and names
   use Lean's own characters (`isIdFirst`, `isIdRest`), which a second test
-  checks against Lean over every code point to U+1FFFF. A Gallery example
+  checks against Lean over every code point to U+1FFFF. A seventh review
+  found `<--`: the stepper took a comment, Lean the token `<-`, and a
+  `#eval` hidden after it ran (Lean then reported an error). A `--` that a
+  Lean token runs into is now refused, as are an argument written without
+  a space (`g(n)`, `xs[0]`, `(x).a`, each read otherwise by Lean) and
+  whitespace other than spaces and line breaks. The same `<--` in the
+  Tutor's word filter is `lii-0lv.3.14`. A Gallery example
   (a binary search on a sorted list, by index with a `get` of its own) is
   checked by `contentcheck.test.ts`, with a `decreasing_by` that does not
   prove the decrease refused by Lean. A `termination_by` function needs
@@ -1242,7 +1248,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-23 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+24 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1264,6 +1270,7 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-0lv.3.5` | Sorted, and the same elements (`programs-7-sorted-permutation`) | 2 |  |
 | `lii-0lv.3.6` | Insertion sort, proved (`programs-7-insertion-sort`) | 2 | `.3.5` |
 | `lii-ayu` | Program stepper: an indented command after `proof` reaches Lean as a command (found in PR #102's review) | 1 |  |
+| `lii-0lv.3.14` | Word filter: `<--` is `<-` to Lean, so a `run_tac` after it passes `scratchProblems` and Lean accepts it (found in PR #102's seventh review) | 1 |  |
 | `lii-0lv.3.13` | Word filter: a `/--/` comment hides Lean from `scratchProblems` (found in PR #102's third review) | 2 |  |
 | `lii-0lv.3.7` | Why it stops (`programs-7-termination`) | 2 | `.3.1` |
 | `lii-0lv.3.8` | Binary search (`programs-7-binary-search`) | 2 | `.3.1`, `.3.7` |

@@ -218,6 +218,13 @@ test("what the stepper refuses, and why", () => {
     [{ program: "def i (x : ℕ) : ℕ := x\ndef f (a b : ℕ) : Bool := a <i b", call: "f 1 2" }, /`<i` is one token in Lean/],
     [{ program: "def f (xᶜ : ℕ) : ℕ := xᶜ", call: "f 1" }, /cannot read `ᶜ`/],
     [{ program: "def fλ (x : ℕ) : ℕ := x", call: "fλ 1" }, /cannot read|λ/],
+    // The seventh review: `<--` is `<-` to Lean and the rest of the line is live; Lean's argument spacing; Lean's whitespace.
+    [{ program: 'def f (a : ℕ) : Bool := a <-- #eval IO.println "HIDDEN"\n  0', call: "f 1" }, /`<-` runs into `--`/],
+    [{ program: "def g (n : ℕ) : ℕ := n\ndef f (n : ℕ) : ℕ := g(n)", call: "f 1", follow: ["f", "g"] }, /write a space before `\(` after `g`/],
+    [{ program: "def g (xs : List ℕ) (n : ℕ) : ℕ := n\ndef f (xs : List ℕ) : ℕ := g xs[0]", call: "f [1]" }, /write a space before `\[` after `xs`/],
+    [{ program: "inductive C where\n  | a\n  | b\n\ndef g (c d : C) : ℕ := 0\ndef f (x : C) : ℕ := g (x).a", call: "f .b" }, /write a space before `\.` after `\)`/],
+    [{ program: "def f (n : ℕ) : ℕ :=\tn", call: "f 1" }, /write a plain space/],
+    [{ program: "def f (n : ℕ) : ℕ :=\u00a0n", call: "f 1" }, /write a plain space/],
   ];
   for (const [params, why] of cases) assert.match(refused(params), why, JSON.stringify(params));
   // With a space, the same words are names.
@@ -225,6 +232,7 @@ test("what the stepper refuses, and why", () => {
   assert.equal(typeof readStepper({ program: "def i (x : ℕ) : ℕ := x\ndef f (a : ℕ) : Bool := a ≤ i a", call: "f 3" }), "object");
   assert.equal(typeof readStepper({ program: "def g (b : Bool) : Bool := if b then true else ! (1 = 0)", call: "g false" }), "object");
   assert.equal(typeof readStepper({ program: "def f (α₁ é : ℕ) : ℕ := α₁ + é", call: "f 1 2" }), "object");
+  assert.equal(typeof readStepper({ program: "def f (a : ℕ) : Bool := a < 0 -- a comment after a space\ndef g : List ℕ → ℕ\n  | [] => 0\n  | x::xs => 1 + g xs", call: "g [1, 2]" }), "object");
   // The fixed forms that are taken.
   assert.equal(typeof readStepper({ program: "inductive T where\n  | a\n  | b\n  deriving DecidableEq, Repr\n\n@[simp]\ndef f (t : T) : ℕ := 0", call: "f .a" }), "object");
   // A call that is fine where the function it follows is the one inside.
