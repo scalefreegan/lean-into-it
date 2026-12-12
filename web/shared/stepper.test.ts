@@ -241,6 +241,9 @@ test("what the stepper refuses, and why", () => {
     [{ program: "def f : ℕ → ℕ\n  | 0 => 0\n  | termination_by + 1 => termination_by", call: "f 1" }, /`termination_by` is one of Lean's keywords/],
     [{ program: "inductive T where\n  | a (termination_by : ℕ)\ndef g (n : ℕ) : ℕ := n", call: "g 1" }, /`termination_by` cannot name a variable/],
     [{ program: "@[simp] inductive T where\n  | a\ndef g (n : ℕ) : ℕ := n", call: "g 1" }, /belongs to a `def`/],
+    // lii-ayu: a command in the proof, which Lean would start after its parse error, even inside the proof's brackets.
+    [{ ...(appEx as Record<string, unknown>), proof: "induction xs with\n| nil => simp [app, len]\n| cons x xs ih =>\n  simp [app, len, ih]\n  omega\n  axiom lii_bad : False" }, /“axiom” is a way to step outside a proof/],
+    [{ ...(appEx as Record<string, unknown>), proof: 'induction xs with\n| nil => simp [app, len]\n| cons x xs ih =>\n  elab "lii_x" : command => do IO.println "RAN"\n  lii_x' }, /“elab” is a way to step outside a proof/],
   ];
   for (const [params, why] of cases) assert.match(refused(params), why, JSON.stringify(params));
   // With a space, the same words are names.
@@ -299,7 +302,7 @@ test("the Lean that backs a stepper: every value drawn, the property (or its neg
     assert.ok(src.split("\n").includes(line), line);
   const tree = stepperLean(treeEx!) as string;
   assert.ok(tree.includes("example : mirror (BTree.node BTree.leaf 1 BTree.leaf) = BTree.node BTree.leaf 1 BTree.leaf := rfl"));
-  assert.ok(tree.includes("theorem lii_stepper_proof (t : BTree) : size (mirror t) = size t := by\n  induction t with\n  | leaf => rfl"));
+  assert.ok(tree.includes("theorem lii_stepper_proof (t : BTree) : size (mirror t) = size t := by\n  (\n    induction t with\n    | leaf => rfl"));
   // A call drawn twice is checked once.
   assert.equal(tree.split("\n").filter((l) => l === "example : mirror BTree.leaf = BTree.leaf := rfl").length, 1);
   // The proof's axiom report, so a wrong-but-accepted proof resting on

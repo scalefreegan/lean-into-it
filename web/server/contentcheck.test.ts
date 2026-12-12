@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { ID_FIRST, ID_REST, LEAN_IDS_SOURCE, LEAN_TOKENS, LEAN_TOKENS_SOURCE } from "../shared/leanwords.ts";
+import { ID_FIRST, ID_REST, LEAN_COMMANDS, LEAN_COMMANDS_SOURCE, LEAN_IDS_SOURCE, LEAN_TOKENS, LEAN_TOKENS_SOURCE } from "../shared/leanwords.ts";
 import type { CheckReply } from "../shared/wire.ts";
 import type { Content } from "../shared/content.ts";
 import { speakableText, spokenBlocks } from "../shared/tts/speakable.ts";
@@ -545,6 +545,14 @@ test("the stepper's list of Lean's tokens is Lean's own: every token of the pinn
   assert.ok(words.length > 1000 && ["eval%", "run_cmd", "![", "=O[", "≤i"].every((w) => words.includes(w)), words.join(" "));
   assert.deepEqual(words.filter((w) => !LEAN_TOKENS.has(w)), [], "Lean has tokens the list lacks: regenerate web/shared/leanwords.ts");
   assert.deepEqual([...LEAN_TOKENS].filter((w) => !words.includes(w)), [], "the list has tokens Lean lacks: regenerate web/shared/leanwords.ts");
+});
+
+test("the tokens a Lean command begins with, refused in every proof body (escapesIn), are Lean's own", { skip }, () => {
+  // After a parse error Lean starts a command at the next of these: one missing could run from inside a body's brackets.
+  const words = leanOutput(LEAN_COMMANDS_SOURCE).split("\n").filter(Boolean);
+  assert.ok(words.length > 200 && ["elab", "axiom", "macro_rules", "@[", "#lii_replay"].every((w) => words.includes(w)), words.join(" "));
+  assert.deepEqual(words.filter((w) => !LEAN_COMMANDS.has(w)), [], "Lean has command tokens the list lacks: regenerate web/shared/leanwords.ts");
+  assert.deepEqual([...LEAN_COMMANDS].filter((w) => !words.includes(w)), [], "the list has command tokens Lean lacks: regenerate web/shared/leanwords.ts");
 });
 
 test("the stepper's name characters are Lean's own (isIdFirst, isIdRest), up to U+1FFFF", { skip }, () => {

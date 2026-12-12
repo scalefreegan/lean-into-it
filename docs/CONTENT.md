@@ -205,7 +205,9 @@ inside their brackets, and the axiom report arrives listing only Lean's
 three standard axioms. Lines that could run a program or change how Lean
 checks are refused before Lean sees them: `set_option`, a `#` command,
 `run_tac` and its relatives, `unsafe`, `+native`, anything in the `Lean`
-namespace, a name in `«»`, and the theorem's own name `lii_exercise`
+namespace, a name in `«»`, the theorem's own name `lii_exercise`, and
+any word a Lean command begins with (`def`, `axiom`, `elab`, `open`, `@[` …:
+after an error Lean would start that command, even inside the brackets)
 (`escapesIn` in `web/shared/proof.ts` has the list). That holds for a
 reference `solution` too: one that needs `set_option … in` cannot pass. So a `statement` must make sense after
 `theorem lii_exercise`, and a `given` must compile after `import Mathlib`

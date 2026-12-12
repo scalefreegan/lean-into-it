@@ -41,6 +41,8 @@
 // and if the theorem came to rest on one all the same, the axiom report
 // would name it.
 
+import { LEAN_COMMANDS } from "./leanwords.ts";
+
 export interface Position {
   line: number;
   character: number;
@@ -268,6 +270,25 @@ const ESCAPES: { pattern: RegExp; name: string }[] = [
 /** `#exit`, `#eval`, `#print` …: commands, which have no place in a proof. Not `#[1, 2]`. */
 const HASH_COMMAND = /#[A-Za-z_]+/;
 
+/** Every other token a Lean command begins with (LEAN_COMMANDS, generated from
+ *  Lean). After a parse error Lean starts a command at the next of these it
+ *  meets, however deep inside the body's brackets: `elab … : command => …`
+ *  written in a body runs, even though the proof then fails. A word counts
+ *  where Lean reads it as one (not inside a longer name, not after a `.`);
+ *  `?` only bare (`?_` and `exact?` are proof steps), `$` only as Lean's
+ *  antiquotation (`$x`, `$(…)`); `/--` and `/-!` are comments to bodyLines,
+ *  and what follows one is held to this same list. */
+const COMMAND_STARTS: { pattern: RegExp; name: string }[] = [...LEAN_COMMANDS]
+  .filter((t) => !t.startsWith("#") && !t.startsWith("/-") && !ESCAPES.some((e) => e.name === t))
+  .map((t) => ({
+    name: t,
+    pattern:
+      t === "?" ? /(^|[^\p{L}\p{N}_.'!?])\?(?!_)/u
+      : t === "$" ? /\$[\p{L}_(]/u
+      : /^[\p{L}_]/u.test(t) ? new RegExp(`(^|[^\\p{L}\\p{N}_.'!?])${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}_'!?])`, "u")
+      : new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
+  }));
+
 export interface Escape {
   /** What was found, as written. */
   name: string;
@@ -314,6 +335,8 @@ function escapesOf(code: string, bare: string): Escape[] {
           : `“${name}” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise. The Playground will run it.`;
       found.push({ name, line, message });
     }
+    for (const { pattern, name } of COMMAND_STARTS)
+      if (pattern.test(text)) found.push({ name, line, message: `“${name}” begins a Lean command, not a proof step, so it is not accepted in an exercise. The Playground will run it.` });
     const hash = HASH_COMMAND.exec(text);
     if (hash) found.push({ name: hash[0], line, message: `“${hash[0]}” is a command, not a proof step, so it is not accepted in an exercise. The Playground will run it.` });
     if (/[«»]/.test(text)) found.push({ name: "«»", line, message: "Names written in « » are not accepted in an exercise." });

@@ -1252,13 +1252,26 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   prove the decrease refused by Lean. A `termination_by` function needs
   `DecidableEq` on what it returns (ℕ, Bool and lists have it; a program's own
   inductive needs `deriving DecidableEq`).
+- No command from inside a proof (`lii-ayu`): after a parse error Lean
+  starts a command at the next token one can begin with, however deep in a
+  proof's brackets, and runs it, so `elab "x" : command => do …` written in
+  an exercise body, or in a stepper's `proof`, ran as this user though the
+  proof then failed (an `axiom` in a stepper's proof was accepted without
+  any error, since that proof had no brackets). `escapesIn`
+  (`web/shared/proof.ts`) now refuses every token a Lean command begins
+  with (`LEAN_COMMANDS` in `web/shared/leanwords.ts`, 258, read from Lean's
+  command category with the app's imports and compared with it both ways by
+  `contentcheck.test.ts`): a word where Lean reads it as one, `@[`, a bare
+  `?` (not `?_` or `exact?`) and `$x`. A body may no longer use `open … in`
+  (`open` begins a command). The stepper's proof is also written inside
+  brackets, as an exercise's body is.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-24 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+23 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1279,7 +1292,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-0lv.3.4` | What a specification leaves out (`programs-7-specifications`) | 2 |  |
 | `lii-0lv.3.5` | Sorted, and the same elements (`programs-7-sorted-permutation`) | 2 |  |
 | `lii-0lv.3.6` | Insertion sort, proved (`programs-7-insertion-sort`) | 2 | `.3.5` |
-| `lii-ayu` | Program stepper: an indented command after `proof` reaches Lean as a command (found in PR #102's review) | 1 |  |
 | `lii-0lv.3.14` | Word filter: `<--` is `<-` to Lean, so a `run_tac` after it passes `scratchProblems` and Lean accepts it (found in PR #102's seventh review) | 1 |  |
 | `lii-0lv.3.13` | Word filter: a `/--/` comment hides Lean from `scratchProblems` (found in PR #102's third review) | 2 |  |
 | `lii-0lv.3.7` | Why it stops (`programs-7-termination`) | 2 | `.3.1` |

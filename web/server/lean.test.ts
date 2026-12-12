@@ -599,10 +599,13 @@ test("a body cannot end the theorem and write commands of its own, nor stop Lean
     assert.equal(reply.solved, false, body);
     assert.ok(reply.refusal, body);
   }
-  // ...and by Lean where a command is simply written inside the proof: inside the brackets it does not parse.
-  const inside = await checkExercise(leanServer(), good, "exact hPQ hP\nexample : True := trivial");
-  assert.equal(inside.solved, false);
-  assert.ok(inside.diagnostics.some((d) => d.severity === "error"));
+  // ...and a command simply written inside the proof: inside the brackets it does not parse, but after that
+  // error Lean starts the command there and runs it (lii-ayu), so it is refused before Lean too.
+  for (const body of ["exact hPQ hP\nexample : True := trivial", 'exact hPQ hP\nelab "lii_x" : command => do IO.println "RAN"\nlii_x']) {
+    const inside = await checkExercise(leanServer(), good, body);
+    assert.equal(inside.solved, false, body);
+    assert.ok(inside.refusal, body);
+  }
   // #exit handed straight to Lean (the word check bypassed): no axiom report arrives, and that alone refuses it.
   const body = "exact hPQ hP\n  )\n#exit\n  (";
   const result = await leanServer().check("exercise", assemble(good.statement, body), []);

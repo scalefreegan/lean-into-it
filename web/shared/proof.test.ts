@@ -183,9 +183,17 @@ test("a body that would step outside a proof is refused, with the line it is on"
   assert.deepEqual(names("native_decide"), ["0:native_decide"]);
   assert.deepEqual(names("decide +native"), ["0:+native"]);
   assert.deepEqual(names("exact lii_exercise P Q hP hPQ"), ["0:lii_exercise"]);
-  assert.deepEqual(names("open Lean in exact h"), ["0:Lean"]);
+  assert.deepEqual(names("open Lean in exact h"), ["0:Lean", "0:open"]);
+  // A token a Lean command begins with: after a parse error Lean starts the command there, inside the brackets or not.
+  assert.deepEqual(names('rfl\nelab "x" : command => do IO.println 1\nx'), ["1:elab"]);
+  assert.deepEqual(names("rfl\n    axiom bad : False"), ["1:axiom"]);
+  assert.deepEqual(names("rfl\n@[simp] def y := 1"), ["1:@[", "1:def"]);
+  assert.deepEqual(names("rfl\nmacro_rules | `(tactic| decide) => `(tactic| rfl)"), ["1:macro_rules"]);
+  assert.deepEqual(names("exact ?x"), ["0:?"]);
+  // Not a command where Lean reads it otherwise: a proof's `?_` and `exact?`, a name that contains the word, a field, `f $ x`, a comment.
+  assert.deepEqual(names("refine ⟨?_, ?_⟩\nexact?\nexact h.def\nexact Nat.lemma\nexact defn\nexact f $ x\nomega -- by def"), []);
   // Closing the bracket the body sits in would let commands follow.
-  assert.deepEqual(names("exact hPQ hP\n)\nexample : True := (trivial"), ["1:)"]);
+  assert.deepEqual(names("exact hPQ hP\n)\nexample : True := (trivial"), ["1:)", "2:example"]);
   assert.deepEqual(names('exact f ")" ( x )'), []);
   assert.deepEqual(names("exact f ')' )"), ["0:)"]);
   // Hidden in a comment it is only a comment; hidden in a string it is still refused.
