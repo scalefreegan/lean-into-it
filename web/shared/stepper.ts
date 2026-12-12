@@ -45,6 +45,9 @@ function leanLike(raw: string, what: string): void {
   // Lean's `/--` and `/-!` open comments the stepper's reading could
   // disagree with; a line comment, `--`, is read the same by both.
   if (raw.includes("/-")) fail(`${what}: write comments with \`--\`, not \`/- … -/\``);
+  // Lean's whitespace is a space or a line break: a tab, or a lone `\r`, is an error to it.
+  const odd = /[^\S \n\r]|\r(?!\n)|\uFEFF/u.exec(raw);
+  if (odd) fail(`${what}: write a plain space, not ${JSON.stringify(odd[0])}: Lean reads only spaces and line breaks as space`);
   // A `--` is a comment only between Lean's tokens: in `a <-- #eval …`
   // Lean reads `<-`, and the rest of the line is not a comment to it.
   for (const m of raw.matchAll(/--/g))
@@ -61,6 +64,13 @@ function leanLike(raw: string, what: string): void {
         fail(`${what}: \`${token}\` is one of Lean's keywords, which the stepper does not run`);
     for (const part of word.split(".")) if (LEAN_WORDS.has(part) && !LEAN_OWN.has(part)) fail(`${what}: \`${part}\` is one of Lean's keywords, which the stepper does not run`);
   }
+}
+
+/** A name the program declares or derives: never one of Lean's keywords,
+ *  not even one the stepper reads itself (`deriving Repr, theorem`). */
+function ownName(name: string): string {
+  if (LEAN_WORDS.has(name)) fail(`\`${name}\` is one of Lean's keywords and cannot be a name`);
+  return name;
 }
 
 export type Value = number | boolean | readonly Value[] | Ctor;
@@ -91,7 +101,7 @@ function lex(text: string): Tok[] {
   while (i < text.length) {
     const c = text[i]!;
     // Lean's whitespace is a space or a line break (a tab is an error to it).
-    if (c === " " || c === "\n" || c === "\r") {
+    if (c === " " || c === "\n" || (c === "\r" && text[i + 1] === "\n")) {
       i++;
       continue;
     }
@@ -498,7 +508,8 @@ export function parseProgram(source: string): Program {
     const lines = decl.text.slice(attribute.length).split("\n");
     const line0 = decl.line + (attribute.match(/\n/g)?.length ?? 0);
     const first = lines[0]!.trim();
-    const keyword = /^[a-z_]+/.exec(first)?.[0] ?? "";
+    // The whole first word, as Lean reads a name: `def'` or `def.x` is a name to Lean, not `def`.
+    const keyword = new RegExp(`^${NAME}`, "u").exec(first)?.[0] ?? "";
     // A `theorem` or `lemma` here would reach Lean exactly as written,
     // unread by this parser (and anything indented under it, unread too):
     // the proof belongs in `proof`, which is read in full.
@@ -536,7 +547,7 @@ export function parseProgram(source: string): Program {
     if (keyword === "inductive") {
       const m = new RegExp(`^inductive\\s+(${PLAIN})\\s*(?::\\s*Type\\s*)?(?:where)?\\s*$`, "u").exec(first);
       if (!m) fail(`cannot read \`${first}\`: write \`inductive Name where\`, then one \`| ctor …\` line per constructor`);
-      const type = m![1]!;
+      const type = ownName(m![1]!);
       if (program.types.has(type) || program.defs.has(type)) fail(`\`${type}\` is declared twice`);
       const ctors: CtorInfo[] = [];
       for (const line of lines.slice(1)) {
@@ -545,6 +556,7 @@ export function parseProgram(source: string): Program {
         // Unread by the lexer, so held to its one form: class names.
         if (/^deriving\b/.test(t)) {
           if (!/^deriving\s+[A-Za-z_][A-Za-z0-9_]*(\s*,\s*[A-Za-z_][A-Za-z0-9_]*)*$/.test(t)) fail(`cannot read \`${t}\`: write \`deriving DecidableEq\`, class names separated by commas`);
+          for (const c of t.slice("deriving".length).split(",")) ownName(c.trim());
           continue;
         }
         if (!t.startsWith("|")) fail(`in \`${type}\`, cannot read \`${t}\``);
@@ -560,7 +572,7 @@ export function parseProgram(source: string): Program {
           const result = text(rest).split("→").pop()!.trim();
           if (result !== type) fail(`the constructor \`${name!.text}\` must make a \`${type}\`, not \`${result}\``);
         } else if (!p.done()) fail(`in \`${type}\`, cannot read \`${t}\``);
-        const info = { type, name: name!.text, fields };
+        const info = { type, name: ownName(name!.text), fields };
         ctors.push(info);
         program.ctors.set(`${type}.${info.name}`, info);
       }
@@ -585,6 +597,7 @@ export function parseProgram(source: string): Program {
       }
     const name = header[1]?.text;
     if (!name || header[1]!.kind !== "id") fail(`\`${first}\`: \`def\` needs a name`);
+    ownName(name!);
     if (measureText !== null && caseAt >= 0) fail(`\`${name}\`: \`termination_by\` is run here on a definition by \`:=\`, with its arguments named before the colon`);
     defs.push({ name: name!, header: header.slice(2), caseLines, body, line: line0, measure: measureText === null ? null : parseExpr(measureText) });
   }

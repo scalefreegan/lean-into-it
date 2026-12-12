@@ -225,6 +225,15 @@ test("what the stepper refuses, and why", () => {
     [{ program: "inductive C where\n  | a\n  | b\n\ndef g (c d : C) : ℕ := 0\ndef f (x : C) : ℕ := g (x).a", call: "f .b" }, /write a space before `\.` after `\)`/],
     [{ program: "def f (n : ℕ) : ℕ :=\tn", call: "f 1" }, /write a plain space/],
     [{ program: "def f (n : ℕ) : ℕ :=\u00a0n", call: "f 1" }, /write a plain space/],
+    // The eighth review: the first word whole, Lean's keywords as names, whitespace the lexer does not read.
+    [{ program: "def' g (n : ℕ) : ℕ := n + 1", call: "g 1" }, /runs `def` and `inductive` only, not `def'`/],
+    [{ program: "defA g (n : ℕ) : ℕ := n + 1", call: "g 1" }, /runs `def` and `inductive` only/],
+    [{ program: "inductive T where\n  | a\n  deriving Repr, theorem\ndef g (n : ℕ) : ℕ := n + 1", call: "g 1" }, /`theorem` is one of Lean's keywords and cannot be a name/],
+    [{ program: "inductive theorem where\n  | a\ndef g (n : ℕ) : ℕ := n", call: "g 1" }, /`theorem` is one of Lean's keywords/],
+    [{ program: "inductive T where\n  | def\ndef g (n : ℕ) : ℕ := n", call: "g 1" }, /`def` is one of Lean's keywords/],
+    [{ program: "def f (n : ℕ) : ℕ := if n = 0 then 0 else f (n / 2)\ntermination_by n\ndecreasing_by all_goals\tomega", call: "f 1" }, /write a plain space/],
+    [{ program: "inductive\tT where\n  | a\ndef g (n : ℕ) : ℕ := n", call: "g 1" }, /write a plain space/],
+    [{ program: "def f (n : ℕ) : ℕ :=\r  n + 1", call: "f 1" }, /write a plain space/],
   ];
   for (const [params, why] of cases) assert.match(refused(params), why, JSON.stringify(params));
   // With a space, the same words are names.
@@ -232,6 +241,7 @@ test("what the stepper refuses, and why", () => {
   assert.equal(typeof readStepper({ program: "def i (x : ℕ) : ℕ := x\ndef f (a : ℕ) : Bool := a ≤ i a", call: "f 3" }), "object");
   assert.equal(typeof readStepper({ program: "def g (b : Bool) : Bool := if b then true else ! (1 = 0)", call: "g false" }), "object");
   assert.equal(typeof readStepper({ program: "def f (α₁ é : ℕ) : ℕ := α₁ + é", call: "f 1 2" }), "object");
+  assert.equal(typeof readStepper({ program: "def f (n : ℕ) : ℕ :=\r\n  n + 1\r\n", call: "f 1" }), "object");
   assert.equal(typeof readStepper({ program: "def f (a : ℕ) : Bool := a < 0 -- a comment after a space\ndef g : List ℕ → ℕ\n  | [] => 0\n  | x::xs => 1 + g xs", call: "g [1, 2]" }), "object");
   // The fixed forms that are taken.
   assert.equal(typeof readStepper({ program: "inductive T where\n  | a\n  | b\n  deriving DecidableEq, Repr\n\n@[simp]\ndef f (t : T) : ℕ := 0", call: "f .a" }), "object");

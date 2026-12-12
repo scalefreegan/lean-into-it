@@ -1236,7 +1236,12 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   Lean token runs into is now refused, as are an argument written without
   a space (`g(n)`, `xs[0]`, `(x).a`, each read otherwise by Lean) and
   whitespace other than spaces and line breaks. The same `<--` in the
-  Tutor's word filter is `lii-0lv.3.14`. A Gallery example
+  Tutor's word filter is `lii-0lv.3.14`. An eighth review found Lean
+  erroring where the stepper read otherwise, though nothing ran: `def'`
+  taken as `def`, Lean's keywords as names (`deriving Repr, theorem`), and
+  tabs and lone carriage returns in lines the lexer does not read. The
+  first word is now read whole, a declared or derived name may not be a
+  Lean keyword, and the raw text may hold only spaces and line breaks. A Gallery example
   (a binary search on a sorted list, by index with a `get` of its own) is
   checked by `contentcheck.test.ts`, with a `decreasing_by` that does not
   prove the decrease refused by Lean. A `termination_by` function needs
