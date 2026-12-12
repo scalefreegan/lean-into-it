@@ -149,8 +149,14 @@ function leanString(text: string): string {
   return `"${text.replace(/[\\"]/g, (c) => `\\${c}`).replace(/[^ -~\u0080-\u{10ffff}]/gu, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`)}"`;
 }
 
-/** The line, in a source that begins with HEADER, of what follows it. */
-const AFTER_HEADER = HEADER.split("\n").length - 1;
+/** The line from which `#lii_commands` reads a source: the theorem's line
+ *  where there is one (after the exercise's own definitions, which Lean has
+ *  then run, so the open namespaces and notation they bring are in force as
+ *  they are for the theorem), else the line after HEADER. */
+function commandsFrom(source: string): number {
+  const at = source.split("\n").findIndex((l) => l.startsWith(DISPLAY));
+  return at >= 0 ? at : HEADER.split("\n").length - 1;
+}
 
 /**
  * The Lean that asks which commands `source` (which begins with HEADER)
@@ -161,7 +167,9 @@ const AFTER_HEADER = HEADER.split("\n").length - 1;
  * though the proof fails: so a body is shown to Lean first only as a string.
  */
 export function commandsSource(source: string): string {
-  return `${HEADER}#lii_commands ${leanString(source.slice(HEADER.length))}\n`;
+  const lines = source.split("\n");
+  const from = commandsFrom(source);
+  return `${lines.slice(0, from).join("\n")}\n#lii_commands ${leanString(lines.slice(from).join("\n"))}\n`;
 }
 
 export interface LeanCommand {
@@ -174,14 +182,16 @@ export interface LeanCommand {
 }
 
 /** The commands `#lii_commands` reported, or null when its report did not arrive. */
-export function commandsOf(diagnostics: Diagnostic[]): LeanCommand[] | null {
-  const report = diagnostics.find((d) => d.severity === "info" && d.start.line === AFTER_HEADER && d.message.startsWith("lii-commands:"));
+export function commandsOf(diagnostics: Diagnostic[], source: string): LeanCommand[] | null {
+  const from = commandsFrom(source);
+  if (diagnostics.some((d) => d.severity === "error" && d.start.line === from)) return null;
+  const report = diagnostics.find((d) => d.severity === "info" && d.start.line === from && d.message.startsWith("lii-commands:"));
   if (!report) return null;
   const out: LeanCommand[] = [];
   for (const entry of report.message.slice("lii-commands:".length).split("\n").filter((e) => e.trim())) {
     const m = /^(\d+):(\d+):(.*):(ok|error)$/.exec(entry.trim());
     if (!m) return null;
-    out.push({ line: AFTER_HEADER + Number(m[1]) - 1, character: Number(m[2]), kind: m[3]!, ok: m[4] === "ok" });
+    out.push({ line: from + Number(m[1]) - 1, character: Number(m[2]), kind: m[3]!, ok: m[4] === "ok" });
   }
   return out;
 }
@@ -310,6 +320,8 @@ const ESCAPES: { pattern: RegExp; name: string }[] = [
     name: word,
   })),
   { pattern: /\+native($|[^A-Za-z0-9_'])/, name: "+native" },
+  // A syntax quotation: no proof needs one, and it is where a command can hide from a reading of the file.
+  { pattern: /`\(/, name: "`(" },
   // Lean's own programming interface (Lean.addDecl, open Lean in …).
   { pattern: /(^|[^A-Za-z0-9_'])Lean($|[^A-Za-z0-9_'])/, name: "Lean" },
   { pattern: new RegExp(`(^|[^A-Za-z0-9_'])${THEOREM}($|[^A-Za-z0-9_'])`), name: THEOREM },

@@ -1267,7 +1267,12 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   Lean must parse cleanly (`contentcheck.ts`), before the file itself goes
   to Lean. A body with only a typo still reaches Lean, with its goals. One
   more round to Lean per check (the same document, the library loaded). The
-  stepper's proof is also written inside brackets now. Not covered: a
+  stepper's proof is also written inside brackets now. The reading is made
+  where the theorem is, after the exercise's own definitions, so an `open`
+  or notation there is in force for it as it is for Lean (the PR's second
+  review: with `open Real`, `rename_i π` hid a quotation's `elab` from a
+  reading made before them), a report that stops short counts as none, and
+  a syntax quotation in a body is refused. Not covered: a
   lesson's Lean snippets, author content checked as before.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is

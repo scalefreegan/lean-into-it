@@ -9,7 +9,9 @@ one parses, however deep inside a proof's brackets that is, and elaborates
 it, even though the proof has failed: an `elab … : command => …` written
 in a learner's body runs as this user, and no list of words can say every
 place that happens (`1elab`, `xelab` …). So before a body is checked the
-server asks this command about the whole file, as a string. It reads the
+server asks this command about the file from the theorem on, as a string,
+placed after the exercise's own definitions so their namespaces and
+notation are in force, as they are for the theorem. It reads the
 text with Lean's own loop (`Lean.Parser.parseCommand`, recovery included,
 in the current environment) and elaborates none of it. It reports
 `lii-commands: ` and, for each command, `line:column:kind:ok` (or `:error`
@@ -28,13 +30,18 @@ elab "#lii_commands " s:str : command => do
     { env := ← getEnv, options := ← getOptions, currNamespace := ← getCurrNamespace, openDecls := ← getOpenDecls }
   let mut st : ModuleParserState := {}
   let mut out : Array String := #[]
+  let mut done := false
   -- Each round consumes at least one character, so the text's length bounds the loop.
   for _ in [0:text.length + 1] do
     let (stx, st', msgs) := parseCommand inputCtx pmctx st {}
     st := st'
-    if stx.isOfKind ``Parser.Command.eoi then break
+    if stx.isOfKind ``Parser.Command.eoi then
+      done := true
+      break
     let p := inputCtx.fileMap.toPosition (stx.getPos?.getD st.pos)
     out := out.push s!"{p.line}:{p.column}:{stx.getKind}:{if msgs.hasErrors then "error" else "ok"}"
+  -- A report that stopped short could leave a command out: none at all, then.
+  unless done do throwError "lii-commands: the text did not end"
   logInfo m!"lii-commands:\n{"\n".intercalate out.toList}"
 
 end LeanIntoIt.Commands

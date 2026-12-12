@@ -14,7 +14,7 @@ import { goalsText, sameGoals, unsolvedGoals, type Goal } from "../shared/goals.
 import { LAB_FIRST_LINE, labSource, TACTIC_EXAMPLES } from "../shared/lab.ts";
 import { EXERCISES } from "../shared/registry.ts";
 import { misfit, moveLine, obtainLine, obtainMisfit, readLine } from "../shared/moves.ts";
-import { assemble, axiomsOf, judge, replayOf, toBody } from "../shared/proof.ts";
+import { assemble, axiomsOf, commandInBody, commandsOf, commandsSource, judge, replayOf, toBody } from "../shared/proof.ts";
 import { buildMap, type ProofMap } from "../shared/proofmap.ts";
 import { checkExercise, gapPlaces, handleCheck, handleGallery, handleLean, handlePlayground, leanError } from "./check.ts";
 import { checkSolution, checkWithLean } from "./contentcheck.ts";
@@ -614,6 +614,14 @@ test("a body cannot end the theorem and write commands of its own, nor stop Lean
     assert.equal(inside.solved, false, body);
     assert.match(inside.refusal ?? "", /as a command of its own/, body);
   }
+  // The reading is made where the theorem is, after the exercise's own definitions: with `open Real` there,
+  // `π` is a token to Lean, and the body below is an error that leads Lean into the quotation's command.
+  const given = "open Real";
+  const sneaky = 'rename_i π\nexact `(command| elab "lii_probe" : command => do IO.println "RAN")\nlii_probe';
+  const sneakySource = assemble("(P : Prop) (hP : P) : P", sneaky, given);
+  const read = commandsOf((await leanServer().check("exercise", commandsSource(sneakySource), [])).diagnostics, sneakySource);
+  assert.ok(read && commandInBody(read, sneaky, given), JSON.stringify(read));
+  assert.match((await checkExercise(leanServer(), { ...good, given }, sneaky)).refusal ?? "", /`\(/);
   // A body that only has a typo still reaches Lean: its error and the goals are shown, as before.
   const typo = await checkExercise(leanServer(), good, "exact hPQ hP +");
   assert.equal(typo.refusal, null);

@@ -382,13 +382,13 @@ function lastStep(body: string): Position | null {
  * that starts in the body's lines is refused.
  */
 async function commandRefusal(lean: LeanServer, source: string, body: string, given: string): Promise<string | null> {
-  const commands = commandsOf((await lean.check("exercise", commandsSource(source))).diagnostics);
+  const commands = commandsOf((await lean.check("exercise", commandsSource(source))).diagnostics, source);
   if (!commands) return "Lean did not say how it reads this proof, so it was not run. Try again.";
   const stray = commandInBody(commands, body, given);
   if (!stray) return null;
-  const line = stray.line - toSource({ line: 0, character: 0 }, given).line + 1;
+  const text = bodyLines(body)[stray.line - toSource({ line: 0, character: 0 }, given).line]?.trim() ?? "";
   const name = (stray.kind.split(".").pop() ?? stray.kind).replace(/[«»]/g, "");
-  return `Lean would read line ${line} as a command of its own (\`${name}\`), not a step of the proof, and run it: so it is not accepted in an exercise. The Playground will run it.`;
+  return `Lean would read \`${text}\` as a command of its own (\`${name}\`), not a step of the proof, and run it: so it is not accepted in an exercise. The Playground will run it.`;
 }
 
 async function checkBody(lean: LeanServer, exercise: Exercise, body: string, written: string, cursor?: Position, map = false): Promise<CheckReply> {
