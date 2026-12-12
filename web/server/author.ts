@@ -122,14 +122,16 @@ export function exerciseLean(e: Exercise): string {
 }
 
 /** A program stepper's Lean as one text the word filter can read: its
- *  `program` (def/inductive text, read as any other declaration is), then
- *  its `proof`, if it has one, under a placeholder statement. Not to be
+ *  `program` (def/inductive text, read as any other declaration is), its
+ *  `property` (written to Lean too, as an `abbrev`), then its `proof`, if
+ *  it has one, under a placeholder statement. Not to be
  *  confused with stepper.ts's own `stepperLean`, which is what is given to
  *  Lean to check, not to the filter. */
 export function stepperWords(params: Record<string, unknown>): string {
   const program = typeof params.program === "string" ? params.program.trim() : "";
+  const property = typeof params.property === "string" && params.property.trim() ? `\n\nabbrev lii_property ${params.property.trim()}` : "";
   const proof = typeof params.proof === "string" ? params.proof : "";
-  return proof.trim() ? `${program}\n\nexample : True := by\n${indent(proof)}` : program;
+  return `${program}${property}${proof.trim() ? `\n\nexample : True := by\n${indent(proof)}` : ""}`;
 }
 
 /** What the word filter refuses in a lesson: each name (`#eval`, `IO`,

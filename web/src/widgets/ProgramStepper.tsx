@@ -86,6 +86,11 @@ function StepperView({ s, program, proof, caption }: { s: Stepper; program: stri
           <span className="lean text-fg">{callText(n)}</span>
           {f.done.has(id) ? <span className="lean text-fg" data-result>= {showValue(n.result!)}</span> : <span className="text-fg-3">…</span>}
           {tag && <span className="text-xs text-fg-3">{tag}</span>}
+          {n.measure !== undefined && (
+            <span className="lean text-xs text-fg-3" data-measure={showValue(n.measure)} title="What shrinks at each call (termination_by)">
+              {def.measureText} = {showValue(n.measure)}
+            </span>
+          )}
           {h && (
             <span data-holds={h.holds} className={cx("lean ml-auto text-xs", h.holds ? "text-good" : "text-bad")}>
               {h.holds ? "✓" : "✗"} {h.sides ?? (h.holds ? "holds" : "fails")}
