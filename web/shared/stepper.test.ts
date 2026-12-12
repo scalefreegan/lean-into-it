@@ -241,9 +241,6 @@ test("what the stepper refuses, and why", () => {
     [{ program: "def f : ℕ → ℕ\n  | 0 => 0\n  | termination_by + 1 => termination_by", call: "f 1" }, /`termination_by` is one of Lean's keywords/],
     [{ program: "inductive T where\n  | a (termination_by : ℕ)\ndef g (n : ℕ) : ℕ := n", call: "g 1" }, /`termination_by` cannot name a variable/],
     [{ program: "@[simp] inductive T where\n  | a\ndef g (n : ℕ) : ℕ := n", call: "g 1" }, /belongs to a `def`/],
-    // lii-ayu: a command in the proof, which Lean would start after its parse error, even inside the proof's brackets.
-    [{ ...(appEx as Record<string, unknown>), proof: "induction xs with\n| nil => simp [app, len]\n| cons x xs ih =>\n  simp [app, len, ih]\n  omega\n  axiom lii_bad : False" }, /“axiom” is a way to step outside a proof/],
-    [{ ...(appEx as Record<string, unknown>), proof: 'induction xs with\n| nil => simp [app, len]\n| cons x xs ih =>\n  elab "lii_x" : command => do IO.println "RAN"\n  lii_x' }, /“elab” is a way to step outside a proof/],
   ];
   for (const [params, why] of cases) assert.match(refused(params), why, JSON.stringify(params));
   // With a space, the same words are names.

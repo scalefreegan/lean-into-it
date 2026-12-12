@@ -1252,19 +1252,23 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   prove the decrease refused by Lean. A `termination_by` function needs
   `DecidableEq` on what it returns (ℕ, Bool and lists have it; a program's own
   inductive needs `deriving DecidableEq`).
-- No command from inside a proof (`lii-ayu`): after a parse error Lean
-  starts a command at the next token one can begin with, however deep in a
-  proof's brackets, and runs it, so `elab "x" : command => do …` written in
-  an exercise body, or in a stepper's `proof`, ran as this user though the
-  proof then failed (an `axiom` in a stepper's proof was accepted without
-  any error, since that proof had no brackets). `escapesIn`
-  (`web/shared/proof.ts`) now refuses every token a Lean command begins
-  with (`LEAN_COMMANDS` in `web/shared/leanwords.ts`, 258, read from Lean's
-  command category with the app's imports and compared with it both ways by
-  `contentcheck.test.ts`): a word where Lean reads it as one, `@[`, a bare
-  `?` (not `?_` or `exact?`) and `$x`. A body may no longer use `open … in`
-  (`open` begins a command). The stepper's proof is also written inside
-  brackets, as an exercise's body is.
+- No command from inside a proof (`lii-ayu`): after a parse error Lean's
+  front end starts a command wherever one parses, however deep inside a
+  proof's brackets, even glued to the text before it (`1elab …`, `xelab …`:
+  after a failed parse it moves on a character at a time), and runs it
+  though the proof fails. So `elab "x" : command => do …` in an exercise
+  body, a Tutor's rung-3 line, or a stepper's `proof` ran as this user (an
+  `axiom` in a stepper's proof was even accepted with no error, as that
+  proof had no brackets). No list of words can say where that happens, so
+  Lean is asked first: `#lii_commands` (`lean/LeanIntoIt/Commands.lean`,
+  now in HEADER's imports) reads the whole file, given to it as a string,
+  with Lean's own `parseCommand` loop, recovery included, and runs none of
+  it. `check.ts` refuses a body in which a command starts, and a stepper's
+  Lean must parse cleanly (`contentcheck.ts`), before the file itself goes
+  to Lean. A body with only a typo still reaches Lean, with its goals. One
+  more round to Lean per check (the same document, the library loaded). The
+  stepper's proof is also written inside brackets now. Not covered: a
+  lesson's Lean snippets, author content checked as before.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

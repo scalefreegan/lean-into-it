@@ -15,12 +15,12 @@ const at = (line: number, message: string, severity: Diagnostic["severity"] = "e
 test("the source is the statement as a named theorem, the body in brackets under by, then the axiom report", () => {
   assert.equal(
     assemble("(P : Prop)  (hP : P) :\n P", "exact hP\n\n"),
-    "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) (hP : P) : P := by\n  (\n    exact hP\n  )\n\n#print axioms lii_exercise\n#lii_replay\n#lii_uses lii_exercise\n",
+    "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Commands\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) (hP : P) : P := by\n  (\n    exact hP\n  )\n\n#print axioms lii_exercise\n#lii_replay\n#lii_uses lii_exercise\n",
   );
 });
 
 test("an empty body is sent as a tactic that does nothing, so Lean reports the opening goal", () => {
-  assert.equal(assemble("(P : Prop) : P → P", "  \n"), "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) : P → P := by\n  (\n    skip\n  )\n\n#print axioms lii_exercise\n#lii_replay\n#lii_uses lii_exercise\n");
+  assert.equal(assemble("(P : Prop) : P → P", "  \n"), "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Commands\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) : P → P := by\n  (\n    skip\n  )\n\n#print axioms lii_exercise\n#lii_replay\n#lii_uses lii_exercise\n");
   assert.deepEqual(toSource(endOfBody("")), { line: 4, character: 8 });
 });
 
@@ -183,17 +183,9 @@ test("a body that would step outside a proof is refused, with the line it is on"
   assert.deepEqual(names("native_decide"), ["0:native_decide"]);
   assert.deepEqual(names("decide +native"), ["0:+native"]);
   assert.deepEqual(names("exact lii_exercise P Q hP hPQ"), ["0:lii_exercise"]);
-  assert.deepEqual(names("open Lean in exact h"), ["0:Lean", "0:open"]);
-  // A token a Lean command begins with: after a parse error Lean starts the command there, inside the brackets or not.
-  assert.deepEqual(names('rfl\nelab "x" : command => do IO.println 1\nx'), ["1:elab"]);
-  assert.deepEqual(names("rfl\n    axiom bad : False"), ["1:axiom"]);
-  assert.deepEqual(names("rfl\n@[simp] def y := 1"), ["1:@[", "1:def"]);
-  assert.deepEqual(names("rfl\nmacro_rules | `(tactic| decide) => `(tactic| rfl)"), ["1:macro_rules"]);
-  assert.deepEqual(names("exact ?x"), ["0:?"]);
-  // Not a command where Lean reads it otherwise: a proof's `?_` and `exact?`, a name that contains the word, a field, `f $ x`, a comment.
-  assert.deepEqual(names("refine ⟨?_, ?_⟩\nexact?\nexact h.def\nexact Nat.lemma\nexact defn\nexact f $ x\nomega -- by def"), []);
+  assert.deepEqual(names("open Lean in exact h"), ["0:Lean"]);
   // Closing the bracket the body sits in would let commands follow.
-  assert.deepEqual(names("exact hPQ hP\n)\nexample : True := (trivial"), ["1:)", "2:example"]);
+  assert.deepEqual(names("exact hPQ hP\n)\nexample : True := (trivial"), ["1:)"]);
   assert.deepEqual(names('exact f ")" ( x )'), []);
   assert.deepEqual(names("exact f ')' )"), ["0:)"]);
   // Hidden in a comment it is only a comment; hidden in a string it is still refused.
@@ -340,7 +332,7 @@ test("a forbidden name without a dot is found after one; a tactic's relatives ar
 test("an exercise's own definitions sit between the import and the theorem, and every line number moves with them", () => {
   const given = "def twice (n : ℕ) : ℕ := n + n\n\ndef thrice (n : ℕ) : ℕ := n + n + n\n";
   const source = assemble(": twice 2 = 4", "rfl", given).split("\n");
-  assert.deepEqual(source.slice(0, 8), ["import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses", "", "def twice (n : ℕ) : ℕ := n + n", "", "def thrice (n : ℕ) : ℕ := n + n + n", "", "set_option pp.beta true in theorem lii_exercise : twice 2 = 4 := by", "  ("]);
+  assert.deepEqual(source.slice(0, 8), ["import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Commands", "", "def twice (n : ℕ) : ℕ := n + n", "", "def thrice (n : ℕ) : ℕ := n + n + n", "", "set_option pp.beta true in theorem lii_exercise : twice 2 = 4 := by", "  ("]);
   // Three lines of definitions and a blank: the body starts four lines further down.
   assert.deepEqual(toSource({ line: 0, character: 0 }, given), { line: 8, character: 4 });
   assert.equal(source[8], "    rfl");

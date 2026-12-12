@@ -8,7 +8,7 @@ import { parseGoals, sameGoals, type Goal } from "../shared/goals.ts";
 import { UNCHANGED } from "../shared/explain.ts";
 import { withRemoved } from "../shared/interactive.ts";
 import { mapGoal, type StepGoals } from "../shared/proofmap.ts";
-import { assemble, axiomsOf, replayOf, usesOf, bodyLines, endOfBody, escapesIn, fillBody, fillProblem, gapPosition, judge, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Position, forbiddenIn } from "../shared/proof.ts";
+import { assemble, axiomsOf, commandInBody, commandsOf, commandsSource, replayOf, usesOf, bodyLines, endOfBody, escapesIn, fillBody, fillProblem, gapPosition, judge, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Position, forbiddenIn } from "../shared/proof.ts";
 import type { CheckReply, CheckRequest, GalleryRequest, LeanStatus, PlaygroundReply, PlaygroundRequest } from "../shared/wire.ts";
 import { galleryExercise, type Exercise } from "../shared/content.ts";
 import { isFixed, isReading, optionGoals, readPairing, sameState } from "../shared/recognize.ts";
@@ -247,6 +247,7 @@ async function findGapGoals(lean: LeanServer, exercise: Exercise): Promise<Goal[
       .join("\n");
     // A proof that steps outside a proof is never handed to Lean (checkBody refuses it too).
     if (escapesIn(marked).length) return null;
+    if (await commandRefusal(lean, assemble(exercise.statement, marked, exercise.given), marked, exercise.given)) return null;
     const after = { line: place.line, character: place.character + MARK.length };
     // The small proof in the gap, moved a line down or along its line by the mark.
     const small = ASK.indexOf("rfl");
@@ -372,6 +373,24 @@ function lastStep(body: string): Position | null {
  * All exercises share one Lean document: they share the import, so moving
  * between them costs a re-check, not a fresh Mathlib load.
  */
+/**
+ * Why a body is not handed to Lean, or null. After a parse error Lean starts
+ * a command wherever one parses, even inside the body's brackets, and runs
+ * it though the proof fails (`1elab "x" : command => …`), and no list of
+ * words can say where: so Lean first reads the file as a string and says
+ * which commands it holds, running none (proof.ts `commandsSource`). One
+ * that starts in the body's lines is refused.
+ */
+async function commandRefusal(lean: LeanServer, source: string, body: string, given: string): Promise<string | null> {
+  const commands = commandsOf((await lean.check("exercise", commandsSource(source))).diagnostics);
+  if (!commands) return "Lean did not say how it reads this proof, so it was not run. Try again.";
+  const stray = commandInBody(commands, body, given);
+  if (!stray) return null;
+  const line = stray.line - toSource({ line: 0, character: 0 }, given).line + 1;
+  const name = (stray.kind.split(".").pop() ?? stray.kind).replace(/[«»]/g, "");
+  return `Lean would read line ${line} as a command of its own (\`${name}\`), not a step of the proof, and run it: so it is not accepted in an exercise. The Playground will run it.`;
+}
+
 async function checkBody(lean: LeanServer, exercise: Exercise, body: string, written: string, cursor?: Position, map = false): Promise<CheckReply> {
   // A body that would step outside a proof is never handed to Lean: what it
   // asks for (`run_tac`, `#eval` …) is a program, and this is not the Playground.
@@ -392,6 +411,8 @@ async function checkBody(lean: LeanServer, exercise: Exercise, body: string, wri
   const source = assemble(exercise.statement, body, given);
   let result: LeanCheck;
   try {
+    const refusal = await commandRefusal(lean, source, body, given);
+    if (refusal) return { solved: false, goals: [], cursorGoals: null, error: null, diagnostics: [], forbidden: [], refusal };
     result = await lean.check("exercise", source, positions, true, mapFrom);
   } catch (e) {
     // A switched-off tactic is often a search (`try?`, `exact?`) and can run

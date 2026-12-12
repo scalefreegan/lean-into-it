@@ -41,8 +41,6 @@
 // and if the theorem came to rest on one all the same, the axiom report
 // would name it.
 
-import { LEAN_COMMANDS } from "./leanwords.ts";
-
 export interface Position {
   line: number;
   character: number;
@@ -67,7 +65,7 @@ export interface BodyDiagnostic {
 }
 
 /** One line, so that adding the replay's import moved no line number. */
-export const HEADER = "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses\n\n";
+export const HEADER = "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Commands\n\n";
 /** Put on the theorem's own line, so no line number moves: Lean prints a
  *  function applied to an argument as the result, `y + 1 = 3` and not
  *  `(fun n ↦ n + 1 = 3) y` (which is what taking apart a “there is exactly
@@ -144,6 +142,55 @@ export function replayOf(diagnostics: Diagnostic[], body: string, given = ""): s
   const refused = here.find((d) => d.severity === "error" && /^lii-replay: /.test(d.message));
   if (refused) return refused.message;
   return here.some((d) => d.severity === "info" && /^lii-replay: ok, \d+ constants$/.test(d.message.trim())) ? "ok" : null;
+}
+
+/** A Lean string literal holding `text` exactly. */
+function leanString(text: string): string {
+  return `"${text.replace(/[\\"]/g, (c) => `\\${c}`).replace(/[^ -~\u0080-\u{10ffff}]/gu, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`)}"`;
+}
+
+/** The line, in a source that begins with HEADER, of what follows it. */
+const AFTER_HEADER = HEADER.split("\n").length - 1;
+
+/**
+ * The Lean that asks which commands `source` (which begins with HEADER)
+ * holds, reading it as Lean's front end would, error recovery included, and
+ * running none of them (`#lii_commands`, lean/LeanIntoIt/Commands.lean).
+ * After a parse error Lean starts a command wherever one parses, however
+ * deep inside a proof's brackets (`1elab …`, `xelab …`), and runs it even
+ * though the proof fails: so a body is shown to Lean first only as a string.
+ */
+export function commandsSource(source: string): string {
+  return `${HEADER}#lii_commands ${leanString(source.slice(HEADER.length))}\n`;
+}
+
+export interface LeanCommand {
+  /** Where it starts, as a position in the source asked about. */
+  line: number;
+  character: number;
+  kind: string;
+  /** Whether it parsed without an error. */
+  ok: boolean;
+}
+
+/** The commands `#lii_commands` reported, or null when its report did not arrive. */
+export function commandsOf(diagnostics: Diagnostic[]): LeanCommand[] | null {
+  const report = diagnostics.find((d) => d.severity === "info" && d.start.line === AFTER_HEADER && d.message.startsWith("lii-commands:"));
+  if (!report) return null;
+  const out: LeanCommand[] = [];
+  for (const entry of report.message.slice("lii-commands:".length).split("\n").filter((e) => e.trim())) {
+    const m = /^(\d+):(\d+):(.*):(ok|error)$/.exec(entry.trim());
+    if (!m) return null;
+    out.push({ line: AFTER_HEADER + Number(m[1]) - 1, character: Number(m[2]), kind: m[3]!, ok: m[4] === "ok" });
+  }
+  return out;
+}
+
+/** The first command Lean would start inside the body's lines: one the body wrote, which Lean would run. */
+export function commandInBody(commands: LeanCommand[], body: string, given = ""): LeanCommand | null {
+  const from = toSource({ line: 0, character: 0 }, given).line;
+  const to = from + bodyLines(body).length - 1;
+  return commands.find((c) => c.line >= from && c.line <= to) ?? null;
 }
 
 /** The source line of the uses report: the line after the replay. */
@@ -270,25 +317,6 @@ const ESCAPES: { pattern: RegExp; name: string }[] = [
 /** `#exit`, `#eval`, `#print` …: commands, which have no place in a proof. Not `#[1, 2]`. */
 const HASH_COMMAND = /#[A-Za-z_]+/;
 
-/** Every other token a Lean command begins with (LEAN_COMMANDS, generated from
- *  Lean). After a parse error Lean starts a command at the next of these it
- *  meets, however deep inside the body's brackets: `elab … : command => …`
- *  written in a body runs, even though the proof then fails. A word counts
- *  where Lean reads it as one (not inside a longer name, not after a `.`);
- *  `?` only bare (`?_` and `exact?` are proof steps), `$` only as Lean's
- *  antiquotation (`$x`, `$(…)`); `/--` and `/-!` are comments to bodyLines,
- *  and what follows one is held to this same list. */
-const COMMAND_STARTS: { pattern: RegExp; name: string }[] = [...LEAN_COMMANDS]
-  .filter((t) => !t.startsWith("#") && !t.startsWith("/-") && !ESCAPES.some((e) => e.name === t))
-  .map((t) => ({
-    name: t,
-    pattern:
-      t === "?" ? /(^|[^\p{L}\p{N}_.'!?])\?(?!_)/u
-      : t === "$" ? /\$[\p{L}_(]/u
-      : /^[\p{L}_]/u.test(t) ? new RegExp(`(^|[^\\p{L}\\p{N}_.'!?])${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}_'!?])`, "u")
-      : new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
-  }));
-
 export interface Escape {
   /** What was found, as written. */
   name: string;
@@ -335,8 +363,6 @@ function escapesOf(code: string, bare: string): Escape[] {
           : `“${name}” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise. The Playground will run it.`;
       found.push({ name, line, message });
     }
-    for (const { pattern, name } of COMMAND_STARTS)
-      if (pattern.test(text)) found.push({ name, line, message: `“${name}” begins a Lean command, not a proof step, so it is not accepted in an exercise. The Playground will run it.` });
     const hash = HASH_COMMAND.exec(text);
     if (hash) found.push({ name: hash[0], line, message: `“${hash[0]}” is a command, not a proof step, so it is not accepted in an exercise. The Playground will run it.` });
     if (/[«»]/.test(text)) found.push({ name: "«»", line, message: "Names written in « » are not accepted in an exercise." });

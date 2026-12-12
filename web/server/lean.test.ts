@@ -601,11 +601,25 @@ test("a body cannot end the theorem and write commands of its own, nor stop Lean
   }
   // ...and a command simply written inside the proof: inside the brackets it does not parse, but after that
   // error Lean starts the command there and runs it (lii-ayu), so it is refused before Lean too.
-  for (const body of ["exact hPQ hP\nexample : True := trivial", 'exact hPQ hP\nelab "lii_x" : command => do IO.println "RAN"\nlii_x']) {
+  // Lean reads the file as a string first (proof.ts commandsSource) and says where each command starts: one
+  // in the body is refused, wherever it is glued (the review's `1elab`, `xelab`), with nothing run.
+  for (const body of [
+    "exact hPQ hP\nexample : True := trivial",
+    'exact hPQ hP\nelab "lii_x" : command => do IO.println "RAN"\nlii_x',
+    'exact hPQ 1elab "lii_n" : command => do IO.println "RAN"\nlii_n',
+    'xelab "lii_a" : command => do IO.println "RAN"',
+    'exact hPQ hP; xrun_cmd IO.println "RAN"',
+  ]) {
     const inside = await checkExercise(leanServer(), good, body);
     assert.equal(inside.solved, false, body);
-    assert.ok(inside.refusal, body);
+    assert.match(inside.refusal ?? "", /as a command of its own/, body);
   }
+  // A body that only has a typo still reaches Lean: its error and the goals are shown, as before.
+  const typo = await checkExercise(leanServer(), good, "exact hPQ hP +");
+  assert.equal(typo.refusal, null);
+  assert.ok(typo.diagnostics.some((d) => d.severity === "error"));
+  // What the old word list refused, and Lean reads as proof steps.
+  for (const body of ["refine hPQ ?a\ncase a => exact hP", "open Classical in exact hPQ hP"]) assert.equal((await checkExercise(leanServer(), good, body)).solved, true, body);
   // #exit handed straight to Lean (the word check bypassed): no axiom report arrives, and that alone refuses it.
   const body = "exact hPQ hP\n  )\n#exit\n  (";
   const result = await leanServer().check("exercise", assemble(good.statement, body), []);
