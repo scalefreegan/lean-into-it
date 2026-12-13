@@ -154,9 +154,13 @@ function leanString(text: string): string {
  *  then run, so the open namespaces and notation they bring are in force as
  *  they are for the theorem), else the line after HEADER. */
 function commandsFrom(source: string): number {
-  // The theorem's own line, the last that could be it: a line of the given cannot stand in for it.
-  const at = source.split("\n").findLastIndex((l) => l.startsWith(`${DISPLAY}theorem ${THEOREM} `));
+  const at = theoremLine(source);
   return at >= 0 ? at : HEADER.split("\n").length - 1;
+}
+
+/** The theorem's own line, the last that could be it (a line of the given cannot stand in for it), or -1. */
+function theoremLine(source: string): number {
+  return source.split("\n").findLastIndex((l) => l.startsWith(`${DISPLAY}theorem ${THEOREM} `));
 }
 
 /**
@@ -185,6 +189,7 @@ export interface LeanCommand {
 /** The commands `#lii_commands` reported, or null when its report did not arrive. */
 export function commandsOf(diagnostics: Diagnostic[], source: string): LeanCommand[] | null {
   const from = commandsFrom(source);
+  const exercise = theoremLine(source) >= 0;
   if (diagnostics.some((d) => d.severity === "error" && d.start.line === from)) return null;
   const report = diagnostics.find((d) => d.severity === "info" && d.start.line === from && d.message.startsWith("lii-commands:"));
   if (!report) return null;
@@ -192,8 +197,9 @@ export function commandsOf(diagnostics: Diagnostic[], source: string): LeanComma
   for (const entry of report.message.slice("lii-commands:".length).split("\n").filter((e) => e.trim())) {
     const m = /^(\d+):(\d+):(.*):(ok|error)$/.exec(entry.trim());
     if (!m) return null;
-    // The reading starts at a command we wrote, at its first character, or it is not the file's reading.
-    if (!out.length && (m[1] !== "1" || m[2] !== "0")) return null;
+    // An exercise's reading starts at the theorem we wrote, at its first character, or it is not the
+    // file's reading. (A stepper's is read from its program, which may open with a comment.)
+    if (exercise && !out.length && (m[1] !== "1" || m[2] !== "0")) return null;
     out.push({ line: from + Number(m[1]) - 1, character: Number(m[2]), kind: m[3]!, ok: m[4] === "ok" });
   }
   return out;

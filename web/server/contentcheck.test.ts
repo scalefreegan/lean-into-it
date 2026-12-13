@@ -322,6 +322,8 @@ test("every program stepper in the registry is what Lean computes and proves; a 
     assert.equal(hidden.length, 1, hidden.join("\n"));
     assert.match(hidden[0]!, /cleanly, so the stepper's Lean was not run/);
   }
+  // A program may open with a comment: Lean's reading then starts below it, and that is fine.
+  assert.deepEqual(await checkStepper(lean(), { program: "-- the length of a list\ndef len : List ℕ → ℕ\n  | [] => 0\n  | _ :: xs => len xs + 1\n", call: "len [5, 7]" }), []);
   const sorried = await checkStepper(lean(), { ...withProof, proof: "induction xs with\n| nil => sorry\n| cons x xs ih => sorry" });
   assert.ok(sorried.some((m) => /sorry/.test(m)), sorried.join("\n"));
   // A termination_by program whose decreasing_by does not prove the measure goes down: the stepper runs it, Lean refuses it.

@@ -598,6 +598,8 @@ export async function handleLean(req: IncomingMessage, res: ServerResponse): Pro
     if (req.method !== "POST") return methodNotAllowed(res, "POST");
     if (!leanProblem()) {
       // A failure to start is not an error of this request: the status says it.
+      // A restart may bring another Lean (npm run lean:setup): its reading is asked again.
+      readSafe.clear();
       await leanServer().restart().catch(() => {});
       void restartTutorLean();
       warmLean();

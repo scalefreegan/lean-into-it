@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assemble, axiomsOf, commandsOf, commandsSource, DISPLAY, THEOREM, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
+import { assemble, axiomsOf, commandsOf, commandsSource, DISPLAY, HEADER, THEOREM, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
 
 /** judge with nothing forbidden, Lean's report that no axiom is used, and the kernel replay's "ok", unless said otherwise. */
 const judge = (diagnostics: BodyDiagnostic[], body: string, forbid: string[] = [], axioms: string[] | null = [], replay: string | null = "ok") => judgeWith(diagnostics, body, forbid, axioms, replay);
@@ -505,6 +505,11 @@ test("Lean's reading of a file is made at the theorem's own line, after the give
     [at, "Lean.Parser.Command.in"],
     [at + 2, "Lean.Parser.Command.elab"],
   ]);
+  // A stepper's Lean (no theorem of ours) is read from its program, which may open with a comment.
+  const stepper = `${HEADER}-- the length of a list\ndef len : List ℕ → ℕ\n  | [] => 0\n`;
+  const after = HEADER.split("\n").length - 1;
+  const stepperInfo = [{ severity: "info" as const, message: "lii-commands:\n2:0:Lean.Parser.Command.declaration:ok", start: { line: after, character: 0 }, end: { line: after, character: 1 } }];
+  assert.deepEqual(commandsOf(stepperInfo, stepper)?.map((c) => c.line), [after + 1]);
   // An error on the line of the reading is no reading.
   assert.equal(commandsOf([{ ...info("lii-commands:\n1:0:x:ok")[0]!, severity: "error" as const }], source), null);
 });

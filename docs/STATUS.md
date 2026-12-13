@@ -1278,7 +1278,10 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   was clean is not read again (a bounded set in `check.ts`), so a re-check
   of the same proof costs what it did. A new proof still pays one more
   round, and Lean's reuse of a proof's earlier steps from one check to the
-  next is lost, since the reading sits between them (not measured). Not covered: a
+  next is lost, since the reading sits between them (not measured). The
+  fourth review: the first-command rule holds for an exercise's reading
+  only (a stepper's program may open with a comment), and a restart of Lean
+  forgets the clean readings. Not covered: a
   lesson's Lean snippets, author content checked as before.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is

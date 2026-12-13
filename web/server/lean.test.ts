@@ -613,6 +613,8 @@ test("a body cannot end the theorem and write commands of its own, nor stop Lean
     const inside = await checkExercise(leanServer(), good, body);
     assert.equal(inside.solved, false, body);
     assert.match(inside.refusal ?? "", /as the start of a command/, body);
+    // A refusal is not remembered as a clean reading: asked again, it is refused again.
+    assert.match((await checkExercise(leanServer(), good, body)).refusal ?? "", /as the start of a command/, body);
   }
   // The reading is made where the theorem is, after the exercise's own definitions: with `open Real` there,
   // `π` is a token to Lean, and the body below is an error that leads Lean into the quotation's command.
