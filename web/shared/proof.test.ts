@@ -186,7 +186,9 @@ test("a body that would step outside a proof is refused, with the line it is on"
   assert.deepEqual(names("open Lean in exact h"), ["0:Lean"]);
   // Closing the bracket the body sits in would let commands follow.
   assert.deepEqual(names("exact hPQ hP\n)\nexample : True := (trivial"), ["1:)"]);
-  assert.deepEqual(names('exact f ")" ( x )'), []);
+  // A `)` in a string is counted too, as it is everywhere since lii-0lv.3.14: where a string starts is a guess.
+  assert.deepEqual(names('exact f ")" ( x )'), ["0:)"]);
+  assert.deepEqual(names('exact f "(x)" ( x )'), []);
   assert.deepEqual(names("exact f ')' )"), ["0:)"]);
   // In a comment or a string it is refused too: nothing is hidden by where this reading puts a comment (lii-0lv.3.14).
   assert.deepEqual(names("exact hP -- run_tac"), ["0:run_tac"]);
@@ -526,4 +528,15 @@ test("a proof body hides nothing in a comment: the whole body is searched for wh
   assert.deepEqual(escapesIn("rw [<- h] -- c\nx <--- y").map((e) => e.name), []);
   // The cost: a comment that names a refused word is refused with it.
   assert.deepEqual(escapesIn("exact hP -- not #eval").map((e) => e.name), ["#eval"]);
+});
+
+test("a word glued to a number or a quote is still a word, and a hidden bracket still counts", () => {
+  // Review of lii-0lv.3.14: Lean reads `1run_tac` as `1` then `run_tac`; it wrote a file from a body (verified).
+  assert.deepEqual(escapesIn("iterate 1run_tac (pure ())\nrfl").map((e) => e.name), ["run_tac"]);
+  assert.deepEqual(escapesIn("exact h.run_tac").map((e) => e.name), ["run_tac"]);
+  // `<--` is `<-` then `-` to Lean: a `)` after it is live, though this reading takes it for a comment.
+  assert.deepEqual(escapesIn("exact hP <-- )").map((e) => e.name), [")"]);
+  assert.deepEqual(escapesIn("simp [h₁, Nat.add_comm]\nexact (2 : ℕ) -- (a note)").map((e) => e.name), []);
+  assert.deepEqual(escapesIn("obtain ⟨N, hN⟩ := -- 1) choose N\n  exists_nat_gt (2 / ε)").map((e) => e.name), []);
+  assert.deepEqual(escapesIn('exact f " -- " )').map((e) => e.name), [")"]);
 });

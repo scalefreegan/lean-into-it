@@ -54,9 +54,9 @@ export const COMMAND_STARTS = [
 /** Attributes a declaration may carry: ones that only file a lemma for a tactic already there. */
 export const ATTRIBUTES_ALLOWED = ["simp", "ext", "reducible", "norm_cast"];
 
-const word = (w: string) => new RegExp(`(^|[^A-Za-z0-9_.'])${w.replace(/[+?]/g, "\\$&")}($|[^A-Za-z0-9_'])`);
+const word = (w: string) => new RegExp(`(^|[^A-Za-z_])${w.replace(/[+?]/g, "\\$&")}($|[^A-Za-z0-9_'])`);
 /** A name wherever it stands, also after a dot (`System.FilePath`, `Lean.Meta`). */
-const name = (w: string) => new RegExp(`(^|[^A-Za-z0-9_'])${w}($|[^A-Za-z0-9_'])`);
+const name = (w: string) => new RegExp(`(^|[^A-Za-z_])${w}($|[^A-Za-z0-9_'])`);
 const all = (words: string[], why: string, pattern = word) => words.map((w) => ({ pattern: pattern(w), name: w, why }));
 
 /** What scratch Lean may not name, and why, in the Tutor's words. */
@@ -97,9 +97,9 @@ export function scratchProblems(lean: string): ScratchProblem[] {
   const rawLines = raw.split("\n");
   for (const [i, text] of rawLines.entries()) {
     const line = i + 1;
-    for (const r of REFUSED) if (r.pattern.test(text)) found.push({ name: r.name, line, message: `“${r.name}” is not run for the Tutor: ${r.why}.` });
+    for (const r of REFUSED) if (r.pattern.test(text)) found.push({ name: r.name, line, message: `“${r.name}” is not run for the Tutor: ${r.why}. Words in comments and strings count too.` });
     for (const m of text.matchAll(/#([A-Za-z_]+)/g)) {
-      if (!HASH_ALLOWED.includes(m[1])) found.push({ name: `#${m[1]}`, line, message: `“#${m[1]}” is not run for the Tutor. Of the # commands only ${HASH_ALLOWED.map((h) => `#${h}`).join(", ")} are; to work a value out use #reduce, or prove it with decide or norm_num.` });
+      if (!HASH_ALLOWED.includes(m[1])) found.push({ name: `#${m[1]}`, line, message: `“#${m[1]}” is not run for the Tutor (in a comment too). Of the # commands only ${HASH_ALLOWED.map((h) => `#${h}`).join(", ")} are; to work a value out use #reduce, or prove it with decide or norm_num.` });
     }
     // An attribute can register code that a tactic later runs: only the plain ones.
     for (const m of text.matchAll(/@\[([^\]]*)(\]?)/g)) {

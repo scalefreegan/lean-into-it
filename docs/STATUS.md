@@ -1300,14 +1300,21 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   with it, and in the Tutor's Lean prose inside a block comment is
   indented. Two other comment readers decide nothing Lean runs and are
   unchanged (`withoutComments` in `contentcheck.ts`, `headerOf` in
-  `lsp.ts`).
+  `lsp.ts`). A second review found an older hole beside it: every word
+  pattern took a digit, `'` or `.` before a word for part of a name, where
+  Lean reads `1run_tac` as `1` then `run_tac` (a body `iterate 1run_tac
+  (IO.FS.writeFile …)` wrote a file and was judged solved). A word now
+  counts after anything but a letter or `_`. The bracket check, which read
+  `lex`'s blanked text, also counts the whole text (a `)` after `<--` is
+  live to Lean), so a `")"` in a proof's string is refused. Refusals say
+  that comments count.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-21 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+22 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1323,6 +1330,7 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
+| `lii-nc7` | Word filters: commands that run code with no refused word; a block the learner Inserts skips the first-column rule (found in PR #104's second review) | 1 |  |
 | `lii-0lv.3.2` | Decide how Level 7 proves a loop in the pinned Lean | 2 |  |
 | `lii-0lv.3.3` | Program stepper: a loop with its state and invariant | 2 | `.3.2` |
 | `lii-0lv.3.4` | What a specification leaves out (`programs-7-specifications`) | 2 |  |

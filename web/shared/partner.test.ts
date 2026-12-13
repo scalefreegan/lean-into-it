@@ -157,3 +157,7 @@ test("nothing hides in a comment: the whole text is searched, so a comment misre
   assert.deepEqual(names("theorem t : True := by\n  trivial -- no run_cmd here"), ["run_cmd"]);
   assert.deepEqual(names("/-\nnotes\n-/\ntheorem t : True := trivial"), ["notes"]);
 });
+
+test("a refused word glued to a number is refused: Lean reads `1run_cmd` as `1` then `run_cmd`", () => {
+  assert.ok(names("example : True := trivial\n1run_cmd pure ()").includes("run_cmd"));
+});

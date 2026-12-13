@@ -325,18 +325,20 @@ export function lex(body: string): { code: string; bare: string; openComment: nu
   return { code: code.join(""), bare: bare.join(""), openComment, openString, braceInString };
 }
 
-/** Ways a tactic block can run a program or change Lean's settings instead of proving. */
+/** Ways a tactic block can run a program or change Lean's settings instead of proving. A word
+ *  counts wherever it is not the end of a longer name: after a digit (`1run_tac` is `1` then
+ *  `run_tac` to Lean), a `'`, a `.` or any symbol it is refused. */
 const ESCAPES: { pattern: RegExp; name: string }[] = [
   ...["run_tac", "run_cmd", "run_elab", "run_meta", "by_elab", "set_option", "native_decide", "unsafe"].map((word) => ({
-    pattern: new RegExp(`(^|[^A-Za-z0-9_.'])${word}($|[^A-Za-z0-9_'])`),
+    pattern: new RegExp(`(^|[^A-Za-z_])${word}($|[^A-Za-z0-9_'])`),
     name: word,
   })),
   { pattern: /\+native($|[^A-Za-z0-9_'])/, name: "+native" },
   // A syntax quotation: no proof needs one, and it is where a command can hide from a reading of the file.
   { pattern: /`\(/, name: "`(" },
   // Lean's own programming interface (Lean.addDecl, open Lean in …).
-  { pattern: /(^|[^A-Za-z0-9_'])Lean($|[^A-Za-z0-9_'])/, name: "Lean" },
-  { pattern: new RegExp(`(^|[^A-Za-z0-9_'])${THEOREM}($|[^A-Za-z0-9_'])`), name: THEOREM },
+  { pattern: /(^|[^A-Za-z_])Lean($|[^A-Za-z0-9_'])/, name: "Lean" },
+  { pattern: new RegExp(`(^|[^A-Za-z_])${THEOREM}($|[^A-Za-z0-9_'])`), name: THEOREM },
 ];
 /** `#exit`, `#eval`, `#print` …: commands, which have no place in a proof. Not `#[1, 2]`. */
 const HASH_COMMAND = /#[A-Za-z_]+/;
@@ -372,7 +374,7 @@ export function escapesIn(body: string): Escape[] {
     found.push({ name: "{", line, message: "A “{” inside a string is not accepted in an exercise: Lean can read what follows it as code. Write \\{ for the character itself." });
   }
   // The option spelling of native evaluation, which may run over two lines.
-  const native = /(^|[^A-Za-z0-9_'])native\s*:=/.exec(text);
+  const native = /(^|[^A-Za-z_])native\s*:=/.exec(text);
   if (native && !found.some((f) => f.name === "native :=")) {
     found.push({ name: "native :=", line: text.slice(0, native.index + native[1].length).split("\n").length - 1, message: "“native :=” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise. The Playground will run it." });
   }
@@ -390,22 +392,39 @@ function escapesOf(code: string, bare: string): Escape[] {
           ? "“`(” starts a syntax quotation, which no proof needs, so it is not accepted in an exercise."
           : name === THEOREM
           ? `“${THEOREM}” is the name this exercise is checked under; a proof cannot use it.`
-          : `“${name}” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise. The Playground will run it.`;
+          : `“${name}” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise, in a comment either. The Playground will run it.`;
       found.push({ name, line, message });
     }
     const hash = HASH_COMMAND.exec(text);
-    if (hash) found.push({ name: hash[0], line, message: `“${hash[0]}” is a command, not a proof step, so it is not accepted in an exercise. The Playground will run it.` });
+    if (hash) found.push({ name: hash[0], line, message: `“${hash[0]}” is a command, not a proof step, so it is not accepted in an exercise, in a comment either. The Playground will run it.` });
     if (/[«»]/.test(text)) found.push({ name: "«»", line, message: "Names written in « » are not accepted in an exercise." });
   }
-  let depth = 0;
-  let line = 0;
-  for (const c of bare) {
-    if (c === "\n") line++;
-    else if (c === "(") depth++;
-    else if (c === ")" && --depth < 0) {
-      found.push({ name: ")", line, message: "This line closes a bracket that was never opened." });
-      break;
+  // The brackets are counted twice: with strings and comments blanked, and in the whole text, since
+  // where a string or comment starts is a guess (`lex`) and a `)` it hid could close the proof's bracket.
+  // In the whole text a `--` after a space or at a line's start is a comment to Lean wherever
+  // Lean is between tokens; it is dropped unless the rest of its line has a `"` or a `-/`, which
+  // could end a string or a block comment it stood in and leave a `)` after it live.
+  const whole = code
+    .split("\n")
+    .map((l) => {
+      const m = /(^|\s)--/.exec(l);
+      if (!m) return l;
+      const at = m.index + m[1].length;
+      return /"|-\//.test(l.slice(at)) ? l : l.slice(0, at);
+    })
+    .join("\n");
+  for (const reading of [bare, whole]) {
+    let depth = 0;
+    let line = 0;
+    for (const c of reading) {
+      if (c === "\n") line++;
+      else if (c === "(") depth++;
+      else if (c === ")" && --depth < 0) {
+        found.push({ name: ")", line, message: "This line closes a bracket that was never opened." });
+        break;
+      }
     }
+    if (found.some((f) => f.name === ")")) break;
   }
   return found;
 }
