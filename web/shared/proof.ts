@@ -261,7 +261,9 @@ const CHAR_LITERAL = /^'(\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)|[^\\'\n])'/;
  * `braceInString` says where a `{` stands inside a string, and `escapesIn`
  * refuses such a body outright.
  */
-export function lex(body: string): { code: string; bare: string; openComment: number | null; openString: boolean; braceInString: number | null } {
+export function lex(body: string, { wary = false } = {}): { code: string; bare: string; openComment: number | null; openString: boolean; braceInString: number | null } {
+  // `wary`: a second reading for the bracket count, where a `'` never starts a character literal and a
+  // `--` is a comment only at a line's start or after a space (after `]'`, `⁻¹'` or `<-` Lean reads on).
   const text = body.replace(/\r/g, "");
   // UTF-16 units, as `text[i]` indexes: a character such as 𝓝 is two of them.
   const code = text.split("");
@@ -280,7 +282,9 @@ export function lex(body: string): { code: string; bare: string; openComment: nu
   while (i < text.length) {
     const c = text[i];
     const next = text[i + 1];
-    if (c === "-" && next === "-") {
+    if (c === "-" && next === "-" && wary && i > 0 && !/\s/.test(text[i - 1])) {
+      i++;
+    } else if (c === "-" && next === "-") {
       let j = i;
       while (j < text.length && text[j] !== "\n") j++;
       blank(i, j, [code, bare]);
@@ -314,7 +318,7 @@ export function lex(body: string): { code: string; bare: string; openComment: nu
       j = Math.min(j + 1, text.length);
       blank(i, j, [bare]);
       i = j;
-    } else if (c === "'" && (i === 0 || !IDENT_CHAR.test(text[i - 1]))) {
+    } else if (c === "'" && !wary && (i === 0 || !IDENT_CHAR.test(text[i - 1]))) {
       const m = CHAR_LITERAL.exec(text.slice(i, i + 10));
       if (m) {
         blank(i, i + m[0].length, [bare]);
@@ -418,7 +422,13 @@ function escapesOf(code: string, bare: string): Escape[] {
   // in a string or character literal cannot pay for a `)` the guess hid (`'(' … <-- )`). Same length.
   // The `(` of the mixed count: `bare`, with every character literal and raw string blanked
   // whatever stands before it (`lex` reads `⟨'('` as code, and `0r#"a" ( "b"#` as a number then code).
-  const opens = blankLiterals(bare, code);
+  // And a `(` counts only where the wary reading has it as code too: `#[1][0]'"' ( "` is a string
+  // to Lean (`]'` is a token), where the first reading saw a character literal and then code.
+  const wary = lex(code, { wary: true }).bare;
+  const opens = blankLiterals(bare, code)
+    .split("")
+    .map((c, k) => (c === "(" && wary[k] !== "(" ? " " : c))
+    .join("");
   for (const mixed of [false, true]) {
     let depth = 0;
     let line = 0;
@@ -437,7 +447,8 @@ function escapesOf(code: string, bare: string): Escape[] {
 }
 
 /** `reading` with every place `text` could hold a character literal or a raw string blanked (line
- *  breaks kept), whatever comes before it: it only ever takes away a `(`. */
+ *  breaks kept), whatever comes before it: it only ever takes away a `(`. A raw string starts only at
+ *  an `r` the reading has as code (the `r"` that ends `"bar"` starts nothing). */
 function blankLiterals(reading: string, text: string): string {
   const out = reading.split("");
   const blank = (from: number, to: number) => {
@@ -447,7 +458,7 @@ function blankLiterals(reading: string, text: string): string {
     if (text[i] === "'") {
       const m = CHAR_LITERAL.exec(text.slice(i));
       if (m) blank(i, i + m[0].length);
-    } else if (text[i] === "r" && /^r#*"/.test(text.slice(i))) {
+    } else if (text[i] === "r" && reading[i] === "r" && /^r#*"/.test(text.slice(i))) {
       const hashes = /^r(#*)"/.exec(text.slice(i))![1];
       const close = text.indexOf(`"${hashes}`, i + 2 + hashes.length);
       blank(i, close < 0 ? text.length : close + 1 + hashes.length);

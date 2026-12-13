@@ -563,3 +563,13 @@ test("a refused word counts at the end of any name, and a ( in any literal pays 
   // What still passes.
   assert.deepEqual(escapesIn("have _c : Char × ℕ := ⟨'a', (0)⟩\nexact hP").map((e) => e.name), []);
 });
+
+test("a ( counts only where every reading has it as code: after `]'` or `⁻¹'` a `\"` opens a string", () => {
+  // Fifth review of lii-0lv.3.14: Lean closed the body's bracket and ran an elab (the command reading still refused it).
+  assert.deepEqual(escapesIn('exact hP\nhave := #[1][0]\'"\' ( " )\nexample : True := by (').map((e) => e.name), [")"]);
+  assert.deepEqual(escapesIn('exact hP\nhave := id ⁻¹\'"\' ( " )\nexample : True := by (').map((e) => e.name), [")"]);
+  assert.deepEqual(escapesIn('rw [<-- "\n( " ) ]').map((e) => e.name), [")"]);
+  // A string ending in r is not a raw string's start; ordinary literals and brackets still pass.
+  assert.deepEqual(escapesIn('have : "bar".length = 3 := rfl\nexact (hP)').map((e) => e.name), []);
+  assert.deepEqual(escapesIn("have : xs[0]'h = (1 : ℕ) := (rfl)\nexact (f 'a' (g x)) -- a (note)").map((e) => e.name), []);
+});

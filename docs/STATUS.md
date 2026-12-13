@@ -1320,7 +1320,14 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `alternative :=` are refused; nothing in `content/` was). And `lex`
   missed `⟨'('` as a character literal, so its `(` paid for a live `)`:
   the `(` side of the count now blanks every character literal and raw
-  string whatever precedes it.
+  string whatever precedes it. A fifth review: after the Mathlib tokens `]'` and
+  `⁻¹'` Lean reads `"` as a string's start where `lex` saw `'"'`, so a `(`
+  in that string paid for a live `)` (Lean ran an `elab`; `#lii_commands`
+  still refused it). A `(` now counts only where a second, wary reading
+  (no character literals, `--` a comment only after a space) has it as
+  code too. The cost of refusing words at the end of any name falls
+  mostly on the Tutor's Lean: `IsPiSystem`, `stoppedProcess`,
+  `alternative`, `List.take_prefix`, `annotation` are refused there.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
