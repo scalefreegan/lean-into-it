@@ -262,8 +262,9 @@ const CHAR_LITERAL = /^'(\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)|[^\\'\n])'/;
  * refuses such a body outright.
  */
 export function lex(body: string, { wary = false } = {}): { code: string; bare: string; openComment: number | null; openString: boolean; braceInString: number | null } {
-  // `wary`: a second reading for the bracket count, where a `'` never starts a character literal and a
-  // `--` is a comment only at a line's start or after a space (after `]'`, `⁻¹'` or `<-` Lean reads on).
+  // `wary`: a second reading for the bracket count, where a `'` never starts a character literal, a
+  // `--` is a comment only at a line's start or after a space (after `]'`, `⁻¹'` or `<-` Lean reads on),
+  // and a block comment is scanned from its second character.
   const text = body.replace(/\r/g, "");
   // UTF-16 units, as `text[i]` indexes: a character such as 𝓝 is two of them.
   const code = text.split("");
@@ -293,7 +294,9 @@ export function lex(body: string, { wary = false } = {}): { code: string; bare: 
       let depth = 1;
       // Lean reads past the character after `/-` without looking at it (`whitespace`, Lean/Parser/Basic.lean;
       // for `/--` and `/-!` it is the doc comment's own): `/--/` stays open, `/-/-` nests once (lii-0lv.3.13).
-      let j = Math.min(i + 3, text.length);
+      // The wary reading scans from the second: after the tokens `//` and `\/` (`{x // -…}`) the `/-` this
+      // reads is not Lean's, whose own opener may be the next `/-`, inside what i+3 skips (seventh review).
+      let j = Math.min(i + (wary ? 2 : 3), text.length);
       while (j < text.length && depth > 0) {
         const two = text.slice(j, j + 2);
         if (two === "/-") depth++;

@@ -1333,7 +1333,11 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   second character; a body closed the theorem's bracket and appended a
   `where`, passing `#lii_commands` too, and was solved. `lex` now reads
   a block comment from its third character (the first commit's fix for
-  `lii-0lv.3.13`, needed after all).
+  `lii-0lv.3.13`, needed after all). A seventh review: after the tokens
+  `//` and `\/`, the `/-` `lex` sees is not Lean's, whose opener may be
+  the next `/-`, inside what a scan from the third character skips
+  (`{x // -/-/ ( -/ …}`), so the wary reading scans from the second; a
+  `(` counts only where both call it code.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

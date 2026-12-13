@@ -580,6 +580,10 @@ test("a block comment is read from the character after `/-`'s next, as Lean read
     "have h : True := let rec /--/ ( -/ f : Nat := 0; trivial\n)\nskip",
     'have s : String := "" /-/- -/ ++ "x -/ " ++ "( " -- "\n)\nskip',
     "exact let rec /--/ ( -/ f : Nat := 0; trivial\n)\nwhere g : Unit := (",
+    // Seventh review: after `//` or `\/` Lean's comment opens at the next `/-`, which a scan from i+3 skips.
+    "exact ({x : ℤ //-/-/ ( -/ -x = 1} : Type))",
+    "exact (absurd (True \\/-/-/ ( -/ True) id))",
+    "exact ({x : ℤ //-/-/ ( -/ x = 1} : Type) |> fun _ => trivial)\nwhere g : Unit := (",
   ])
     assert.ok(escapesIn(body).some((e) => e.name === ")"), body);
   assert.equal(lex("/--/ x -/ y").code, "         y".padStart(11));
