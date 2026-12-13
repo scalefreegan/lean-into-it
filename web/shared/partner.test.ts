@@ -11,7 +11,7 @@ test("what a proof partner needs is let through", () => {
     "#check Nat.add_zero\n#print Nat.add_zero\n#reduce 2 + 2\n#synth Add ℕ",
     "def double (n : ℕ) : ℕ := 2 * n\nexample : double 3 = 6 := by decide",
     "example : #[1, 2].size = 2 := by rfl",
-    "-- #eval would run a program; IO too\nexample : True := trivial",
+    "-- a value is worked out with #reduce\nexample : True := trivial",
     "open Nat in\nexample (n : ℕ) : n ≤ n.succ := by omega",
   ])
     assert.deepEqual(scratchProblems(lean), [], lean);
@@ -140,13 +140,20 @@ test("each block gets Lean's verdict under it, in Lean's name and not the Tutor'
   assert.match(verdictLine({ kind: "unasked", why: "Lean took too long" }), /could not be asked \(Lean took too long\)/);
 });
 
-test("comments are where Lean has them: `<--` is the arrow `<-` and code after it, `/--/` opens a doc comment", () => {
-  // lii-0lv.3.14: Lean reads `<-` before any comment, so the rest of the line is live (verified: Lean ran it).
-  const arrow = 'instance : Neg (Id Int) := ⟨fun x => x⟩\ndef g : Id Int := do\n  let x <-- (by (run_tac (IO.println "HIDDEN" : IO Unit)); exact (0 : Int))\n  return x';
-  assert.ok(names(arrow).includes("run_tac"), JSON.stringify(names(arrow)));
-  // lii-0lv.3.13: `/--` is three characters; its `-/` is not the close, so `run_cmd` after the real close is live.
-  assert.ok(names('/--/\n-- -/ run_cmd IO.println "X"\ntheorem t : True := trivial').includes("run_cmd"));
-  // What stays a comment: after a space, after `<-` with a space, a doc comment closed in the ordinary way.
+test("nothing hides in a comment: the whole text is searched, so a comment misread as Lean's is no hiding place", () => {
+  // lii-0lv.3.14 and its review: each of these hid a run_cmd from a reading of where comments are; Lean ran every one.
+  for (const lean of [
+    'instance : Neg (Id Int) := ⟨fun x => x⟩\ndef g : Id Int := do\n  let x <-- (by (run_tac (IO.println "HIDDEN" : IO Unit)); exact (0 : Int))\n  return x',
+    '/--/\n-- -/ run_cmd IO.println "X"\ntheorem t : True := trivial',
+    'def a := 1 <<<-- "\ndef b := "/-"\nrun_cmd IO.println "S3"\n-- -/',
+    'def S := {x : Int //-1 = x}\nrun_cmd IO.println "S2"\n-- -/',
+    "def c : Char × String := ⟨'\"', \"/-\"⟩\nrun_cmd IO.println \"S1\"\n-- -/",
+    'def e := x.r"\\"/-"\nrun_cmd IO.println "S6"\n-- -/',
+  ])
+    assert.ok(names(lean).includes("run_cmd") || names(lean).includes("run_tac"), lean);
+  // What still passes: comments at the start of a line or after code, a doc comment, `rw [<- h]`.
   assert.deepEqual(names("-- a comment\ntheorem t (a b : ℕ) (h : a = b) : b = a := by\n  rw [<- h] -- back\n  /- note -/\n/-- doc -/\ntheorem u : True := trivial\n/-! module doc -/"), []);
-  assert.deepEqual(names("theorem t : True := by\n  trivial -- x <--- y\n"), []);
+  // The cost: a comment that names a refused word is refused, and so is prose in the first column of a block comment.
+  assert.deepEqual(names("theorem t : True := by\n  trivial -- no run_cmd here"), ["run_cmd"]);
+  assert.deepEqual(names("/-\nnotes\n-/\ntheorem t : True := trivial"), ["notes"]);
 });

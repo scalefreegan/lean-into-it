@@ -89,9 +89,13 @@ export interface ScratchProblem {
 export function scratchProblems(lean: string): ScratchProblem[] {
   const found: ScratchProblem[] = [];
   if (lean.length > MAX_SCRATCH) return [{ name: "length", line: 1, message: `The scratch file is too long (${lean.length} characters; at most ${MAX_SCRATCH}).` }];
-  const { code, bare, braceInString, openComment, openString } = lex(lean.replace(/\r/g, ""));
-  const bareLines = bare.split("\n");
-  for (const [i, text] of code.split("\n").entries()) {
+  const raw = lean.replace(/\r/g, "");
+  const { braceInString, openComment, openString } = lex(raw);
+  // Every check reads the whole text, comments included: where a comment starts is a guess here
+  // (proof.ts `lex`), and a comment misread would hide live Lean (lii-0lv.3.14). A comment that names
+  // a refused word is refused with it, and prose in a block comment is indented.
+  const rawLines = raw.split("\n");
+  for (const [i, text] of rawLines.entries()) {
     const line = i + 1;
     for (const r of REFUSED) if (r.pattern.test(text)) found.push({ name: r.name, line, message: `“${r.name}” is not run for the Tutor: ${r.why}.` });
     for (const m of text.matchAll(/#([A-Za-z_]+)/g)) {
@@ -104,8 +108,8 @@ export function scratchProblems(lean: string): ScratchProblem[] {
       if (odd !== undefined) found.push({ name: `@[${odd}]`, line, message: `The attribute “${odd}” is not accepted in the Tutor's scratch Lean; only ${ATTRIBUTES_ALLOWED.join(", ")} are, written on one line.` });
     }
     // The first column is for commands a scratch file is for.
-    const start = /^(\S+)/.exec(bareLines[i] ?? "")?.[1];
-    if (start !== undefined && !/^[|)\]}⟩·]/.test(start) && !/^@\[/.test(start) && !/^#[A-Za-z_]+/.test(start)) {
+    const start = /^(\S+)/.exec(text)?.[1];
+    if (start !== undefined && !/^[|)\]}⟩·]/.test(start) && !/^@\[/.test(start) && !/^#[A-Za-z_]+/.test(start) && !/^(--|\/-|-\/)/.test(start)) {
       const first = /^[A-Za-z_]+/.exec(start)?.[0] ?? start;
       if (!COMMAND_STARTS.includes(first)) found.push({ name: first, line, message: `A line that starts in the first column must begin a theorem, lemma, example, def, abbrev, structure, inductive, class, instance, variable, open, namespace, section or one of the # commands; “${first}” does not. Indent the lines that carry a proof or a definition on.` });
     }

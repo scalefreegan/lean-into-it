@@ -1285,19 +1285,22 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   review: after a crash, a timeout or a restart, perhaps on a rebuilt
   library, the reading is asked again; `LeanServer.opens`). Not covered: a
   lesson's Lean snippets, author content checked as before.
-- Comments where Lean has them (`lii-0lv.3.14`, `lii-0lv.3.13`): the
-  lexer every word check reads through (`lex`, `web/shared/proof.ts`:
-  `escapesIn` for proof bodies, `scratchProblems` for the Tutor's Lean)
-  took any `--` for a comment, but Lean reads the token `<-` first, so in
-  `let x <-- (by run_tac …)` the rest was live to Lean and unseen by the
-  filter (Lean accepted such a Tutor file and ran its IO); and it read a
-  doc comment's body from the second character, so in `/--/` it closed
-  the comment Lean leaves open, and a `run_cmd` after Lean's real close
-  went unseen (Lean ran it). Of Lean's tokens only `<-` ends in a `-`;
-  a doc comment's body is read from after `/--` or `/-!`. Two other
-  comment readers do not decide what Lean runs and are unchanged
-  (`withoutComments` in `contentcheck.ts` sorts a lesson's snippets,
-  `headerOf` in `lsp.ts` finds the imports).
+- Nothing hides in a comment (`lii-0lv.3.14`, `lii-0lv.3.13`): `lex`
+  (`web/shared/proof.ts`) guesses where a comment or a string starts from
+  the character before it, where Lean takes the longest of its tokens, and
+  the word checks read only what it left as code. Lean read code where it
+  saw a comment in `<--` (the arrow `<-`), `/--/` (a doc comment's body
+  starts after `/--`), and, its review found, `<<<--`, `//-`, `\/-`,
+  `⟨'"'`, `!'"'`, `x.r"\"`, `⁻¹'"'` and more: each hid a `run_tac` or
+  `run_cmd` from `escapesIn` (proof bodies) or `scratchProblems` (the
+  Tutor's Lean), and Lean ran each. Decided 2026-12-12: fail closed. Both
+  checks search the whole text, comments included, so a misread comment
+  hides nothing; `lex` is left for brackets, strings and string braces. The
+  cost: a comment that names a refused word (`-- not #eval`) is refused
+  with it, and in the Tutor's Lean prose inside a block comment is
+  indented. Two other comment readers decide nothing Lean runs and are
+  unchanged (`withoutComments` in `contentcheck.ts`, `headerOf` in
+  `lsp.ts`).
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

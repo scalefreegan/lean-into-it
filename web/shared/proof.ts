@@ -251,8 +251,11 @@ const CHAR_LITERAL = /^'(\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)|[^\\'\n])'/;
  * character literals blanked as well (`bare`). Same length and line breaks
  * as the body. Lean's own rules: `--` to the end of the line, `/- -/`
  * nesting, `"…"` with backslash escapes, raw strings `r"…"` and `r#"…"#`.
- * Where this and Lean could disagree it errs toward seeing more code, never
- * less: the worst a disagreement does is refuse a proof. The one place it
+ * This is a guess from the character before each `--`, `/-`, `"` and `'`,
+ * where Lean takes the longest of its tokens (`<-`, `//`, `⁻¹'` …), so the
+ * two can disagree, and a disagreement can hide live code as a comment:
+ * nothing that keeps Lean from running a program reads `code` alone
+ * (`escapesIn` and `scratchProblems` search the whole text). The one place it
  * cannot know is a string Lean reads as interpolated (after `s!`, `m!`,
  * `throwError` …), where `{…}` is code with strings of its own: so
  * `braceInString` says where a `{` stands inside a string, and `escapesIn`
@@ -277,20 +280,14 @@ export function lex(body: string): { code: string; bare: string; openComment: nu
   while (i < text.length) {
     const c = text[i];
     const next = text[i + 1];
-    if (c === "-" && next === "-" && text[i - 1] === "<") {
-      // `<-` is a token to Lean, read before any comment: in `x <-- y` the first `-` is the arrow's,
-      // and `- y` is code. (Of Lean's tokens only `<-` ends in a `-`, web/shared/leanwords.ts.)
-      i++;
-    } else if (c === "-" && next === "-") {
+    if (c === "-" && next === "-") {
       let j = i;
       while (j < text.length && text[j] !== "\n") j++;
       blank(i, j, [code, bare]);
       i = j;
     } else if (c === "/" && next === "-") {
       let depth = 1;
-      // A doc comment opens with `/--` or `/-!`, three characters: Lean reads its body from after
-      // them, so in `/--/` the `-/` is not a close (lii-0lv.3.13).
-      let j = text[i + 2] === "-" || text[i + 2] === "!" ? i + 3 : i + 2;
+      let j = i + 2;
       while (j < text.length && depth > 0) {
         const two = text.slice(j, j + 2);
         if (two === "/-") depth++;
@@ -361,8 +358,12 @@ export interface Escape {
  */
 export function escapesIn(body: string): Escape[] {
   const text = bodyLines(body).join("\n");
-  const { code, bare, braceInString } = lex(text);
-  const found = escapesOf(code, bare);
+  const { bare, braceInString } = lex(text);
+  // The words are searched in the whole text, comments included: this reading of where a comment
+  // or a string starts is a guess from the character before it, where Lean takes the longest of
+  // its tokens, and a comment misread here would hide live code (lii-0lv.3.14). A comment that
+  // names a refused word is refused with it.
+  const found = escapesOf(text, bare);
   // A `{` in a string may be the start of code inside an interpolated
   // string, which this reading would take for text. Nothing in a proof
   // needs one; `\{` is a brace and is fine.
@@ -371,9 +372,9 @@ export function escapesIn(body: string): Escape[] {
     found.push({ name: "{", line, message: "A “{” inside a string is not accepted in an exercise: Lean can read what follows it as code. Write \\{ for the character itself." });
   }
   // The option spelling of native evaluation, which may run over two lines.
-  const native = /(^|[^A-Za-z0-9_'])native\s*:=/.exec(code);
+  const native = /(^|[^A-Za-z0-9_'])native\s*:=/.exec(text);
   if (native && !found.some((f) => f.name === "native :=")) {
-    found.push({ name: "native :=", line: code.slice(0, native.index + native[1].length).split("\n").length - 1, message: "“native :=” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise. The Playground will run it." });
+    found.push({ name: "native :=", line: text.slice(0, native.index + native[1].length).split("\n").length - 1, message: "“native :=” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise. The Playground will run it." });
   }
   return found.sort((x, y) => x.line - y.line);
 }
