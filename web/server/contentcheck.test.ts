@@ -241,7 +241,7 @@ test("the file Lean is given: the given at the top as exercises have it, snippet
   ]);
   assert.deepEqual(src.problems, []);
   const out = src.source.split("\n");
-  assert.deepEqual(out.slice(0, 3), ["import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses", "", given]);
+  assert.deepEqual(out.slice(0, 3), ["import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Commands", "", given]);
   assert.deepEqual(src.given, { start: 2, length: 1 });
   assert.equal(src.spans.length, 3, "the fragment is left out");
   // A snippet that shows a given definition is compiled apart from it.
@@ -315,6 +315,15 @@ test("every program stepper in the registry is what Lean computes and proves; a 
   const partial = await checkStepper(lean(), { program: "def f : ℕ → ℕ\n  | 0 => 1", call: "f 0" });
   assert.ok(partial.some((m) => /^program stepper `f 0`: Lean refuses `\| 0 => 1`: Missing cases/.test(m)), partial.join("\n"));
   // A proof that leaves its work to sorry is refused too.
+  // lii-ayu: a command in the proof, which Lean would start after a parse error and run. The stepper's Lean is
+  // read as a string first and must parse cleanly, so it never reaches the real check.
+  for (const tail of ["\n  axiom lii_bad : False", '\n  1elab "lii_n" : command => do IO.println "RAN"', '\n  xelab "lii_a" : command => do IO.println "RAN"']) {
+    const hidden = await checkStepper(lean(), { ...withProof, proof: String(withProof.proof) + tail });
+    assert.equal(hidden.length, 1, hidden.join("\n"));
+    assert.match(hidden[0]!, /cleanly, so the stepper's Lean was not run/);
+  }
+  // A program may open with a comment: Lean's reading then starts below it, and that is fine.
+  assert.deepEqual(await checkStepper(lean(), { program: "-- the length of a list\ndef len : List ℕ → ℕ\n  | [] => 0\n  | _ :: xs => len xs + 1\n", call: "len [5, 7]" }), []);
   const sorried = await checkStepper(lean(), { ...withProof, proof: "induction xs with\n| nil => sorry\n| cons x xs ih => sorry" });
   assert.ok(sorried.some((m) => /sorry/.test(m)), sorried.join("\n"));
   // A termination_by program whose decreasing_by does not prove the measure goes down: the stepper runs it, Lean refuses it.

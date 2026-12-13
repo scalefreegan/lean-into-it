@@ -65,7 +65,7 @@ export interface BodyDiagnostic {
 }
 
 /** One line, so that adding the replay's import moved no line number. */
-export const HEADER = "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses\n\n";
+export const HEADER = "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Commands\n\n";
 /** Put on the theorem's own line, so no line number moves: Lean prints a
  *  function applied to an argument as the result, `y + 1 = 3` and not
  *  `(fun n ↦ n + 1 = 3) y` (which is what taking apart a “there is exactly
@@ -142,6 +142,74 @@ export function replayOf(diagnostics: Diagnostic[], body: string, given = ""): s
   const refused = here.find((d) => d.severity === "error" && /^lii-replay: /.test(d.message));
   if (refused) return refused.message;
   return here.some((d) => d.severity === "info" && /^lii-replay: ok, \d+ constants$/.test(d.message.trim())) ? "ok" : null;
+}
+
+/** A Lean string literal holding `text` exactly. */
+function leanString(text: string): string {
+  return `"${text.replace(/[\\"]/g, (c) => `\\${c}`).replace(/[^ -~\u0080-\u{10ffff}]/gu, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`)}"`;
+}
+
+/** The line from which `#lii_commands` reads a source: the theorem's line
+ *  where there is one (after the exercise's own definitions, which Lean has
+ *  then run, so the open namespaces and notation they bring are in force as
+ *  they are for the theorem), else the line after HEADER. */
+function commandsFrom(source: string): number {
+  const at = theoremLine(source);
+  return at >= 0 ? at : HEADER.split("\n").length - 1;
+}
+
+/** The theorem's own line, the last that could be it (a line of the given cannot stand in for it), or -1. */
+function theoremLine(source: string): number {
+  return source.split("\n").findLastIndex((l) => l.startsWith(`${DISPLAY}theorem ${THEOREM} `));
+}
+
+/**
+ * The Lean that asks which commands `source` (which begins with HEADER)
+ * holds, reading it as Lean's front end would, error recovery included, and
+ * running none of them (`#lii_commands`, lean/LeanIntoIt/Commands.lean).
+ * After a parse error Lean starts a command wherever one parses, however
+ * deep inside a proof's brackets (`1elab …`, `xelab …`), and runs it even
+ * though the proof fails: so a body is shown to Lean first only as a string.
+ */
+export function commandsSource(source: string): string {
+  const lines = source.split("\n");
+  const from = commandsFrom(source);
+  return `${lines.slice(0, from).join("\n")}\n#lii_commands ${leanString(lines.slice(from).join("\n"))}\n`;
+}
+
+export interface LeanCommand {
+  /** Where it starts, as a position in the source asked about. */
+  line: number;
+  character: number;
+  kind: string;
+  /** Whether it parsed without an error. */
+  ok: boolean;
+}
+
+/** The commands `#lii_commands` reported, or null when its report did not arrive. */
+export function commandsOf(diagnostics: Diagnostic[], source: string): LeanCommand[] | null {
+  const from = commandsFrom(source);
+  const exercise = theoremLine(source) >= 0;
+  if (diagnostics.some((d) => d.severity === "error" && d.start.line === from)) return null;
+  const report = diagnostics.find((d) => d.severity === "info" && d.start.line === from && d.message.startsWith("lii-commands:"));
+  if (!report) return null;
+  const out: LeanCommand[] = [];
+  for (const entry of report.message.slice("lii-commands:".length).split("\n").filter((e) => e.trim())) {
+    const m = /^(\d+):(\d+):(.*):(ok|error)$/.exec(entry.trim());
+    if (!m) return null;
+    // An exercise's reading starts at the theorem we wrote, at its first character, or it is not the
+    // file's reading. (A stepper's is read from its program, which may open with a comment.)
+    if (exercise && !out.length && (m[1] !== "1" || m[2] !== "0")) return null;
+    out.push({ line: from + Number(m[1]) - 1, character: Number(m[2]), kind: m[3]!, ok: m[4] === "ok" });
+  }
+  return out;
+}
+
+/** The first command Lean would start inside the body's lines: one the body wrote, which Lean would run. */
+export function commandInBody(commands: LeanCommand[], body: string, given = ""): LeanCommand | null {
+  const from = toSource({ line: 0, character: 0 }, given).line;
+  const to = from + bodyLines(body).length - 1;
+  return commands.find((c) => c.line >= from && c.line <= to) ?? null;
 }
 
 /** The source line of the uses report: the line after the replay. */
@@ -261,6 +329,8 @@ const ESCAPES: { pattern: RegExp; name: string }[] = [
     name: word,
   })),
   { pattern: /\+native($|[^A-Za-z0-9_'])/, name: "+native" },
+  // A syntax quotation: no proof needs one, and it is where a command can hide from a reading of the file.
+  { pattern: /`\(/, name: "`(" },
   // Lean's own programming interface (Lean.addDecl, open Lean in …).
   { pattern: /(^|[^A-Za-z0-9_'])Lean($|[^A-Za-z0-9_'])/, name: "Lean" },
   { pattern: new RegExp(`(^|[^A-Za-z0-9_'])${THEOREM}($|[^A-Za-z0-9_'])`), name: THEOREM },
@@ -309,7 +379,9 @@ function escapesOf(code: string, bare: string): Escape[] {
     for (const { pattern, name } of ESCAPES) {
       if (!pattern.test(text)) continue;
       const message =
-        name === THEOREM
+        name === "`("
+          ? "“`(” starts a syntax quotation, which no proof needs, so it is not accepted in an exercise."
+          : name === THEOREM
           ? `“${THEOREM}” is the name this exercise is checked under; a proof cannot use it.`
           : `“${name}” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise. The Playground will run it.`;
       found.push({ name, line, message });

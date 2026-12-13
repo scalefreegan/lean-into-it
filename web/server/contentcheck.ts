@@ -11,7 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { galleryExercise, type Content, type ContentProblem, type Exercise, type Lesson } from "../shared/content.ts";
-import { ALLOWED_AXIOMS, HEADER } from "../shared/proof.ts";
+import { ALLOWED_AXIOMS, HEADER, commandsOf, commandsSource } from "../shared/proof.ts";
 import { AXIOM_CHECK, stepperLean } from "../shared/stepper.ts";
 import type { CheckReply } from "../shared/wire.ts";
 import { checkExercise } from "./check.ts";
@@ -358,6 +358,13 @@ export async function checkStepper(lean: LeanServer, params: Record<string, unkn
   const source = HEADER + src;
   const lines = source.split("\n");
   try {
+    // Lean reads the file as a string first and runs none of it: a stepper's
+    // Lean must parse cleanly, so a command started by error recovery (which
+    // Lean would run, proof.ts commandsSource) never reaches the real check.
+    const commands = commandsOf((await lean.check("exercise", commandsSource(source))).diagnostics, source);
+    if (!commands) return [`${where}: Lean did not say how it reads the stepper's Lean, so it was not run`];
+    const broken = commands.find((c) => !c.ok);
+    if (broken) return [`${where}: Lean cannot read the command at \`${lines[broken.line]?.trim() ?? ""}\` cleanly, so the stepper's Lean was not run`];
     const result = await lean.check("exercise", source);
     const problems = result.diagnostics
       .filter((d) => d.severity === "error" || (d.severity === "warning" && /\bsorry\b/.test(d.message)))

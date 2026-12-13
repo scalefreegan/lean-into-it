@@ -279,6 +279,9 @@ export class LeanServer {
   private closed = false;
   /** Bumped by every stop: what was opened or queued before it is stale. */
   private generation = 0;
+  /** Documents opened so far: each open is a Lean worker that loads the library as it is now built, so
+   *  whatever was learned from an earlier one (check.ts, a clean reading) may not hold for it. */
+  opens = 0;
   private nextId = 1;
   private pending = new Map<number, Pending>();
   private docs = new Map<string, Doc>();
@@ -619,6 +622,7 @@ export class LeanServer {
     if (doc.generation !== this.generation || this.proc !== proc) throw new Lost("the Lean server was stopped");
     const version = ++doc.version;
     if (version === 1) {
+      this.opens++;
       this.notify("textDocument/didOpen", { textDocument: { uri: doc.uri, languageId: "lean4", version, text: source } });
     } else {
       this.notify("textDocument/didChange", { textDocument: { uri: doc.uri, version }, contentChanges: [{ text: source }] });

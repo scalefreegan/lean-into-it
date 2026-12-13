@@ -299,7 +299,7 @@ test("the Lean that backs a stepper: every value drawn, the property (or its neg
     assert.ok(src.split("\n").includes(line), line);
   const tree = stepperLean(treeEx!) as string;
   assert.ok(tree.includes("example : mirror (BTree.node BTree.leaf 1 BTree.leaf) = BTree.node BTree.leaf 1 BTree.leaf := rfl"));
-  assert.ok(tree.includes("theorem lii_stepper_proof (t : BTree) : size (mirror t) = size t := by\n  induction t with\n  | leaf => rfl"));
+  assert.ok(tree.includes("theorem lii_stepper_proof (t : BTree) : size (mirror t) = size t := by\n  (\n    induction t with\n    | leaf => rfl"));
   // A call drawn twice is checked once.
   assert.equal(tree.split("\n").filter((l) => l === "example : mirror BTree.leaf = BTree.leaf := rfl").length, 1);
   // The proof's axiom report, so a wrong-but-accepted proof resting on

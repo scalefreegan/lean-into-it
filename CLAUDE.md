@@ -70,7 +70,10 @@ web/src/pages/           Home (the Path), Lesson, Review (#/review), Moves (#/mo
   `flaw` shows none, so its answer rests on the author alone);
   `predict` is still decided by Lean's real goal state. The learner's body must not be able to decide for
   Lean: it sits in brackets inside the `by` block, may not close them or
-  name a way to run a program (`escapesIn`), and Lean's axiom report after
+  name a way to run a program (`escapesIn`), may not start a command where
+  Lean's error recovery would (Lean reads the file as a string first,
+  `#lii_commands`, `lean/LeanIntoIt/Commands.lean`; `check.ts`
+  `commandRefusal`), and Lean's axiom report after
   the theorem must arrive and be clean, and so must the kernel replay under
   it (`#lii_replay`, `lean/LeanIntoIt/Replay.lean`) and the report of the
   library theorems the proof refers to (`#lii_uses`, `lean/LeanIntoIt/Uses.lean`),

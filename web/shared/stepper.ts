@@ -1313,7 +1313,10 @@ export function stepperLean(params: Record<string, unknown>): string | { error: 
       seen.add(line);
     }
   }
-  if (typeof params.proof === "string") out.push("", `theorem lii_stepper_proof ${s.property!.binders} : ${s.property!.bodyText} := by`, ...params.proof.trimEnd().split("\n").map((l) => `  ${l}`), "", AXIOM_CHECK);
+  // The proof sits inside one pair of brackets, as an exercise's body does
+  // (proof.ts), and escapesIn refuses a bracket it did not open: so no line
+  // of it, however indented, is read by Lean as a command of its own.
+  if (typeof params.proof === "string") out.push("", `theorem lii_stepper_proof ${s.property!.binders} : ${s.property!.bodyText} := by`, "  (", ...params.proof.trimEnd().split("\n").map((l) => `    ${l}`), "  )", "", AXIOM_CHECK);
   return out.join("\n") + "\n";
 }
 

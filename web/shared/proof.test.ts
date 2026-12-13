@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assemble, axiomsOf, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
+import { assemble, axiomsOf, commandsOf, commandsSource, DISPLAY, HEADER, THEOREM, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
 
 /** judge with nothing forbidden, Lean's report that no axiom is used, and the kernel replay's "ok", unless said otherwise. */
 const judge = (diagnostics: BodyDiagnostic[], body: string, forbid: string[] = [], axioms: string[] | null = [], replay: string | null = "ok") => judgeWith(diagnostics, body, forbid, axioms, replay);
@@ -15,12 +15,12 @@ const at = (line: number, message: string, severity: Diagnostic["severity"] = "e
 test("the source is the statement as a named theorem, the body in brackets under by, then the axiom report", () => {
   assert.equal(
     assemble("(P : Prop)  (hP : P) :\n P", "exact hP\n\n"),
-    "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) (hP : P) : P := by\n  (\n    exact hP\n  )\n\n#print axioms lii_exercise\n#lii_replay\n#lii_uses lii_exercise\n",
+    "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Commands\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) (hP : P) : P := by\n  (\n    exact hP\n  )\n\n#print axioms lii_exercise\n#lii_replay\n#lii_uses lii_exercise\n",
   );
 });
 
 test("an empty body is sent as a tactic that does nothing, so Lean reports the opening goal", () => {
-  assert.equal(assemble("(P : Prop) : P → P", "  \n"), "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) : P → P := by\n  (\n    skip\n  )\n\n#print axioms lii_exercise\n#lii_replay\n#lii_uses lii_exercise\n");
+  assert.equal(assemble("(P : Prop) : P → P", "  \n"), "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Commands\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) : P → P := by\n  (\n    skip\n  )\n\n#print axioms lii_exercise\n#lii_replay\n#lii_uses lii_exercise\n");
   assert.deepEqual(toSource(endOfBody("")), { line: 4, character: 8 });
 });
 
@@ -332,7 +332,7 @@ test("a forbidden name without a dot is found after one; a tactic's relatives ar
 test("an exercise's own definitions sit between the import and the theorem, and every line number moves with them", () => {
   const given = "def twice (n : ℕ) : ℕ := n + n\n\ndef thrice (n : ℕ) : ℕ := n + n + n\n";
   const source = assemble(": twice 2 = 4", "rfl", given).split("\n");
-  assert.deepEqual(source.slice(0, 8), ["import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses", "", "def twice (n : ℕ) : ℕ := n + n", "", "def thrice (n : ℕ) : ℕ := n + n + n", "", "set_option pp.beta true in theorem lii_exercise : twice 2 = 4 := by", "  ("]);
+  assert.deepEqual(source.slice(0, 8), ["import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Commands", "", "def twice (n : ℕ) : ℕ := n + n", "", "def thrice (n : ℕ) : ℕ := n + n + n", "", "set_option pp.beta true in theorem lii_exercise : twice 2 = 4 := by", "  ("]);
   // Three lines of definitions and a blank: the body starts four lines further down.
   assert.deepEqual(toSource({ line: 0, character: 0 }, given), { line: 8, character: 4 });
   assert.equal(source[8], "    rfl");
@@ -488,4 +488,28 @@ test("theorems a proof really uses are judged: by the forbid list, and against a
   assert.deepEqual(judgeWith([], "exact Set.inter_comm A B", ["inter_comm"], [], "ok", undefined, ["Set.inter_comm"]).forbidden, ["inter_comm"]);
   // In a fill or a counterexample the app wrote part of the proof: its theorems are not judged.
   assert.deepEqual(judgeWith([], "rw [abs_lt] at h\nlinarith", ["abs_lt"], [], "ok", "linarith", ["abs_lt"]).forbidden, []);
+});
+
+test("Lean's reading of a file is made at the theorem's own line, after the given, and must start at a command we wrote", () => {
+  // A line of the given that looks like the theorem's does not move it (the third review of lii-ayu).
+  const given = "set_option pp.beta true in def two : Nat := 2\n\nnotation \"⟪\" x \"⟫\" => x + two";
+  const source = assemble("(n : ℕ) : n = n", "rfl", given);
+  const asked = commandsSource(source).split("\n");
+  const at = asked.findIndex((l) => l.startsWith("#lii_commands "));
+  assert.equal(at, source.split("\n").findIndex((l) => l.startsWith(`${DISPLAY}theorem ${THEOREM} `)));
+  assert.deepEqual(asked.slice(0, at), source.split("\n").slice(0, at));
+  const info = (message: string) => [{ severity: "info" as const, message, start: { line: at, character: 0 }, end: { line: at, character: 1 } }];
+  // A report whose first command is not at the start of the text read is no reading of it.
+  assert.equal(commandsOf(info("lii-commands:\n2:4:Lean.Parser.Command.elab:ok"), source), null);
+  assert.deepEqual(commandsOf(info("lii-commands:\n1:0:Lean.Parser.Command.in:ok\n3:4:Lean.Parser.Command.elab:ok"), source)?.map((c) => [c.line, c.kind]), [
+    [at, "Lean.Parser.Command.in"],
+    [at + 2, "Lean.Parser.Command.elab"],
+  ]);
+  // A stepper's Lean (no theorem of ours) is read from its program, which may open with a comment.
+  const stepper = `${HEADER}-- the length of a list\ndef len : List ℕ → ℕ\n  | [] => 0\n`;
+  const after = HEADER.split("\n").length - 1;
+  const stepperInfo = [{ severity: "info" as const, message: "lii-commands:\n2:0:Lean.Parser.Command.declaration:ok", start: { line: after, character: 0 }, end: { line: after, character: 1 } }];
+  assert.deepEqual(commandsOf(stepperInfo, stepper)?.map((c) => c.line), [after + 1]);
+  // An error on the line of the reading is no reading.
+  assert.equal(commandsOf([{ ...info("lii-commands:\n1:0:x:ok")[0]!, severity: "error" as const }], source), null);
 });

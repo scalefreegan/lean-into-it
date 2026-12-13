@@ -1252,13 +1252,46 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   prove the decrease refused by Lean. A `termination_by` function needs
   `DecidableEq` on what it returns (ℕ, Bool and lists have it; a program's own
   inductive needs `deriving DecidableEq`).
+- No command from inside a proof (`lii-ayu`): after a parse error Lean's
+  front end starts a command wherever one parses, however deep inside a
+  proof's brackets, even glued to the text before it (`1elab …`, `xelab …`:
+  after a failed parse it moves on a character at a time), and runs it
+  though the proof fails. So `elab "x" : command => do …` in an exercise
+  body, a Tutor's rung-3 line, or a stepper's `proof` ran as this user (an
+  `axiom` in a stepper's proof was even accepted with no error, as that
+  proof had no brackets). No list of words can say where that happens, so
+  Lean is asked first: `#lii_commands` (`lean/LeanIntoIt/Commands.lean`,
+  now in HEADER's imports) reads the whole file, given to it as a string,
+  with Lean's own `parseCommand` loop, recovery included, and runs none of
+  it. `check.ts` refuses a body in which a command starts, and a stepper's
+  Lean must parse cleanly (`contentcheck.ts`), before the file itself goes
+  to Lean. A body with only a typo still reaches Lean, with its goals. One
+  more round to Lean per check (the same document, the library loaded). The
+  stepper's proof is also written inside brackets now. The reading is made
+  where the theorem is, after the exercise's own definitions, so an `open`
+  or notation there is in force for it as it is for Lean (the PR's second
+  review: with `open Real`, `rename_i π` hid a quotation's `elab` from a
+  reading made before them), a report that stops short counts as none, and
+  a syntax quotation in a body is refused. The third review: the reading
+  is made at the theorem's own line (a line of the given cannot stand in
+  for it) and must start at a command we wrote, and a source whose reading
+  was clean is not read again (a bounded set in `check.ts`), so a re-check
+  of the same proof costs what it did. A new proof still pays one more
+  round, and Lean's reuse of a proof's earlier steps from one check to the
+  next is lost, since the reading sits between them (not measured). The
+  fourth review: the first-command rule holds for an exercise's reading
+  only (a stepper's program may open with a comment). A clean reading is
+  remembered only while no Lean worker has been opened since (the fifth
+  review: after a crash, a timeout or a restart, perhaps on a rebuilt
+  library, the reading is asked again; `LeanServer.opens`). Not covered: a
+  lesson's Lean snippets, author content checked as before.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-24 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+23 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1279,7 +1312,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-0lv.3.4` | What a specification leaves out (`programs-7-specifications`) | 2 |  |
 | `lii-0lv.3.5` | Sorted, and the same elements (`programs-7-sorted-permutation`) | 2 |  |
 | `lii-0lv.3.6` | Insertion sort, proved (`programs-7-insertion-sort`) | 2 | `.3.5` |
-| `lii-ayu` | Program stepper: an indented command after `proof` reaches Lean as a command (found in PR #102's review) | 1 |  |
 | `lii-0lv.3.14` | Word filter: `<--` is `<-` to Lean, so a `run_tac` after it passes `scratchProblems` and Lean accepts it (found in PR #102's seventh review) | 1 |  |
 | `lii-0lv.3.13` | Word filter: a `/--/` comment hides Lean from `scratchProblems` (found in PR #102's third review) | 2 |  |
 | `lii-0lv.3.7` | Why it stops (`programs-7-termination`) | 2 | `.3.1` |
