@@ -194,7 +194,7 @@ export function commandsOf(diagnostics: Diagnostic[], source: string): LeanComma
   const report = diagnostics.find((d) => d.severity === "info" && d.start.line === from && d.message.startsWith("lii-commands:"));
   if (!report) return null;
   const out: LeanCommand[] = [];
-  for (const entry of report.message.slice("lii-commands:".length).split("\n").filter((e) => e.trim())) {
+  for (const entry of report.message.slice("lii-commands:".length).split("\n").filter((e) => e.trim() && !e.startsWith("bracket "))) {
     const m = /^(\d+):(\d+):(.*):(ok|error)$/.exec(entry.trim());
     if (!m) return null;
     // An exercise's reading starts at the theorem we wrote, at its first character, or it is not the
@@ -203,6 +203,43 @@ export function commandsOf(diagnostics: Diagnostic[], source: string): LeanComma
     out.push({ line: from + Number(m[1]) - 1, character: Number(m[2]), kind: m[3]!, ok: m[4] === "ok" });
   }
   return out;
+}
+
+/** Where Lean closed the bracket the server opens after `by`, and where the theorem ended, as
+ *  `#lii_commands` reported them (in the source asked about), or null when there is no report.
+ *  `close` is null when Lean found no such bracket closed (a parse error inside it). */
+export interface LeanBracket {
+  close: Position | null;
+  end: Position | null;
+  closeEnd: Position | null;
+}
+
+export function bracketOf(diagnostics: Diagnostic[], source: string): LeanBracket | null {
+  const from = commandsFrom(source);
+  const report = diagnostics.find((d) => d.severity === "info" && d.start.line === from && d.message.startsWith("lii-commands:"));
+  const line = report?.message.split("\n").find((l) => l.startsWith("bracket "));
+  const m = line && /^bracket (\S+) (\S+) (\S+)$/.exec(line.trim());
+  if (!m) return null;
+  const at = (t: string): Position | null => {
+    const p = /^(\d+):(\d+)$/.exec(t);
+    return p ? { line: from + Number(p[1]) - 1, character: Number(p[2]) } : null;
+  };
+  return { close: at(m[1]!), end: at(m[2]!), closeEnd: at(m[3]!) };
+}
+
+/**
+ * Whether the body left the brackets the server put it in, by Lean's own parse (lii-2mh): the bracket
+ * closed anywhere but at the server's `)`, or something follows it in the theorem (`where …`,
+ * `<;> …`). A bracket never closed, by a parse error, is not an escape: Lean reports the error.
+ * `ok` is whether the theorem's command parsed.
+ */
+export function leftBrackets(bracket: LeanBracket, ok: boolean, body: string, given = ""): boolean {
+  const closing = { line: toSource({ line: 0, character: 0 }, given).line + Math.max(bodyLines(body).length, 1), character: 2 };
+  const same = (a: Position | null, b: Position | null) => !!a && !!b && a.line === b.line && a.character === b.character;
+  if (bracket.close) return !same(bracket.close, closing) || !same(bracket.end, bracket.closeEnd);
+  // Never closed: nothing can follow it in the theorem (a `where` needs it closed first). A bracket of the
+  // body's own left open takes the server's `)` (`exact (hPQ hP`); Lean reports that error.
+  return ok;
 }
 
 /** The first command Lean would start inside the body's lines: one the body wrote, which Lean would run. */
