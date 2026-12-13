@@ -186,6 +186,8 @@ test("the Tutor's Lean may not evaluate code it writes either: by_elabq, eval%, 
   assert.deepEqual(names("example (A B : Set ℕ) (h : A ⊆ B) : A → B := Set.inclusion h"), []);
   assert.ok(names("example : True := by\n  .trace x\n  trivial").includes("trace"));
   assert.ok(names("example : True := by\n  exact idbg 1; trivial").includes("idbg"));
+  assert.ok(names("theorem t : True := by\n  iterate 0x1.trace s\n  trivial").includes("trace"));
+  assert.ok(names("open ProofWidgets.Jsx in theorem t : True := trivial").includes("ProofWidgets"));
   // What stands alone keeps its Insert button: a class, `open … in` before a theorem, #check_failure.
   assert.equal(insertable("class Foo (α : Type) where\n  x : α"), true);
   assert.equal(insertable("open Real in theorem x : 0 < π := pi_pos"), true);

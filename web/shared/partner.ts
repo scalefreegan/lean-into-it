@@ -66,7 +66,11 @@ const REFUSED: { pattern: RegExp; name: string; why: string }[] = [
   // What evaluates a term the file writes, compiled, or reads a file (lii-nc7's survey).
   ...all(["Qq", "success_if_fail_with_msg", "pi_lower_bound", "pi_upper_bound", "from_lrat", "lrat_proof", "dyadic_interval", "test_extern", "simp_config", "oracle", "preprocessors"], "it evaluates code the file writes"),
   // A name and a `.` before them make a name (`Matrix.trace`); a `.` alone is Lean's focusing dot.
-  ...["trace", "inclusion"].map((w) => ({ pattern: new RegExp(`(^|[^.]|(^|[^A-Za-z0-9_'])\\.)${w}($|[^A-Za-z0-9_'])`), name: w, why: "it evaluates code the file writes" })),
+  // A name (a letter or `_` first, not a number: `iterate 0x2.trace` ran) then a `.`, as in proof.ts.
+  ...["trace", "inclusion"].map((w) => ({ pattern: new RegExp(`(?<!(?<![A-Za-z0-9_'])[A-Za-z_][A-Za-z0-9_']*\\.)${w}($|[^A-Za-z0-9_'])`), name: w, why: "it evaluates code the file writes" })),
+  // Parsers that read raw text, as proof.ts refuses them: where a comment or a string is is then no longer Lean's.
+  { pattern: /html%|jsx%/, name: "html% / jsx%", why: "it reads raw text" },
+  ...all(["ProofWidgets"], "its syntax reads raw text", name),
   ...all(["idbg"], "it opens a listener on this machine"),
   { pattern: /eval%/, name: "eval%", why: "it evaluates code the file writes" },
   ...all(["initialize", "builtin_initialize", "unsafe", "implemented_by", "extern", "native_decide", "bv_decide", "plausible", "slim_check"], "it runs a program"),

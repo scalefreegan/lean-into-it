@@ -1378,7 +1378,8 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `run_`/`by_elab`/`bv_` words now also as the start of a longer name;
   `trace`, `inclusion` and `native` stay names only after a name and a
   `.` (`Matrix.trace`, `Set.inclusion`): a `.` alone is Lean's focusing
-  dot, and `.trace x` ran. Core's `idbg`, which in the server opens a
+  dot, and `.trace x` ran, and a name starts with a letter or `_`
+  (`iterate 0x2.trace` is a number, the dot and `trace`, and ran). Core's `idbg`, which in the server opens a
   listener on this machine and waits, is refused too. And Insert (`insertable`) offers only
   a block that stands alone and passes every scratch rule, the first-column
   one included: tactic lines appended at the end of the learner's file, in
