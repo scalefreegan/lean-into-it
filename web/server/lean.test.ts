@@ -605,10 +605,10 @@ test("a body cannot end the theorem and write commands of its own, nor stop Lean
   // in the body is refused, wherever it is glued (the review's `1elab`, `xelab`), with nothing run.
   for (const body of [
     "exact hPQ hP\nexample : True := trivial",
-    'exact hPQ hP\nelab "lii_x" : command => do IO.println "RAN"\nlii_x',
-    'exact hPQ 1elab "lii_n" : command => do IO.println "RAN"\nlii_n',
-    'xelab "lii_a" : command => do IO.println "RAN"',
-    'exact hPQ hP; xrun_cmd IO.println "RAN"',
+    // String-free, since a string is refused before Lean (lii-0lv.3.14): glued after a number and a name too.
+    "exact hPQ hP\naxiom lii_bad : False",
+    "exact hPQ 1example : True := trivial",
+    "xexample : True := trivial",
   ]) {
     const inside = await checkExercise(leanServer(), good, body);
     assert.equal(inside.solved, false, body);
@@ -616,6 +616,16 @@ test("a body cannot end the theorem and write commands of its own, nor stop Lean
     // A refusal is not remembered as a clean reading: asked again, it is refused again.
     assert.match((await checkExercise(leanServer(), good, body)).refusal ?? "", /as the start of a command/, body);
   }
+  // With a string (an `elab` needs one) the body is refused before Lean is asked.
+  for (const body of ['exact hPQ hP\nelab "lii_x" : command => do IO.println "RAN"\nlii_x', 'exact hPQ 1elab "lii_n" : command => do IO.println "RAN"\nlii_n']) {
+    const refused = await checkExercise(leanServer(), good, body);
+    assert.equal(refused.solved, false, body);
+    assert.ok(refused.refusal, body);
+  }
+  // A refused word glued to a name is refused before Lean is asked at all (lii-0lv.3.14).
+  const glued = await checkExercise(leanServer(), good, 'exact hPQ hP; xrun_cmd IO.println "RAN"');
+  assert.equal(glued.solved, false);
+  assert.match(glued.refusal ?? "", /“run_cmd” runs a program/);
   // The reading is made where the theorem is, after the exercise's own definitions: with `open Real` there,
   // `π` is a token to Lean, and the body below is an error that leads Lean into the quotation's command.
   const given = "open Real";
@@ -638,9 +648,10 @@ test("a body cannot end the theorem and write commands of its own, nor stop Lean
 
 test("a string or a comment does not hide a forbidden tactic", { skip }, async () => {
   const typed = exercise("typed");
+  // Since lii-0lv.3.14 a string is refused in a proof outright, before the forbid list is read.
   for (const body of ['have := "--"; tauto', 'have := "/-"\ntauto\n-- -/']) {
     const reply = await checkExercise(leanServer(), typed, body);
-    assert.deepEqual(reply.forbidden, ["tauto"], body);
+    assert.match(reply.refusal ?? "", /A string is not accepted/, body);
     assert.equal(reply.solved, false, body);
   }
 });

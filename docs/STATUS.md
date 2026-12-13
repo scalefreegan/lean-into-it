@@ -1285,6 +1285,75 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   review: after a crash, a timeout or a restart, perhaps on a rebuilt
   library, the reading is asked again; `LeanServer.opens`). Not covered: a
   lesson's Lean snippets, author content checked as before.
+- Nothing hides in a comment (`lii-0lv.3.14`, `lii-0lv.3.13`): `lex`
+  (`web/shared/proof.ts`) guesses where a comment or a string starts from
+  the character before it, where Lean takes the longest of its tokens, and
+  the word checks read only what it left as code. Lean read code where it
+  saw a comment in `<--` (the arrow `<-`), `/--/` (a doc comment's body
+  starts after `/--`), and, its review found, `<<<--`, `//-`, `\/-`,
+  `⟨'"'`, `!'"'`, `x.r"\"`, `⁻¹'"'` and more: each hid a `run_tac` or
+  `run_cmd` from `escapesIn` (proof bodies) or `scratchProblems` (the
+  Tutor's Lean), and Lean ran each. Decided 2026-12-12: fail closed. Both
+  checks search the whole text, comments included, so a misread comment
+  hides nothing; `lex` is left for brackets, strings and string braces. The
+  cost: a comment that names a refused word (`-- not #eval`) is refused
+  with it, and in the Tutor's Lean prose inside a block comment is
+  indented. Two other comment readers decide nothing Lean runs and are
+  unchanged (`withoutComments` in `contentcheck.ts`, `headerOf` in
+  `lsp.ts`). A second review found an older hole beside it: every word
+  pattern took a digit, `'` or `.` before a word for part of a name, where
+  Lean reads `1run_tac` as `1` then `run_tac` (a body `iterate 1run_tac
+  (IO.FS.writeFile …)` wrote a file and was judged solved). A word now
+  counts after anything but a letter or `_`. The bracket check, which read
+  `lex`'s blanked text, also counts the whole text (a `)` after `<--` is
+  live to Lean), so a `)` in a proof's string is refused. Refusals say
+  that comments count. A third review: a hex number ends in a letter
+  (`0xarun_tac` is `0xa` then `run_tac`; Lean wrote a file), so a word
+  after `0x…` counts too; and a `(` in a literal could pay for a hidden
+  `)`, so a `(` is counted only outside strings and comments while every
+  `)` is (a `-- ` note's own are dropped). Over-refused now: a `)` in a
+  string, and a numbered list in a block comment (`/- 1) … -/`). A fourth
+  review: `0x_arun_tac` (a hex number with `_`) and `→oby_elab` (Mathlib
+  has 126 symbol tokens ending in a letter: `→o`, `⊤_`, `[ZMOD` …) each
+  ran IO from a body. No list of what may stand before a word has held,
+  so a refused word now counts at the end of any name (`hIO`,
+  `alternative :=` are refused; nothing in `content/` was). And `lex`
+  missed `⟨'('` as a character literal, so its `(` paid for a live `)`:
+  the `(` side of the count now blanks every character literal and raw
+  string whatever precedes it. A fifth review: after the Mathlib tokens `]'` and
+  `⁻¹'` Lean reads `"` as a string's start where `lex` saw `'"'`, so a `(`
+  in that string paid for a live `)` (Lean ran an `elab`; `#lii_commands`
+  still refused it). A `(` now counts only where a second, wary reading
+  (no character literals, `--` a comment only after a space) has it as
+  code too. The cost of refusing words at the end of any name falls
+  mostly on the Tutor's Lean: `IsPiSystem`, `stoppedProcess`,
+  `alternative`, `List.take_prefix`, `annotation` are refused there. A
+  sixth review: Lean reads past the character after `/-` unchecked, so
+  `/--/` stays open and `/-/-` nests once, where `lex` scanned from the
+  second character; a body closed the theorem's bracket and appended a
+  `where`, passing `#lii_commands` too, and was solved. `lex` now reads
+  a block comment from its third character (the first commit's fix for
+  `lii-0lv.3.13`, needed after all). A seventh review: after the tokens
+  `//` and `\/`, the `/-` `lex` sees is not Lean's, whose opener may be
+  the next `/-`, inside what a scan from the third character skips
+  (`{x // -/-/ ( -/ …}`), so the wary reading scans from the second; a
+  `(` counts only where both call it code. An eighth review found four more
+  (`⟨'"', " ( "⟩`, `\/---/ (`, `\/-…"-/ ("`, `~r"\"("`): each reading of
+  where a string, character or comment starts is a guess at Lean's
+  tokenizer, and eight reviews each found it wrong. So the bracket check
+  stopped guessing: a proof body may not hold a string, a `/- -/`
+  comment or `'('`, except in a note (a `--` at a line's start or after
+  a space, which with no string or block comment before it is a comment
+  to Lean); a `(` after any `--` on its line is not counted, every `)`
+  is. None of the 962 solutions, gap proofs and options in `content/`
+  uses one. `lii-2mh` (a Lean-side check) remains the sound fix. A ninth
+  review: `html%{…}` (core), `jsx%{…}` and the scoped `<b>…</b>` of
+  ProofWidgets read raw text, where `(` and `--` are characters; they
+  are refused (`html%`, `jsx%`, `ProofWidgets`), and a note starts only
+  after a space (a tab is an error to Lean), not JavaScript's `\s`. A
+  tenth review: the forbid list (`forbiddenIn`) still skipped what `lex`
+  took for a comment, so `first | rw [<--a] | omega` used a forbidden
+  `omega` and was solved; it now skips only the notes (`withoutNotes`).
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
@@ -1307,13 +1376,13 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
+| `lii-2mh` | A Lean-side check that the proof body stays inside its brackets (a body that closed them appended a `where` and was solved; found in PR #104's sixth review) | 1 |  |
+| `lii-nc7` | Word filters: commands that run code with no refused word; a block the learner Inserts skips the first-column rule (found in PR #104's second review) | 1 |  |
 | `lii-0lv.3.2` | Decide how Level 7 proves a loop in the pinned Lean | 2 |  |
 | `lii-0lv.3.3` | Program stepper: a loop with its state and invariant | 2 | `.3.2` |
 | `lii-0lv.3.4` | What a specification leaves out (`programs-7-specifications`) | 2 |  |
 | `lii-0lv.3.5` | Sorted, and the same elements (`programs-7-sorted-permutation`) | 2 |  |
 | `lii-0lv.3.6` | Insertion sort, proved (`programs-7-insertion-sort`) | 2 | `.3.5` |
-| `lii-0lv.3.14` | Word filter: `<--` is `<-` to Lean, so a `run_tac` after it passes `scratchProblems` and Lean accepts it (found in PR #102's seventh review) | 1 |  |
-| `lii-0lv.3.13` | Word filter: a `/--/` comment hides Lean from `scratchProblems` (found in PR #102's third review) | 2 |  |
 | `lii-0lv.3.7` | Why it stops (`programs-7-termination`) | 2 | `.3.1` |
 | `lii-0lv.3.8` | Binary search (`programs-7-binary-search`) | 2 | `.3.1`, `.3.7` |
 | `lii-0lv.3.9` | Trees and structural induction (`programs-7-trees`) | 2 |  |

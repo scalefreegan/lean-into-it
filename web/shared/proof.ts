@@ -251,8 +251,11 @@ const CHAR_LITERAL = /^'(\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)|[^\\'\n])'/;
  * character literals blanked as well (`bare`). Same length and line breaks
  * as the body. Lean's own rules: `--` to the end of the line, `/- -/`
  * nesting, `"…"` with backslash escapes, raw strings `r"…"` and `r#"…"#`.
- * Where this and Lean could disagree it errs toward seeing more code, never
- * less: the worst a disagreement does is refuse a proof. The one place it
+ * This is a guess from the character before each `--`, `/-`, `"` and `'`,
+ * where Lean takes the longest of its tokens (`<-`, `//`, `⁻¹'` …), so the
+ * two can disagree, and a disagreement can hide live code as a comment:
+ * nothing that keeps Lean from running a program reads `code` alone
+ * (`escapesIn` and `scratchProblems` search the whole text). The one place it
  * cannot know is a string Lean reads as interpolated (after `s!`, `m!`,
  * `throwError` …), where `{…}` is code with strings of its own: so
  * `braceInString` says where a `{` stands inside a string, and `escapesIn`
@@ -284,7 +287,9 @@ export function lex(body: string): { code: string; bare: string; openComment: nu
       i = j;
     } else if (c === "/" && next === "-") {
       let depth = 1;
-      let j = i + 2;
+      // Lean reads past the character after `/-` without looking at it (`whitespace`, Lean/Parser/Basic.lean;
+      // for `/--` and `/-!` it is the doc comment's own): `/--/` stays open, `/-/-` nests once (lii-0lv.3.13).
+      let j = Math.min(i + 3, text.length);
       while (j < text.length && depth > 0) {
         const two = text.slice(j, j + 2);
         if (two === "/-") depth++;
@@ -322,18 +327,25 @@ export function lex(body: string): { code: string; bare: string; openComment: nu
   return { code: code.join(""), bare: bare.join(""), openComment, openString, braceInString };
 }
 
-/** Ways a tactic block can run a program or change Lean's settings instead of proving. */
+/** Ways a tactic block can run a program or change Lean's settings instead of proving. A word
+ *  counts wherever it ends, even at the end of a longer name: what Lean reads before it decides
+ *  whether it is one (`1run_tac`, `0x_arun_tac` and `→oby_elab` are a number or a token, then
+ *  `run_tac`), and no list of those has held (lii-0lv.3.14's reviews). */
 const ESCAPES: { pattern: RegExp; name: string }[] = [
   ...["run_tac", "run_cmd", "run_elab", "run_meta", "by_elab", "set_option", "native_decide", "unsafe"].map((word) => ({
-    pattern: new RegExp(`(^|[^A-Za-z0-9_.'])${word}($|[^A-Za-z0-9_'])`),
+    pattern: new RegExp(`()${word}($|[^A-Za-z0-9_'])`),
     name: word,
   })),
   { pattern: /\+native($|[^A-Za-z0-9_'])/, name: "+native" },
   // A syntax quotation: no proof needs one, and it is where a command can hide from a reading of the file.
   { pattern: /`\(/, name: "`(" },
+  // Parsers that read raw text, where `(`, `)` and `--` are characters, not tokens (ninth review of
+  // lii-0lv.3.14): core's `html%{…}`, ProofWidgets' `jsx%{…}` and its scoped `<b>…</b>`.
+  { pattern: /html%|jsx%/, name: "html% / jsx%" },
+  { pattern: /ProofWidgets($|[^A-Za-z0-9_'])/, name: "ProofWidgets" },
   // Lean's own programming interface (Lean.addDecl, open Lean in …).
-  { pattern: /(^|[^A-Za-z0-9_'])Lean($|[^A-Za-z0-9_'])/, name: "Lean" },
-  { pattern: new RegExp(`(^|[^A-Za-z0-9_'])${THEOREM}($|[^A-Za-z0-9_'])`), name: THEOREM },
+  { pattern: /()Lean($|[^A-Za-z0-9_'])/, name: "Lean" },
+  { pattern: new RegExp(`()${THEOREM}($|[^A-Za-z0-9_'])`), name: THEOREM },
 ];
 /** `#exit`, `#eval`, `#print` …: commands, which have no place in a proof. Not `#[1, 2]`. */
 const HASH_COMMAND = /#[A-Za-z_]+/;
@@ -355,8 +367,12 @@ export interface Escape {
  */
 export function escapesIn(body: string): Escape[] {
   const text = bodyLines(body).join("\n");
-  const { code, bare, braceInString } = lex(text);
-  const found = escapesOf(code, bare);
+  const { braceInString } = lex(text);
+  // The words are searched in the whole text, comments included: this reading of where a comment
+  // or a string starts is a guess from the character before it, where Lean takes the longest of
+  // its tokens, and a comment misread here would hide live code (lii-0lv.3.14). A comment that
+  // names a refused word is refused with it.
+  const found = escapesOf(text);
   // A `{` in a string may be the start of code inside an interpolated
   // string, which this reading would take for text. Nothing in a proof
   // needs one; `\{` is a brace and is fine.
@@ -365,14 +381,28 @@ export function escapesIn(body: string): Escape[] {
     found.push({ name: "{", line, message: "A “{” inside a string is not accepted in an exercise: Lean can read what follows it as code. Write \\{ for the character itself." });
   }
   // The option spelling of native evaluation, which may run over two lines.
-  const native = /(^|[^A-Za-z0-9_'])native\s*:=/.exec(code);
+  const native = /()native\s*:=/.exec(text);
   if (native && !found.some((f) => f.name === "native :=")) {
-    found.push({ name: "native :=", line: code.slice(0, native.index + native[1].length).split("\n").length - 1, message: "“native :=” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise. The Playground will run it." });
+    found.push({ name: "native :=", line: text.slice(0, native.index + native[1].length).split("\n").length - 1, message: "“native :=” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise. The Playground will run it." });
   }
   return found.sort((x, y) => x.line - y.line);
 }
 
-function escapesOf(code: string, bare: string): Escape[] {
+/** A proof body with its notes blanked: from a `--` at a line's start or after a space to the line's
+ *  end. With no string or block comment in the body (escapesIn refuses them), Lean reads exactly
+ *  these as comments; any other `--` (`<--` is the arrow `<-` then `-`) is left in. Same length. */
+export function withoutNotes(body: string): string {
+  return body
+    .split("\n")
+    .map((l) => {
+      // Lean's whitespace in a line is a space (a tab is an error to it); JavaScript's \s is wider.
+      const m = /(^|[ \t])--/.exec(l);
+      return m ? l.slice(0, m.index + m[1].length) + " ".repeat(l.length - m.index - m[1].length) : l;
+    })
+    .join("\n");
+}
+
+function escapesOf(code: string): Escape[] {
   const found: Escape[] = [];
   const codeLines = code.split("\n");
   for (const [line, text] of codeLines.entries()) {
@@ -381,20 +411,43 @@ function escapesOf(code: string, bare: string): Escape[] {
       const message =
         name === "`("
           ? "“`(” starts a syntax quotation, which no proof needs, so it is not accepted in an exercise."
+          : name === "html% / jsx%" || name === "ProofWidgets"
+          ? `“${name}” reads raw text, where a bracket or “--” is not what it looks like, so it is not accepted in an exercise.`
           : name === THEOREM
           ? `“${THEOREM}” is the name this exercise is checked under; a proof cannot use it.`
-          : `“${name}” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise. The Playground will run it.`;
+          : `“${name}” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise, in a comment either. The Playground will run it.`;
       found.push({ name, line, message });
     }
     const hash = HASH_COMMAND.exec(text);
-    if (hash) found.push({ name: hash[0], line, message: `“${hash[0]}” is a command, not a proof step, so it is not accepted in an exercise. The Playground will run it.` });
+    if (hash) found.push({ name: hash[0], line, message: `“${hash[0]}” is a command, not a proof step, so it is not accepted in an exercise, in a comment either. The Playground will run it.` });
     if (/[«»]/.test(text)) found.push({ name: "«»", line, message: "Names written in « » are not accepted in an exercise." });
   }
+  // The brackets. Where Lean reads a `(` as dead (in a string, a character literal or a comment) is a
+  // guess here, and eight reviews of lii-0lv.3.14 each found the guess wrong somewhere, with a body
+  // that closed the proof's bracket. So what could make a `(` dead is refused instead: a string, a
+  // block comment and `'('` are not accepted in a proof body, except in a note, a `--` at a line's
+  // start or after a space, which with no string or block comment before it is a comment to Lean.
+  const notes = withoutNotes(code);
+  const lineOf = (k: number) => notes.slice(0, k).split("\n").length - 1;
+  for (const [pattern, name, message] of [
+    [/"/, '"', "A string is not accepted in an exercise's proof: where it ends decides what Lean reads as code. Put words in a note, after “-- ”."],
+    [/\/-/, "/-", "A “/- … -/” comment is not accepted in an exercise's proof. Write a note after “-- ” instead."],
+    [/'\('/, "'('", "The character “'('” is not accepted in an exercise's proof."],
+  ] as const) {
+    const m = pattern.exec(notes);
+    if (m) found.push({ name, line: lineOf(m.index), message });
+  }
+  // A `(` after any `--` on its line may be in a comment, so it is not counted; every `)` is.
   let depth = 0;
   let line = 0;
-  for (const c of bare) {
-    if (c === "\n") line++;
-    else if (c === "(") depth++;
+  let afterDashes = false;
+  for (let k = 0; k < notes.length; k++) {
+    const c = notes[k];
+    if (c === "\n") {
+      line++;
+      afterDashes = false;
+    } else if (c === "-" && notes[k + 1] === "-") afterDashes = true;
+    else if (c === "(" && !afterDashes) depth++;
     else if (c === ")" && --depth < 0) {
       found.push({ name: ")", line, message: "This line closes a bracket that was never opened." });
       break;
@@ -636,9 +689,11 @@ export function forbiddenIn(body: string, forbidden: string[]): string[] {
   const named = forbidden.filter((w) => !w.startsWith("+") && !isPattern(w));
   // A list that forbids anything, a pattern alone included, forbids `try?`, which would run what is forbidden.
   if (!forbidden.some((w) => !w.startsWith("+"))) return [];
-  // A body with a `{` in a string is refused by escapesIn, so one reading is enough here.
+  // Only the notes are skipped (`withoutNotes`), not what `lex` takes for a comment: Lean reads `<--` as
+  // `<-` then `-`, and a forbidden tactic after it ran (tenth review of lii-0lv.3.14). A body with a
+  // string or a block comment is refused by escapesIn before this is read.
   // `_root_.Not.imp` is `Not.imp` named from the top: the prefix is not part of the name.
-  const code = lex(body).code.replace(/_root_\./g, "       ");
+  const code = withoutNotes(bodyLines(body).join("\n")).replace(/_root_\./g, "       ");
   const found = new Set<string>();
   for (const word of named.includes(SEARCHES_EVERYTHING) ? named : [...named, SEARCHES_EVERYTHING]) {
     for (const m of code.matchAll(forbidPattern(word))) {

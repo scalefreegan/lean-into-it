@@ -317,10 +317,16 @@ test("every program stepper in the registry is what Lean computes and proves; a 
   // A proof that leaves its work to sorry is refused too.
   // lii-ayu: a command in the proof, which Lean would start after a parse error and run. The stepper's Lean is
   // read as a string first and must parse cleanly, so it never reaches the real check.
-  for (const tail of ["\n  axiom lii_bad : False", '\n  1elab "lii_n" : command => do IO.println "RAN"', '\n  xelab "lii_a" : command => do IO.println "RAN"']) {
+  // A tail with no string reaches Lean's reading; one with a string is refused before Lean is asked (lii-0lv.3.14).
+  for (const [tail, why] of [
+    ["\n  axiom lii_bad : False", /cleanly, so the stepper's Lean was not run/],
+    ["\n  1example : True := trivial", /cleanly, so the stepper's Lean was not run/],
+    ["\n  xexample : True := trivial", /cleanly, so the stepper's Lean was not run/],
+    ['\n  1elab "lii_n" : command => do IO.println "RAN"', /“"” is a way to step outside a proof/],
+  ] as const) {
     const hidden = await checkStepper(lean(), { ...withProof, proof: String(withProof.proof) + tail });
     assert.equal(hidden.length, 1, hidden.join("\n"));
-    assert.match(hidden[0]!, /cleanly, so the stepper's Lean was not run/);
+    assert.match(hidden[0]!, why, tail);
   }
   // A program may open with a comment: Lean's reading then starts below it, and that is fine.
   assert.deepEqual(await checkStepper(lean(), { program: "-- the length of a list\ndef len : List ℕ → ℕ\n  | [] => 0\n  | _ :: xs => len xs + 1\n", call: "len [5, 7]" }), []);

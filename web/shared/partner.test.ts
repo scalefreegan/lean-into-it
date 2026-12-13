@@ -11,7 +11,7 @@ test("what a proof partner needs is let through", () => {
     "#check Nat.add_zero\n#print Nat.add_zero\n#reduce 2 + 2\n#synth Add ℕ",
     "def double (n : ℕ) : ℕ := 2 * n\nexample : double 3 = 6 := by decide",
     "example : #[1, 2].size = 2 := by rfl",
-    "-- #eval would run a program; IO too\nexample : True := trivial",
+    "-- a value is worked out with #reduce\nexample : True := trivial",
     "open Nat in\nexample (n : ℕ) : n ≤ n.succ := by omega",
   ])
     assert.deepEqual(scratchProblems(lean), [], lean);
@@ -138,4 +138,33 @@ test("each block gets Lean's verdict under it, in Lean's name and not the Tutor'
   assert.equal(verdictLine({ kind: "refused", error: "Unknown constant `Nat.no_such*`\nmore" }), "*Lean: a sketch, not accepted as written (Unknown constant Nat.no_such×).*");
   assert.match(verdictLine({ kind: "not-run", why: "“#eval” is not run for the Tutor: x" }), /not checked \(“#eval” is not run/);
   assert.match(verdictLine({ kind: "unasked", why: "Lean took too long" }), /could not be asked \(Lean took too long\)/);
+});
+
+test("nothing hides in a comment: the whole text is searched, so a comment misread as Lean's is no hiding place", () => {
+  // lii-0lv.3.14 and its review: each of these hid a run_cmd from a reading of where comments are; Lean ran every one.
+  for (const lean of [
+    'instance : Neg (Id Int) := ⟨fun x => x⟩\ndef g : Id Int := do\n  let x <-- (by (run_tac (IO.println "HIDDEN" : IO Unit)); exact (0 : Int))\n  return x',
+    '/--/\n-- -/ run_cmd IO.println "X"\ntheorem t : True := trivial',
+    'def a := 1 <<<-- "\ndef b := "/-"\nrun_cmd IO.println "S3"\n-- -/',
+    'def S := {x : Int //-1 = x}\nrun_cmd IO.println "S2"\n-- -/',
+    "def c : Char × String := ⟨'\"', \"/-\"⟩\nrun_cmd IO.println \"S1\"\n-- -/",
+    'def e := x.r"\\"/-"\nrun_cmd IO.println "S6"\n-- -/',
+  ])
+    assert.ok(names(lean).includes("run_cmd") || names(lean).includes("run_tac"), lean);
+  // What still passes: comments at the start of a line or after code, a doc comment, `rw [<- h]`.
+  assert.deepEqual(names("-- a comment\ntheorem t (a b : ℕ) (h : a = b) : b = a := by\n  rw [<- h] -- back\n  /- note -/\n/-- doc -/\ntheorem u : True := trivial\n/-! module doc -/"), []);
+  // The cost: a comment that names a refused word is refused, and so is prose in the first column of a block comment.
+  assert.deepEqual(names("theorem t : True := by\n  trivial -- no run_cmd here"), ["run_cmd"]);
+  assert.deepEqual(names("/-\nnotes\n-/\ntheorem t : True := trivial"), ["notes"]);
+});
+
+test("a refused word glued to a number is refused: Lean reads `1run_cmd` as `1` then `run_cmd`", () => {
+  assert.ok(names("example : True := trivial\n1run_cmd pure ()").includes("run_cmd"));
+  assert.ok(names("example : True := by\n  iterate 0xarun_tac do println! \"ran\"\n  trivial").includes("run_tac"));
+});
+
+test("a refused name counts at the end of any longer name: `→oby_elab` is the token `→o` then `by_elab`", () => {
+  assert.ok(names("example : True := by\n  iterate 0x_arun_tac do println! \"ran\"\n  trivial").includes("run_tac"));
+  assert.ok(names("example : True := by\n  have := Nat →oby_elab pure x\n  trivial").includes("by_elab"));
+  assert.ok(names("def f := x ≃oIO.FS.readFile").includes("IO"));
 });
