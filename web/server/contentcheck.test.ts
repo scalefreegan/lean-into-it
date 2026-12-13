@@ -12,6 +12,7 @@ import { checkSnippets, checkStepper, checkWithLean, classify, coverage, spokenC
 import { LeanServer, leanProblem } from "./lean/lsp.ts";
 import { loadContent } from "./loader.ts";
 import { WIDGETS } from "../shared/registry.ts";
+import { stepperLean } from "../shared/stepper.ts";
 
 // `npm run check:content`: what it reads out of a lesson, and that the real
 // Lean refuses what is wrong. The lessons here are fixtures in a temporary
@@ -303,6 +304,23 @@ test("Lean accepts a sound lesson: its solutions, its wrong option, its snippets
   assert.deepEqual(pass.problems, []);
   assert.deepEqual(pass.counts, { lessons: 1, solutions: 2, options: 1, snippets: 2, signatures: 1, fragments: 2, famous: 0, steppers: 0 });
   assert.deepEqual(seen, ["good:0:2:2:1"]);
+});
+
+test("a loop in the stepper is what Lean computes: its value, every state as the same loop over the first k elements, the fold, the invariant (lii-0lv.3.3)", { skip }, async () => {
+  const loop = WIDGETS["program-stepper"].examples.find((e) => /Id\.run do/.test(String(e.program)))!;
+  assert.deepEqual(await checkStepper(lean(), loop), []);
+  // An invariant that fails after some passes: drawn failing there, and Lean agrees it is false there.
+  assert.deepEqual(await checkStepper(lean(), { ...loop, invariant: "(n k s : ℕ) : 2 * s = k * k" }), []);
+  // An if in the body, over a list argument; two variables, the state a pair.
+  const runMax = "def runMax (xs : List ℕ) : ℕ := Id.run do\n  let mut m := 0\n  for x in xs do\n    if x > m then m := x\n  return m";
+  assert.deepEqual(await checkStepper(lean(), { program: runMax, call: "runMax [3, 1, 4, 1, 5]", invariant: "(xs : List ℕ) (k m : ℕ) : m ≤ 5" }), []);
+  const fib = "def fib (n : ℕ) : ℕ := Id.run do\n  let mut a := 0\n  let mut b := 1\n  for _i in List.range n do\n    b := a + b\n    a := b - a\n  return a";
+  assert.deepEqual(await checkStepper(lean(), { program: fib, call: "fib 6", invariant: "(n k a b : ℕ) : a ≤ b" }), []);
+  // A wrong value is refused by Lean: the loop's state at a pass stated otherwise than Lean computes it.
+  const src = stepperLean(loop) as string;
+  assert.ok(src.includes("example : lii_loop_sumTo 5 3 = 3 := rfl"));
+  const wrongState = await lean().check("exercise", `import Mathlib\n${src.replace("example : lii_loop_sumTo 5 3 = 3 := rfl", "example : lii_loop_sumTo 5 3 = 4 := rfl")}`);
+  assert.ok(wrongState.diagnostics.some((d) => d.severity === "error"), "Lean should refuse a wrong state");
 });
 
 test("every program stepper in the registry is what Lean computes and proves; a wrong proof, or a program Lean cannot type, is refused", { skip }, async () => {

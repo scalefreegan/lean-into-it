@@ -494,15 +494,16 @@ caption: "A step that holds everywhere but from 2 to 3: the chain stops at 2."
 
 ### `program-stepper`
 
-A small Lean program run one step at a time. Each call of the function is a node of a tree, drawn as it is entered and given its result when it returns: its arguments, the case of the definition it matched, and what it has become so far. With `property`, a statement about the function checked at every call; with `proof`, the induction proving it beside the tree, its case lit for the call selected: a base case is a leaf, a step case is a node whose induction hypothesis is the property at the call below it. Lean has computed every value shown and accepted the proof (check:content). Runs `def`s by cases on ℕ, Bool, lists and simple inductive types, up to 40 calls; a `def` by one body may also recurse on something that shrinks (`termination_by`, with `decreasing_by`), and each of its calls then shows that measure's value going down.
+A small Lean program run one step at a time. Each call of the function is a node of a tree, drawn as it is entered and given its result when it returns: its arguments, the case of the definition it matched, and what it has become so far. With `property`, a statement about the function checked at every call; with `proof`, the induction proving it beside the tree, its case lit for the call selected: a base case is a leaf, a step case is a node whose induction hypothesis is the property at the call below it. Lean has computed every value shown and accepted the proof (check:content). Runs `def`s by cases on ℕ, Bool, lists and simple inductive types, up to 40 calls; a `def` by one body may also recurse on something that shrinks (`termination_by`, with `decreasing_by`), and each of its calls then shows that measure's value going down. A `def` written as a loop (`:= Id.run do`, its `let mut` state, one `for x in … do`, a `return`) is stepped one pass at a time, the state before and after each pass shown; with `invariant`, a statement about the state after k passes is checked at every state. Lean has run the same loop over the list's first k elements and agreed on every state, and on the invariant at each (check:content).
 
 | Parameter | Value | |
 |---|---|---|
-| `program` (required) | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | The Lean definitions: `def`s by cases (`\| [] => 0`) or by one body (`:= …`), and `inductive` types. A `def` by one body may end with `termination_by` (what shrinks, in its arguments' names) and `decreasing_by` (the tactics proving it does, from a few: `omega`, `all_goals omega`, `simp_wf`, `decreasing_tactic`); its body may use `let x := …` and `if h : … then … else …`. No `theorem` or `lemma` here (write the proof with `proof`). |
+| `program` (required) | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | The Lean definitions: `def`s by cases (`\| [] => 0`) or by one body (`:= …`), and `inductive` types. A `def` by one body may end with `termination_by` (what shrinks, in its arguments' names) and `decreasing_by` (the tactics proving it does, from a few: `omega`, `all_goals omega`, `simp_wf`, `decreasing_tactic`); its body may use `let x := …` and `if h : … then … else …`. Or a loop, `def f (n : ℕ) : ℕ := Id.run do`, then indented: one or more `let mut x := …`, one `for i in <list> do` (a list argument, or `List.range n`) with its body indented under it, one change to a line (`x := …`, or `if … then x := … else y := …` on one line), then `return …`; no `while`, `break`, `return` inside the loop, or nested loop. No `theorem` or `lemma` here (write the proof with `proof`). |
 | `call` (required) | one line of text | What to run, a function of the program applied to its arguments: `app [1, 2] [3]`, `mirror (.node .leaf 1 .leaf)`. |
 | `follow` | a list of text: `[a, b]` | The functions whose calls are drawn, as `[rev, app]`. Default: the one `call` calls. |
 | `property` | one line of text | A statement checked at each call of the function called (with `follow`, the first one it names), its variables that call's arguments in order, written as an exercise's statement is: `(xs ys : List ℕ) : len (app xs ys) = len xs + len ys`. It may fail at some calls, which are marked. |
-| `proof` | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | A proof of `property` by `induction x with`, one `\| case … =>` per line, shown beside the tree. Lean must accept it. |
+| `proof` | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | A proof of `property` by `induction x with`, one `\| case … =>` per line, shown beside the tree. Lean must accept it. Not with a loop: prove a loop's invariant in an exercise. |
+| `invariant` | one line of text | For a loop: a statement about its state after k passes, checked before the first pass and after every pass, and marked where it fails. Its variables, in order, are the function's arguments, then the passes done (k), then the loop's `let mut` variables: `(n k s : ℕ) : 2 * s = k * (k - 1)`. Its own parameter, not `property`, because its variables are not the function's arguments alone. |
 | `caption` | one line of text | One line shown under the stepper. |
 
 ````
@@ -627,6 +628,21 @@ program: |
   decreasing_by all_goals omega
 call: "search [1, 3, 5, 7, 9, 11, 13, 15] 11 0 8"
 caption: "Not a list's tail this time: hi − lo shrinks at every call, so the search stops. Each call shows it."
+```
+````
+
+````
+```widget
+type: program-stepper
+program: |
+  def sumTo (n : ℕ) : ℕ := Id.run do
+    let mut s := 0
+    for i in List.range n do
+      s := s + i
+    return s
+call: sumTo 5
+invariant: "(n k s : ℕ) : 2 * s = k * (k - 1)"
+caption: "A loop, one pass at a time: the invariant holds before the first pass, each pass keeps it, and after all five it says 2 · 10 = 5 · 4."
 ```
 ````
 

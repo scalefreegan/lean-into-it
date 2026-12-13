@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { WIDGETS } from "./registry.ts";
-import { AXIOM_CHECK, becomes, callText, frameAt, holdsAt, parseExpr, parseProgram, proofCaseAt, readInduction, readStepper, showExpr, showValue, stepperLean, trace, type Stepper, type Trace } from "./stepper.ts";
+import { AXIOM_CHECK, becomes, callText, frameAt, holdsAt, invariantAt, parseExpr, parseProgram, proofCaseAt, readInduction, readStepper, showExpr, showValue, stateAt, stepperLean, trace as traceAny, type CallNode, type Stepper, type Trace } from "./stepper.ts";
 
 // The program stepper's evaluator. That what it shows is what Lean computes
 // is checked against the real Lean in web/server/contentcheck.test.ts; here,
@@ -9,13 +9,16 @@ import { AXIOM_CHECK, becomes, callText, frameAt, holdsAt, parseExpr, parseProgr
 
 const [lenEx, appEx, revEx, accEx, treeEx, searchEx] = WIDGETS["program-stepper"].examples;
 
-const read = (params: Record<string, unknown>): Stepper => {
+/** A trace of calls only (no loop in it): what every test here but the loop's reads. */
+type CallTrace = Omit<Trace, "nodes"> & { nodes: CallNode[] };
+const read = (params: Record<string, unknown>): Omit<Stepper, "trace"> & { trace: CallTrace } => {
   const s = readStepper(params);
   if (typeof s === "string") throw new Error(s);
-  return s;
+  return s as Omit<Stepper, "trace"> & { trace: CallTrace };
 };
+const trace = (...args: Parameters<typeof traceAny>): CallTrace => traceAny(...args) as CallTrace;
 /** Each call, indented under the call it is in, with its result. */
-const tree = (t: Trace): string[] => {
+const tree = (t: CallTrace): string[] => {
   const depth = (id: number): number => (t.nodes[id]!.parent === null ? 0 : 1 + depth(t.nodes[id]!.parent!));
   return t.nodes.map((n) => `${"  ".repeat(depth(n.id))}${callText(n)} = ${showValue(n.result!)}`);
 };
@@ -91,7 +94,7 @@ test("the property at every call, with both sides' values, true or false", () =>
 
 test("the proof's cases beside the tree: [] is nil and a leaf, x :: xs is cons and its ih the call below; a tree's node has one per subtree", () => {
   const s = read(appEx!);
-  const at = (st: Stepper, id: number) => {
+  const at = (st: ReturnType<typeof read>, id: number) => {
     const c = proofCaseAt(st.trace, st.induction!, st.trace.nodes[id]!)!;
     return `${c.case.name}@${c.case.line} ${c.hypotheses.map((h) => `${h.name}→${h.node === null ? "none" : callText(st.trace.nodes[h.node]!)}`).join(" ")}`.trim();
   };
@@ -347,4 +350,92 @@ test("the Lean behind a termination_by program: values by rfl or else decide +ke
   assert.ok(!/native_decide/.test(lean), lean);
   // A structural program keeps rfl.
   assert.match(stepperLean(lenEx!) as string, /len \[5, 7, 9\] = 3 := rfl/);
+});
+
+// ---------------------------------------------------------------- loops (lii-0lv.3.3)
+
+const loopEx = WIDGETS["program-stepper"].examples.at(-1)!;
+const runMax = "def runMax (xs : List ℕ) : ℕ := Id.run do\n  let mut m := 0\n  for x in xs do\n    if x > m then m := x\n  return m";
+const fib = "def fib (n : ℕ) : ℕ := Id.run do\n  let mut a := 0\n  let mut b := 1\n  for _i in List.range n do\n    b := a + b\n    a := b - a\n  return a";
+
+test("a loop, one pass at a time: the sum loop's passes, its state after each, and the invariant at every state", () => {
+  const s = readStepper(loopEx);
+  if (typeof s === "string") throw new Error(s);
+  const t = s.trace;
+  assert.equal(t.value, 10);
+  assert.ok(s.loop && s.invariant);
+  // A step before the loop, one per pass, one for the return.
+  assert.deepEqual(
+    t.steps.map((st) => {
+      const n = t.nodes[st.node]!;
+      return n.kind === "pass" ? `pass ${n.k}: i = ${showValue(n.x)}, s ${showValue(n.before[0]!)} → ${showValue(n.after[0]!)}` : `${st.at} ${callText(n)}`;
+    }),
+    ["enter sumTo 5", "pass 1: i = 0, s 0 → 0", "pass 2: i = 1, s 0 → 1", "pass 3: i = 2, s 1 → 3", "pass 4: i = 3, s 3 → 6", "pass 5: i = 4, s 6 → 10", "exit sumTo 5"],
+  );
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((k) => showValue(stateAt(t, s.loop!, k)[0]!)), ["0", "0", "1", "3", "6", "10"]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((k) => invariantAt(t, s.invariant!, s.loop!, k)), [0, 0, 1, 3, 6, 10].map((v, k) => ({ holds: true, sides: `2 * ${v} = ${k} * (${k} - 1)` })));
+  // Stepping back and forth is walking the same steps: the frame at each is the node of that step.
+  assert.equal(frameAt(t, 3).current, t.nodes.findIndex((n) => n.kind === "pass" && n.k === 3));
+  assert.equal(frameAt(t, 6).at, "exit");
+  // An invariant that fails is marked where it fails, and written to Lean negated there.
+  const wrong = readStepper({ ...loopEx, invariant: "(n k s : ℕ) : 2 * s = k * k" });
+  if (typeof wrong === "string") throw new Error(wrong);
+  assert.deepEqual([0, 1, 2].map((k) => invariantAt(wrong.trace, wrong.invariant!, wrong.loop!, k).holds), [true, false, false]);
+  assert.match(stepperLean({ ...loopEx, invariant: "(n k s : ℕ) : 2 * s = k * k" }) as string, /^example : ¬ lii_invariant 5 1 0 := by decide$/m);
+});
+
+test("the Lean behind a loop: the program, its value, the same loop over the first k elements at every state, the fold, and the invariant", () => {
+  const lean = stepperLean(loopEx) as string;
+  assert.match(lean, /^example : sumTo 5 = 10 := rfl$/m);
+  assert.match(lean, /^def lii_loop_sumTo \(n : ℕ\) \(lii_k : ℕ\) := Id\.run do\n  let mut s := 0\n  for i in List\.take lii_k \(List\.range n\) do\n    s := s \+ i\n  return s$/m);
+  for (const [k, v] of [0, 0, 1, 3, 6, 10].entries()) {
+    assert.ok(lean.includes(`example : lii_loop_sumTo 5 ${k} = ${v} := rfl`), `state ${k}`);
+    assert.ok(lean.includes(`example : (fun (n : ℕ) => List.foldl (fun s i => s + i) 0 (List.take ${k} (List.range n))) 5 = ${v} := rfl`), `fold ${k}`);
+    assert.ok(lean.includes(`example : lii_invariant 5 ${k} ${v} := by decide`), `invariant ${k}`);
+  }
+  // Two variables: the state is a pair; an if-then in the body, and its fold.
+  const two = stepperLean({ program: fib, call: "fib 4" }) as string;
+  assert.match(two, /^example : lii_loop_fib 4 4 = \(3, 5\) := rfl$/m);
+  assert.match(two, /^  return \(a, b\)$/m);
+  assert.doesNotMatch(two, /List\.foldl/);
+  const max = stepperLean({ program: runMax, call: "runMax [3, 1, 4]" }) as string;
+  assert.match(max, /^    if x > m then m := x$/m);
+  assert.match(max, /List\.foldl \(fun m x => if x > m then x else m\) 0 \(List\.take 3 xs\)\) \[3, 1, 4\] = 4 := rfl$/m);
+});
+
+test("what a loop may not be: the stepper refuses, with a reason, every loop form outside its small subset", () => {
+  const def = "def f (n : ℕ) : ℕ := Id.run do\n";
+  const refused: [string, RegExp][] = [
+    [`${def}  let mut s := 0\n  while s < n do\n    s := s + 1\n  return s`, /`while` is one of Lean's keywords, which the stepper does not run/],
+    [`${def}  let mut s := 0\n  for i in List.range n do\n    if i = 3 then break\n  return s`, /`break` is one of Lean's keywords/],
+    [`${def}  let mut s := 0\n  for i in List.range n do\n    return s\n  return s`, /cannot read `return s` in the loop: .*no `while`, `break`, `return` or nested loop/],
+    [`${def}  let mut s := 0\n  for i in List.range n do\n    for j in List.range i do\n      s := s + j\n  return s`, /cannot read `for j in List.range i do` in the loop/],
+    [`${def}  for i in List.range n do\n    s := i\n  return 0`, /starts with its state/],
+    [`${def}  let mut s := 0\n  for i in List.range n do\n    n := s\n  return s`, /`n` is not one of the loop's `let mut` variables/],
+    [`${def}  let mut s := 0\n  for i in List.range n do\n    s := s + i\n  for i in List.range n do\n    s := s + i\n  return s`, /cannot read `for i in List.range n do`: after its loop/],
+    [`${def}  let mut s := 0\n  for i in List.range n do\n    s := s + i\n  return s\n  s := 1`, /nothing comes after `return`, and `s := 1` does/],
+    [`${def}  let mut s := 0\n  for i in List.range n do\n    s := s + i\n  return s\ntermination_by n`, /does not take `termination_by`/],
+    [`${def}  let mut s := 0\n  for i in n do\n    s := s + i\n  return s`, /`for` runs over a list/],
+    [`${def}  let mut n := 0\n  for i in List.range n do\n    n := n + i\n  return n`, /already an argument's name/],
+    [`${def}  let mut s := 0\n  for s in List.range n do\n    s := s\n  return s`, /already the name of a variable of the loop/],
+    // Lean would read `0` as a Bool here (Mathlib's), and the stepper would draw a number.
+    [`${def}  let mut s := 0\n  for i in List.range n do\n    s := true\n  return 0`, /`s` holds a `ℕ` and is given `true`: a loop's variable keeps one type/],
+    [`${def}  let mut s := [0]\n  for i in List.range n do\n    s := [true]\n  return 0`, /`s` holds a `List ℕ` and is given `\[true\]`/],
+  ];
+  for (const [program, why] of refused) {
+    const r = readStepper({ program, call: "f 3" });
+    assert.equal(typeof r, "string", program);
+    assert.match(r as string, why, `${program}\n→ ${r}`);
+  }
+  // Too many passes to draw.
+  assert.match(readStepper({ ...loopEx, call: "sumTo 41" }) as string, /more than the 40/);
+  // The invariant: a loop's only, its variables the arguments, k and the state.
+  assert.match(readStepper({ ...loopEx, invariant: "(n s : ℕ) : s ≥ 0" }) as string, /needs 3: `sumTo`'s arguments, the passes done, then the loop's variables \(as `n k s`\)/);
+  assert.match(readStepper({ program: "def g : ℕ → ℕ\n  | n => n", call: "g 1", invariant: "(n k : ℕ) : k ≥ 0" }) as string, /not a loop/);
+  // No induction proof beside a loop, and a loop is stepped through on its own.
+  assert.match(readStepper({ ...loopEx, property: "(n : ℕ) : sumTo n ≥ 0", proof: "induction n with\n| zero => simp\n| succ n ih => simp" }) as string, /not a loop's passes/);
+  assert.match(readStepper({ program: `${String(loopEx.program)}\n\ndef twice (n : ℕ) : ℕ := sumTo n + sumTo n`, call: "twice 3", follow: ["twice", "sumTo"] }) as string, /stepped through on its own/);
+  // A loop not followed runs unseen inside a call that is.
+  const inside = readStepper({ program: `${String(loopEx.program)}\n\ndef twice (n : ℕ) : ℕ := sumTo n + sumTo n`, call: "twice 4" });
+  assert.equal(typeof inside === "string" ? inside : inside.trace.value, 12);
 });
