@@ -258,7 +258,7 @@ function LoopView({ s, loop, program, caption }: { s: Stepper; loop: LoopNode; p
 
   const programLines = program.replace(/\s+$/, "").split("\n");
   const lit = new Set<number>();
-  if (k === 0 && !finished) for (const v of def.vars) lit.add(v.line);
+  if (k === 0) for (const v of def.vars) lit.add(v.line);
   else if (finished && k === passes) lit.add(def.retLine);
   else for (let n = def.forLine; n <= def.bodyEnd; n++) lit.add(n);
 

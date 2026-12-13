@@ -427,6 +427,24 @@ test("what a loop may not be: the stepper refuses, with a reason, every loop for
     assert.equal(typeof r, "string", program);
     assert.match(r as string, why, `${program}\n→ ${r}`);
   }
+  // PR #108's review: a dotted name (Lean reads the body in its namespace), text after `:=` on the def line,
+  // a comparison that makes a number a Bool to Lean, names the stepper's own Lean uses.
+  for (const [program, why] of [
+    ["def c : ℕ := 2\ndef Foo.c : ℕ := 1\ndef Foo.f (n : ℕ) : ℕ := Id.run do\n  let mut s := 0\n  for i in List.range n do\n    s := s + c\n  return s", /a loop's name has no dot/],
+    ["def f (n : ℕ) : ℕ := n * 0 + 0 * let r := Id.run do\n  let mut s := 0\n  for i in List.range n do\n    s := s + i\n  return s", /ends its first line with `:= Id.run do` and nothing else/],
+    [`${def}  let mut s := 0\n  let mut t := 0\n  for i in List.range n do\n    if s = true then t := t + 1 else t := t + 2\n  return t`, /`=` compares `0` with `true`, values of two types/],
+    ["def f (lii_k : ℕ) : ℕ := Id.run do\n  let mut s := 0\n  for i in List.range lii_k do\n    s := s + i\n  return s", /kept for the Lean the stepper writes/],
+    [`${def}  let mut lii_k := 0\n  for i in List.range n do\n    lii_k := i\n  return lii_k`, /kept for the Lean the stepper writes/],
+  ] as const) {
+    const r = readStepper({ program, call: String(program).includes("Foo.f") ? "Foo.f 3" : "f 3" });
+    assert.match(String(r), why, program);
+  }
+  // A loop run twice in one call (its own argument): one run is stepped through.
+  assert.match(readStepper({ ...loopEx, call: "sumTo (sumTo 4)" }) as string, /runs the loop more than once/);
+  // `for _ in`, Lean's usual form, is read; `_` names nothing in the body.
+  assert.equal((read({ program: `${def}  let mut s := 0\n  for _ in List.range n do\n    s := s + 2\n  return s`, call: "f 3" }).trace.value), 6);
+  // The invariant's types are the state's.
+  assert.match(readStepper({ ...loopEx, invariant: "(n k : ℕ) (s : Bool) : s = s" }) as string, /`s` is a `Bool`, and holds `0`/);
   // Too many passes to draw.
   assert.match(readStepper({ ...loopEx, call: "sumTo 41" }) as string, /more than the 40/);
   // The invariant: a loop's only, its variables the arguments, k and the state.

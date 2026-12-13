@@ -76,7 +76,13 @@ function leanLike(raw: string, what: string): void {
  *  not even one the stepper reads itself (`deriving Repr, theorem`). */
 function ownName(name: string): string {
   if (LEAN_WORDS.has(name)) fail(`\`${name}\` is one of Lean's keywords and cannot be a name`);
+  reserved(name);
   return name;
+}
+
+/** Names starting `lii_` are the ones stepperLean writes (`lii_k`, `lii_loop_f`, `lii_invariant`): a program's own would collide with them. */
+function reserved(name: string): void {
+  if (/(^|\.)lii_/.test(name)) fail(`\`${name}\`: names starting \`lii_\` are kept for the Lean the stepper writes`);
 }
 
 export type Value = number | boolean | readonly Value[] | Ctor;
@@ -480,6 +486,7 @@ function binders(p: Parser): { name: string; type: string }[] {
     while (p.peek()?.kind === "id" && !p.is(":")) {
       const name = p.toks[p.i++]!.text;
       if (!new RegExp(`^${PLAIN}$`, "u").test(name) || KEYWORDS.has(name) || LEAN_WORDS.has(name)) fail(`\`${name}\` cannot name a variable`);
+      reserved(name);
       names.push(name);
     }
     p.take(":");
@@ -558,7 +565,8 @@ function readLoop(name: string, lines: string[], first: number): Loop {
   const f = at(i, "the `for` line");
   const fm = new RegExp(`^for\\s+(${PLAIN})\\s+in\\s+(.+?)\\s+do$`, "u").exec(f.t);
   if (!fm) fail(`${where}: cannot read \`${f.t}\`: the stepper runs one \`for x in <list> do\``);
-  const x = ownName(fm![1]!);
+  // `_` is Lean's own way to name an element not used: it stays out of scope here too.
+  const x = fm![1]! === "_" ? "_" : ownName(fm![1]!);
   if (vars.some((v) => v.name === x)) fail(`${where}: \`${x}\` is already the name of a variable of the loop`);
   i++;
   const body: LoopStmt[] = [];
@@ -658,8 +666,12 @@ export function parseProgram(source: string): Program {
       if (measureText !== null) fail("a loop does not take `termination_by`: it stops when its list ends");
       const toks = lex(lines[0]!);
       const assign = toks.findIndex((t) => t.text === ":=");
+      // Nothing but `Id.run do` after the `:=`: anything there would reach Lean unread.
+      if (toks.length !== assign + 3 || toks[assign + 1]!.text !== "Id.run" || toks[assign + 2]!.text !== "do") fail(`\`${first}\`: a loop's definition ends its first line with \`:= Id.run do\` and nothing else`);
       const name = toks[1]?.kind === "id" ? toks[1].text : fail(`\`${first}\`: \`def\` needs a name`);
       ownName(name);
+      // Lean reads \`def Foo.f\`'s body inside namespace \`Foo\`, where a name may be \`Foo\`'s own; the stepper reads every name at the top.
+      if (name.includes(".")) fail(`\`${name}\`: a loop's name has no dot (Lean would read its body inside \`${name.slice(0, name.lastIndexOf("."))}\`)`);
       defs.push({ name, header: toks.slice(2, assign), caseLines: [], body: null, line: line0, measure: null, loop: readLoop(name, lines.slice(1), line0 + 1) });
       continue;
     }
@@ -779,7 +791,7 @@ export function parseProgram(source: string): Program {
       }
       if (params.has(def.loop.x)) fail(`\`${def.name}\`: \`${def.loop.x}\` is already an argument's name`);
       resolve(program, def.loop.list, scope);
-      const inner = new Set(scope).add(def.loop.x);
+      const inner = def.loop.x === "_" ? new Set(scope) : new Set(scope).add(def.loop.x);
       for (const st of def.loop.body) for (const e of st.k === "set" ? [st.e] : [st.c, st.then.e, ...(st.else ? [st.else.e] : [])]) resolve(program, e, inner);
       resolve(program, def.loop.ret, scope);
     }
@@ -1264,9 +1276,10 @@ function evaluate(run: Run, e: Expr, env: Map<string, Value>, node: CallNode | n
       const r = ev(e.r);
       switch (e.op) {
         case "=":
-          return sameValue(l, r);
         case "≠":
-          return !sameValue(l, r);
+          // Lean compares two values of one type: `s = true` with `s` holding 0 makes `s` a Bool to Lean (Mathlib's 0), not the number drawn here.
+          if (unify(kindOf(l), kindOf(r)) === null) fail(`\`${e.op}\` compares \`${showValue(l)}\` with \`${showValue(r)}\`, values of two types`);
+          return e.op === "=" ? sameValue(l, r) : !sameValue(l, r);
         case "::":
           return Array.isArray(r) ? [l, ...r] : fail(`\`::\` puts an element on a list, and \`${showValue(r)}\` is not one`);
         case "++":
@@ -1310,6 +1323,7 @@ export function trace(program: Program, callText: string, follow?: readonly stri
   const run: Run = { program, follow: new Set(names), nodes: [], steps: [], work: 0, depth: 0, traced: true };
   const value = evaluate(run, e, new Map(), null, false);
   if (!run.nodes.length) fail(`\`${callText}\` makes no call to ${names.map((n) => `\`${n}\``).join(" or ")}`);
+  if (run.nodes.filter((n) => n.kind === "loop").length > 1) fail(`\`${callText}\` runs the loop more than once: the stepper steps through one run of it`);
   const roots = run.nodes.filter((n) => n.parent === null).map((n) => n.id);
   return { program, nodes: run.nodes, steps: run.steps, value, follow: names, call: showExpr(e), roots };
 }
@@ -1543,7 +1557,11 @@ export function readStepper(params: Record<string, unknown>): Stepper | string {
       for (const type of invariant.types) if (!knownType(program, type)) fail(`\`invariant\`: the stepper runs ℕ, Bool, lists and the program's own inductive types, not \`${type}\``);
       const want = [...def.params, "k", ...def.loop.vars.map((v) => v.name)];
       if (invariant.names.length !== want.length) return `\`invariant\` names ${invariant.names.length} variable${invariant.names.length === 1 ? "" : "s"}, and needs ${want.length}: \`${head}\`'s arguments, the passes done, then the loop's variables (as \`${want.join(" ")}\`)`;
-      for (let k = 0; k <= loop.children.length; k++) invariantAt(t, invariant, loop, k);
+      for (let k = 0; k <= loop.children.length; k++) {
+        const values = [...loop.args, k, ...stateAt(t, loop, k)];
+        for (const [j, v] of values.entries()) if (!conforms(invariant.types[j]!, v)) fail(`\`invariant\`: \`${invariant.names[j]}\` is a \`${invariant.types[j]}\`, and holds \`${showValue(v)}\``);
+        invariantAt(t, invariant, loop, k);
+      }
     }
     if (typeof params.proof === "string") {
       if (!property) return "`proof` proves the `property`, so it needs one";

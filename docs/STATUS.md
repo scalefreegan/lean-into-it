@@ -1407,7 +1407,14 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   a nested loop, a second loop, a change to something not `let mut`, a
   variable whose value changes type (Lean would type `let mut s := 0` as a
   Bool given `s := true`, Mathlib's `0`, while the stepper drew a number),
-  or more than 40 passes. The loop's call is a node of kind "loop" and
+  or more than 40 passes; and, from the PR's review, a dotted loop name
+  (Lean reads `def Foo.f`'s body inside `Foo`, where `c` may be `Foo.c`,
+  while the stepper and its auxiliary loop read it at the top: the drawn
+  states were wrong and still passed), anything but `Id.run do` after the
+  `:=`, a call that runs the loop twice, a comparison of two types (`s =
+  true` makes `s := 0` a Bool to Lean, anywhere in a program), an
+  invariant whose types are not the state's, and names starting `lii_`
+  (the Lean the stepper writes uses them). `for _ in` is read. The loop's call is a node of kind "loop" and
   each pass one of kind "pass", walked as calls are; the widget shows the
   program with the step's lines lit, a table of the state after each pass
   so far (a row picked shows it), and, for one variable and one change,
@@ -1423,7 +1430,9 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   evaluator's word alone: the sentences under the table (which variables
   a pass changed, whether a pass "kept" the invariant), and that the
   auxiliary loop is the program's own loop, which the program's final
-  value, checked by Lean, ties to it. No induction `proof` beside a loop
+  value, checked by Lean, ties to it: the states are Lean's only as far
+  as the stepper reads the program as Lean does, which is why every way
+  found of reading it differently is refused. No induction `proof` beside a loop
   (refused, with the reason: prove the invariant in an exercise), and a
   loop is stepped through on its own, not among drawn calls. A sixth
   Gallery example: the sum loop with its invariant. Checked in the
