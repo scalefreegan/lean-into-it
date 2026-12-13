@@ -1337,7 +1337,16 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `//` and `\/`, the `/-` `lex` sees is not Lean's, whose opener may be
   the next `/-`, inside what a scan from the third character skips
   (`{x // -/-/ ( -/ …}`), so the wary reading scans from the second; a
-  `(` counts only where both call it code.
+  `(` counts only where both call it code. An eighth review found four more
+  (`⟨'"', " ( "⟩`, `\/---/ (`, `\/-…"-/ ("`, `~r"\"("`): each reading of
+  where a string, character or comment starts is a guess at Lean's
+  tokenizer, and eight reviews each found it wrong. So the bracket check
+  stopped guessing: a proof body may not hold a string, a `/- -/`
+  comment or `'('`, except in a note (a `--` at a line's start or after
+  a space, which with no string or block comment before it is a comment
+  to Lean); a `(` after any `--` on its line is not counted, every `)`
+  is. None of the 962 solutions, gap proofs and options in `content/`
+  uses one. `lii-2mh` (a Lean-side check) remains the sound fix.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

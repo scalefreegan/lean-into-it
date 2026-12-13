@@ -187,18 +187,18 @@ test("a body that would step outside a proof is refused, with the line it is on"
   // Closing the bracket the body sits in would let commands follow.
   assert.deepEqual(names("exact hPQ hP\n)\nexample : True := (trivial"), ["1:)"]);
   // A `)` in a string is counted too, as it is everywhere since lii-0lv.3.14: where a string starts is a guess.
-  assert.deepEqual(names('exact f ")" ( x )'), ["0:)"]);
+  assert.deepEqual(names('exact f ")" ( x )'), ['0:"', "0:)"]);
   // Even balanced in a string: its `(` is not counted (a `(` in a literal must not pay for a hidden `)`), its `)` is.
-  assert.deepEqual(names('exact f "(x)" ( x )'), ["0:)"]);
+  assert.deepEqual(names('exact f "(x)" ( x )'), ['0:"']);
   assert.deepEqual(names("exact f ')' )"), ["0:)"]);
   // In a comment or a string it is refused too: nothing is hidden by where this reading puts a comment (lii-0lv.3.14).
   assert.deepEqual(names("exact hP -- run_tac"), ["0:run_tac"]);
-  assert.deepEqual(names('exact s!"{run_tac x}"'), ["0:run_tac", "0:{"]);
+  assert.deepEqual(names('exact s!"{run_tac x}"'), ["0:run_tac", '0:"', "0:{"]);
   // A `{` in a string may open code Lean reads (an interpolated string), so it is refused.
-  assert.deepEqual(names('have _h := s!"{ "--" }"; run_tac pure ()\nexact hP'), ["0:run_tac", "0:)", "0:{"]);
+  assert.deepEqual(names('have _h := s!"{ "--" }"; run_tac pure ()\nexact hP'), ["0:run_tac", '0:"', "0:)", "0:{"]);
   assert.ok(names('have _h := s!"{ "--" }"; skip').includes("0:{"));
   assert.ok(names('exact hP\nhave _ := "a {"').includes("1:{"));
-  assert.deepEqual(names('have _ := "a \\{ b"\nexact hP'), [], "an escaped brace is a character");
+  assert.deepEqual(names('have _ := "a \\{ b"\nexact hP'), ['0:"'], "an escaped brace is a character, but a string is refused (lii-0lv.3.14)");
   assert.deepEqual(names("exact { c with x := 1 }"), [], "braces outside strings are ordinary Lean");
   assert.deepEqual(names("exact f '{' '}'"), [], "a brace as a character literal");
   // Native evaluation written as an option, on one line or across two, after a dot or not.
@@ -260,7 +260,7 @@ test("characters outside Unicode's basic plane keep every line and column where 
   assert.equal(code, "exact 𝓝" + " ".repeat(10) + "\nexact h");
   assert.equal(code.length, body.length);
   assert.equal(bare.split("\n").length, 2);
-  assert.deepEqual(escapesIn("exact 𝔽 \"x\" -- run_tac\nrun_cmd x").map((e) => `${e.line}:${e.name}`), ["0:run_tac", "1:run_cmd"]);
+  assert.deepEqual(escapesIn("exact 𝔽 \"x\" -- run_tac\nrun_cmd x").map((e) => `${e.line}:${e.name}`), ["0:run_tac", '0:"', "1:run_cmd"]);
 });
 
 test("a forbidden tactic cannot hide inside an interpolated string either", () => {
@@ -540,12 +540,12 @@ test("a word glued to a number or a quote is still a word, and a hidden bracket 
   assert.deepEqual(escapesIn("iterate 0xarun_tac (pure ())\ntrivial").map((e) => e.name), ["run_tac"]);
   assert.deepEqual(escapesIn("iterate 0xaset_option maxRecDepth 100 in skip").map((e) => e.name), ["set_option"]);
   // A `(` in a character literal does not pay for a `)` hidden after `<--` (Lean closed the body's bracket).
-  assert.deepEqual(escapesIn("have : '(' = '(' := rfl\nfirst | rw [<--this] | skip) <;> (trivial").map((e) => e.name), [")"]);
+  assert.deepEqual(escapesIn("have : '(' = '(' := rfl\nfirst | rw [<--this] | skip) <;> (trivial").map((e) => e.name), ["'('"]);
   // `<--` is `<-` then `-` to Lean: a `)` after it is live, though this reading takes it for a comment.
   assert.deepEqual(escapesIn("exact hP <-- )").map((e) => e.name), [")"]);
   assert.deepEqual(escapesIn("simp [h₁, Nat.add_comm]\nexact (2 : ℕ) -- (a note)").map((e) => e.name), []);
   assert.deepEqual(escapesIn("obtain ⟨N, hN⟩ := -- 1) choose N\n  exists_nat_gt (2 / ε)").map((e) => e.name), []);
-  assert.deepEqual(escapesIn('exact f " -- " )').map((e) => e.name), [")"]);
+  assert.deepEqual(escapesIn('exact f " -- " )').map((e) => e.name), ['"']);
 });
 
 test("a refused word counts at the end of any name, and a ( in any literal pays for nothing", () => {
@@ -558,19 +558,19 @@ test("a refused word counts at the end of any name, and a ( in any literal pays 
   ])
     assert.ok(escapesIn(body).some((e) => e.name === "run_tac" || e.name === "by_elab"), body);
   // `⟨'('` is a character literal to Lean: its `(` does not pay for the `)` that closes the proof's bracket.
-  assert.deepEqual(escapesIn("have _c : Char × Nat := ⟨'(', 0⟩\nexact hP) <;> (skip").map((e) => e.name), [")"]);
-  assert.deepEqual(escapesIn('have := 0r#"a" ( "b"#\nexact hP) <;> (skip').map((e) => e.name), [")"]);
+  assert.deepEqual(escapesIn("have _c : Char × Nat := ⟨'(', 0⟩\nexact hP) <;> (skip").map((e) => e.name), ["'('"]);
+  assert.deepEqual(escapesIn('have := 0r#"a" ( "b"#\nexact hP) <;> (skip').map((e) => e.name), ['"']);
   // What still passes.
   assert.deepEqual(escapesIn("have _c : Char × ℕ := ⟨'a', (0)⟩\nexact hP").map((e) => e.name), []);
 });
 
 test("a ( counts only where every reading has it as code: after `]'` or `⁻¹'` a `\"` opens a string", () => {
   // Fifth review of lii-0lv.3.14: Lean closed the body's bracket and ran an elab (the command reading still refused it).
-  assert.deepEqual(escapesIn('exact hP\nhave := #[1][0]\'"\' ( " )\nexample : True := by (').map((e) => e.name), [")"]);
-  assert.deepEqual(escapesIn('exact hP\nhave := id ⁻¹\'"\' ( " )\nexample : True := by (').map((e) => e.name), [")"]);
-  assert.deepEqual(escapesIn('rw [<-- "\n( " ) ]').map((e) => e.name), [")"]);
+  assert.deepEqual(escapesIn('exact hP\nhave := #[1][0]\'"\' ( " )\nexample : True := by (').map((e) => e.name), ['"']);
+  assert.deepEqual(escapesIn('exact hP\nhave := id ⁻¹\'"\' ( " )\nexample : True := by (').map((e) => e.name), ['"']);
+  assert.deepEqual(escapesIn('rw [<-- "\n( " ) ]').map((e) => e.name), ['"']);
   // A string ending in r is not a raw string's start; ordinary literals and brackets still pass.
-  assert.deepEqual(escapesIn('have : "bar".length = 3 := rfl\nexact (hP)').map((e) => e.name), []);
+  assert.deepEqual(escapesIn('have : "bar".length = 3 := rfl\nexact (hP)').map((e) => e.name), ['"'], "a string is refused in a proof since lii-0lv.3.14");
   assert.deepEqual(escapesIn("have : xs[0]'h = (1 : ℕ) := (rfl)\nexact (f 'a' (g x)) -- a (note)").map((e) => e.name), []);
 });
 
@@ -585,10 +585,26 @@ test("a block comment is read from the character after `/-`'s next, as Lean read
     "exact (absurd (True \\/-/-/ ( -/ True) id))",
     "exact ({x : ℤ //-/-/ ( -/ x = 1} : Type) |> fun _ => trivial)\nwhere g : Unit := (",
   ])
-    assert.ok(escapesIn(body).some((e) => e.name === ")"), body);
+    assert.ok(escapesIn(body).length > 0, body);
   assert.equal(lex("/--/ x -/ y").code, "         y".padStart(11));
   assert.equal(lex("/-/- a -/ b").openComment, null);
-  assert.deepEqual(escapesIn("/-- doc -/\n/-! mod -/\n/- a -/ exact (hP)").map((e) => e.name), []);
+  assert.deepEqual(escapesIn("/-- doc -/\n/-! mod -/\n/- a -/ exact (hP)").map((e) => e.name), ["/-"]);
   // Recorded cost: a `)` in a block comment is counted (only a `-- ` note's are dropped).
-  assert.deepEqual(escapesIn("/- (a) -/ exact (hP)").map((e) => e.name), [")"]);
+  assert.deepEqual(escapesIn("/- (a) -/ exact (hP)").map((e) => e.name), ["/-"]);
+});
+
+test("what could make a ( dead to Lean is refused in a proof: a string, a block comment, '(' (notes after -- are fine)", () => {
+  // Eighth review of lii-0lv.3.14: each closed the proof's bracket and Lean accepted the file.
+  for (const body of [
+    "have h : Char × String := ⟨'\"', \" ( \"⟩\ntrivial\n) <;> (skip",
+    "have h : True \\/---/ (\n  True := Or.inl trivial\ntrivial\n) <;> (skip",
+    'have h : False \\/-Int.ofNat 0 = 0 ∧ "-/ (" = "-/ (" := Or.inr ⟨by simp, rfl⟩\ntrivial\n) <;> (skip',
+    'have h : ("\\"(".toList ~r"\\"(".toList) := List.IsRotated.refl _\ntrivial\n) <;> (skip',
+  ])
+    assert.ok(escapesIn(body).length > 0, body);
+  // A note may hold anything: quotes, brackets, `/-`.
+  assert.deepEqual(escapesIn('exact hP -- the "a)" case, /- not a comment -/\n-- 1) choose N').map((e) => e.name), []);
+  assert.deepEqual(escapesIn("exact (f 'a' (g x)) -- (a note)").map((e) => e.name), []);
+  // A `(` after a glued `--` is not counted (it may be in a comment), so a `)` after it must be paid for before.
+  assert.deepEqual(escapesIn("exact x--(\n)").map((e) => e.name), [")"]);
 });

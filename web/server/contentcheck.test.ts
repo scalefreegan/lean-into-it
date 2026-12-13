@@ -320,7 +320,8 @@ test("every program stepper in the registry is what Lean computes and proves; a 
   for (const tail of ["\n  axiom lii_bad : False", '\n  1elab "lii_n" : command => do IO.println "RAN"', '\n  xelab "lii_a" : command => do IO.println "RAN"']) {
     const hidden = await checkStepper(lean(), { ...withProof, proof: String(withProof.proof) + tail });
     assert.equal(hidden.length, 1, hidden.join("\n"));
-    assert.match(hidden[0]!, /cleanly, so the stepper's Lean was not run/);
+    // Those with a string are refused before Lean is asked (a string is not accepted in a proof, lii-0lv.3.14).
+    assert.match(hidden[0]!, /cleanly, so the stepper's Lean was not run|is a way to step outside a proof/);
   }
   // A program may open with a comment: Lean's reading then starts below it, and that is fine.
   assert.deepEqual(await checkStepper(lean(), { program: "-- the length of a list\ndef len : List ℕ → ℕ\n  | [] => 0\n  | _ :: xs => len xs + 1\n", call: "len [5, 7]" }), []);

@@ -261,10 +261,7 @@ const CHAR_LITERAL = /^'(\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)|[^\\'\n])'/;
  * `braceInString` says where a `{` stands inside a string, and `escapesIn`
  * refuses such a body outright.
  */
-export function lex(body: string, { wary = false } = {}): { code: string; bare: string; openComment: number | null; openString: boolean; braceInString: number | null } {
-  // `wary`: a second reading for the bracket count, where a `'` never starts a character literal, a
-  // `--` is a comment only at a line's start or after a space (after `]'`, `⁻¹'` or `<-` Lean reads on),
-  // and a block comment is scanned from its second character.
+export function lex(body: string): { code: string; bare: string; openComment: number | null; openString: boolean; braceInString: number | null } {
   const text = body.replace(/\r/g, "");
   // UTF-16 units, as `text[i]` indexes: a character such as 𝓝 is two of them.
   const code = text.split("");
@@ -283,9 +280,7 @@ export function lex(body: string, { wary = false } = {}): { code: string; bare: 
   while (i < text.length) {
     const c = text[i];
     const next = text[i + 1];
-    if (c === "-" && next === "-" && wary && i > 0 && !/\s/.test(text[i - 1])) {
-      i++;
-    } else if (c === "-" && next === "-") {
+    if (c === "-" && next === "-") {
       let j = i;
       while (j < text.length && text[j] !== "\n") j++;
       blank(i, j, [code, bare]);
@@ -294,9 +289,7 @@ export function lex(body: string, { wary = false } = {}): { code: string; bare: 
       let depth = 1;
       // Lean reads past the character after `/-` without looking at it (`whitespace`, Lean/Parser/Basic.lean;
       // for `/--` and `/-!` it is the doc comment's own): `/--/` stays open, `/-/-` nests once (lii-0lv.3.13).
-      // The wary reading scans from the second: after the tokens `//` and `\/` (`{x // -…}`) the `/-` this
-      // reads is not Lean's, whose own opener may be the next `/-`, inside what i+3 skips (seventh review).
-      let j = Math.min(i + (wary ? 2 : 3), text.length);
+      let j = Math.min(i + 3, text.length);
       while (j < text.length && depth > 0) {
         const two = text.slice(j, j + 2);
         if (two === "/-") depth++;
@@ -323,7 +316,7 @@ export function lex(body: string, { wary = false } = {}): { code: string; bare: 
       j = Math.min(j + 1, text.length);
       blank(i, j, [bare]);
       i = j;
-    } else if (c === "'" && !wary && (i === 0 || !IDENT_CHAR.test(text[i - 1]))) {
+    } else if (c === "'" && (i === 0 || !IDENT_CHAR.test(text[i - 1]))) {
       const m = CHAR_LITERAL.exec(text.slice(i, i + 10));
       if (m) {
         blank(i, i + m[0].length, [bare]);
@@ -370,12 +363,12 @@ export interface Escape {
  */
 export function escapesIn(body: string): Escape[] {
   const text = bodyLines(body).join("\n");
-  const { bare, braceInString } = lex(text);
+  const { braceInString } = lex(text);
   // The words are searched in the whole text, comments included: this reading of where a comment
   // or a string starts is a guess from the character before it, where Lean takes the longest of
   // its tokens, and a comment misread here would hide live code (lii-0lv.3.14). A comment that
   // names a refused word is refused with it.
-  const found = escapesOf(text, bare);
+  const found = escapesOf(text);
   // A `{` in a string may be the start of code inside an interpolated
   // string, which this reading would take for text. Nothing in a proof
   // needs one; `\{` is a brace and is fine.
@@ -391,7 +384,7 @@ export function escapesIn(body: string): Escape[] {
   return found.sort((x, y) => x.line - y.line);
 }
 
-function escapesOf(code: string, bare: string): Escape[] {
+function escapesOf(code: string): Escape[] {
   const found: Escape[] = [];
   const codeLines = code.split("\n");
   for (const [line, text] of codeLines.entries()) {
@@ -411,65 +404,44 @@ function escapesOf(code: string, bare: string): Escape[] {
   }
   // The brackets are counted twice: with strings and comments blanked, and in the whole text, since
   // where a string or comment starts is a guess (`lex`) and a `)` it hid could close the proof's bracket.
-  // In the whole text a `--` after a space or at a line's start is a comment to Lean wherever
-  // Lean is between tokens; it is dropped unless the rest of its line has a `"` or a `-/`, which
-  // could end a string or a block comment it stood in and leave a `)` after it live.
-  const whole = code
+  // The brackets. Where Lean reads a `(` as dead (in a string, a character literal or a comment) is a
+  // guess here, and eight reviews of lii-0lv.3.14 each found the guess wrong somewhere, with a body
+  // that closed the proof's bracket. So what could make a `(` dead is refused instead: a string, a
+  // block comment and `'('` are not accepted in a proof body, except in a note, a `--` at a line's
+  // start or after a space, which with no string or block comment before it is a comment to Lean.
+  const notes = code
     .split("\n")
     .map((l) => {
       const m = /(^|\s)--/.exec(l);
-      if (!m) return l;
-      const at = m.index + m[1].length;
-      return /"|-\//.test(l.slice(at)) ? l : l.slice(0, at) + " ".repeat(l.length - at);
+      return m ? l.slice(0, m.index + m[1].length) + " ".repeat(l.length - m.index - m[1].length) : l;
     })
     .join("\n");
-  // Twice: in `bare` alone, and with each `(` from `bare` and each `)` from the whole text, so a `(`
-  // in a string or character literal cannot pay for a `)` the guess hid (`'(' … <-- )`). Same length.
-  // The `(` of the mixed count: `bare`, with every character literal and raw string blanked
-  // whatever stands before it (`lex` reads `⟨'('` as code, and `0r#"a" ( "b"#` as a number then code).
-  // And a `(` counts only where the wary reading has it as code too: `#[1][0]'"' ( "` is a string
-  // to Lean (`]'` is a token), where the first reading saw a character literal and then code.
-  const wary = lex(code, { wary: true }).bare;
-  const opens = blankLiterals(bare, code)
-    .split("")
-    .map((c, k) => (c === "(" && wary[k] !== "(" ? " " : c))
-    .join("");
-  for (const mixed of [false, true]) {
-    let depth = 0;
-    let line = 0;
-    for (let i = 0; i < bare.length; i++) {
-      const c = bare[i];
-      if (c === "\n") line++;
-      else if ((mixed ? opens[i] : c) === "(") depth++;
-      else if ((mixed ? whole[i] : c) === ")" && --depth < 0) {
-        found.push({ name: ")", line, message: "This line closes a bracket that was never opened." });
-        break;
-      }
+  const lineOf = (k: number) => notes.slice(0, k).split("\n").length - 1;
+  for (const [pattern, name, message] of [
+    [/"/, '"', "A string is not accepted in an exercise's proof: where it ends decides what Lean reads as code. Put words in a note, after “-- ”."],
+    [/\/-/, "/-", "A “/- … -/” comment is not accepted in an exercise's proof. Write a note after “-- ” instead."],
+    [/'\('/, "'('", "The character “'('” is not accepted in an exercise's proof."],
+  ] as const) {
+    const m = pattern.exec(notes);
+    if (m) found.push({ name, line: lineOf(m.index), message });
+  }
+  // A `(` after any `--` on its line may be in a comment, so it is not counted; every `)` is.
+  let depth = 0;
+  let line = 0;
+  let afterDashes = false;
+  for (let k = 0; k < notes.length; k++) {
+    const c = notes[k];
+    if (c === "\n") {
+      line++;
+      afterDashes = false;
+    } else if (c === "-" && notes[k + 1] === "-") afterDashes = true;
+    else if (c === "(" && !afterDashes) depth++;
+    else if (c === ")" && --depth < 0) {
+      found.push({ name: ")", line, message: "This line closes a bracket that was never opened." });
+      break;
     }
-    if (found.some((f) => f.name === ")")) break;
   }
   return found;
-}
-
-/** `reading` with every place `text` could hold a character literal or a raw string blanked (line
- *  breaks kept), whatever comes before it: it only ever takes away a `(`. A raw string starts only at
- *  an `r` the reading has as code (the `r"` that ends `"bar"` starts nothing). */
-function blankLiterals(reading: string, text: string): string {
-  const out = reading.split("");
-  const blank = (from: number, to: number) => {
-    for (let k = from; k < to; k++) if (out[k] !== "\n") out[k] = " ";
-  };
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === "'") {
-      const m = CHAR_LITERAL.exec(text.slice(i));
-      if (m) blank(i, i + m[0].length);
-    } else if (text[i] === "r" && reading[i] === "r" && /^r#*"/.test(text.slice(i))) {
-      const hashes = /^r(#*)"/.exec(text.slice(i))![1];
-      const close = text.indexOf(`"${hashes}`, i + 2 + hashes.length);
-      blank(i, close < 0 ? text.length : close + 1 + hashes.length);
-    }
-  }
-  return out.join("");
 }
 
 /*
