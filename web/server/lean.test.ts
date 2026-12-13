@@ -591,6 +591,48 @@ test("the kernel replay passes an honest proof, with the given's definitions, re
   console.log(`# kernel replay with a given of an inductive type and two recursive definitions: whole check ${Date.now() - started} ms`);
 });
 
+test("a loop proved by its invariant, as Level 7 will teach it: the loop is a fold, the invariant an induction (lii-0lv.3.2)", { skip }, async () => {
+  // The decision on lii-0lv.3.2: no verification-condition tool (mvcgen is deprecated in the pinned Lean,
+  // vcgen experimental and unable to read this goal). The loop runs over a list, which simp turns into a
+  // fold; the invariant, for any starting value, is proved by induction.
+  const loop = {
+    ...exercise("use-it"),
+    id: "sum-loop",
+    mode: "typed",
+    moves: [],
+    forbid: [],
+    proof: "",
+    options: [],
+    given: "def sumTo (n : ℕ) : ℕ := Id.run do\n  let mut s := 0\n  for i in List.range n do\n    s := s + i\n  return s",
+    statement: "(n : ℕ) : 2 * sumTo n = n * (n - 1)",
+    solution: [
+      "-- The loop is a fold over 0, 1, …, n - 1, starting from s = 0.",
+      "have loop : sumTo n = (List.range n).foldl (fun s i => s + i) 0 := by",
+      "  simp [sumTo]",
+      "-- The invariant, for any starting value a: after k passes, 2 * s = 2 * a + k * (k - 1).",
+      "have inv : ∀ k a : ℕ, 2 * (List.range k).foldl (fun s i => s + i) a = 2 * a + k * (k - 1) := by",
+      "  intro k",
+      "  induction k with",
+      "  | zero => intro a; simp",
+      "  | succ k ih =>",
+      "    intro a",
+      "    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, Nat.mul_add, ih]",
+      "    cases k with",
+      "    | zero => simp",
+      "    | succ k => simp only [Nat.add_sub_cancel]; ring",
+      "rw [loop, inv]",
+      "simp",
+    ].join("\n"),
+  } as Exercise;
+  const started = Date.now();
+  const reply = await checkExercise(leanServer(), loop, loop.solution);
+  assert.equal(reply.solved, true, JSON.stringify(reply.diagnostics));
+  assert.ok(Date.now() - started < 20_000);
+  // A wrong invariant is refused: k * k instead of k * (k - 1).
+  const wrong = await checkExercise(leanServer(), { ...loop, statement: "(n : ℕ) : 2 * sumTo n = n * n" } as Exercise, loop.solution);
+  assert.equal(wrong.solved, false);
+});
+
 test("Lean says whether a body stayed inside the brackets it is written in (lii-2mh)", { skip }, async () => {
   // These bodies escaped the brackets past every check before lii-2mh (each found in a review of
   // lii-0lv.3.14); they are asked about here as they are, though escapesIn refuses them now.

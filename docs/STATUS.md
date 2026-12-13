@@ -1385,13 +1385,23 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   one included: tactic lines appended at the end of the learner's file, in
   the first column, were where Lean's recovery could read commands out of
   them, under the learner's unsandboxed Lean.
+- How Level 7 proves a loop (`lii-0lv.3.2`, a decision): no
+  verification-condition tool. In the pinned Lean `mvcgen` works under
+  `import Mathlib` but shows the learner a deprecation warning, and
+  `vcgen` is experimental and could not read the goal. A loop over
+  `List.range n` (not `[0:n]`, which is `Std.Legacy.Range` here) becomes a
+  fold with plain `simp`, and its invariant, stated for any starting value,
+  is an induction like Level 2's. A worked exercise (the sum loop,
+  `2 * sumTo n = n * (n - 1)`) is solved through the app's real check in
+  `web/server/lean.test.ts`; the reasons and what the loop stepper must
+  show are on the bead's design.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-21 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+20 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1407,15 +1417,14 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.3.2` | Decide how Level 7 proves a loop in the pinned Lean | 2 |  |
-| `lii-0lv.3.3` | Program stepper: a loop with its state and invariant | 2 | `.3.2` |
+| `lii-0lv.3.3` | Program stepper: a loop with its state and invariant | 2 |  |
 | `lii-0lv.3.4` | What a specification leaves out (`programs-7-specifications`) | 2 |  |
 | `lii-0lv.3.5` | Sorted, and the same elements (`programs-7-sorted-permutation`) | 2 |  |
 | `lii-0lv.3.6` | Insertion sort, proved (`programs-7-insertion-sort`) | 2 | `.3.5` |
 | `lii-0lv.3.7` | Why it stops (`programs-7-termination`) | 2 | `.3.1` |
 | `lii-0lv.3.8` | Binary search (`programs-7-binary-search`) | 2 | `.3.1`, `.3.7` |
 | `lii-0lv.3.9` | Trees and structural induction (`programs-7-trees`) | 2 |  |
-| `lii-0lv.3.10` | Loops and invariants (`programs-7-loops`) | 2 | `.3.2`, `.3.3` |
+| `lii-0lv.3.10` | Loops and invariants (`programs-7-loops`) | 2 | `.3.3` |
 | `lii-0lv.3.11` | What verified means (`programs-7-what-verified-means`) | 2 | `.3.4`, `.3.10` |
 | `lii-0lv.3.12` | Level 7 moves (unfold, split, simp_all), and the level opened | 2 | the lessons above, `.2.9` |
 
