@@ -326,20 +326,20 @@ export function lex(body: string): { code: string; bare: string; openComment: nu
 }
 
 /** Ways a tactic block can run a program or change Lean's settings instead of proving. A word
- *  counts wherever it is not the end of a longer name: after a digit (`1run_tac` is `1` then
- *  `run_tac` to Lean), a hex number's letters (`0xarun_tac` is `0xa` then `run_tac`), a `'`, a `.`
- *  or any symbol it is refused. */
+ *  counts wherever it ends, even at the end of a longer name: what Lean reads before it decides
+ *  whether it is one (`1run_tac`, `0x_arun_tac` and `→oby_elab` are a number or a token, then
+ *  `run_tac`), and no list of those has held (lii-0lv.3.14's reviews). */
 const ESCAPES: { pattern: RegExp; name: string }[] = [
   ...["run_tac", "run_cmd", "run_elab", "run_meta", "by_elab", "set_option", "native_decide", "unsafe"].map((word) => ({
-    pattern: new RegExp(`(^|[^A-Za-z_]|0[xX][0-9A-Fa-f]*)${word}($|[^A-Za-z0-9_'])`),
+    pattern: new RegExp(`()${word}($|[^A-Za-z0-9_'])`),
     name: word,
   })),
   { pattern: /\+native($|[^A-Za-z0-9_'])/, name: "+native" },
   // A syntax quotation: no proof needs one, and it is where a command can hide from a reading of the file.
   { pattern: /`\(/, name: "`(" },
   // Lean's own programming interface (Lean.addDecl, open Lean in …).
-  { pattern: /(^|[^A-Za-z_]|0[xX][0-9A-Fa-f]*)Lean($|[^A-Za-z0-9_'])/, name: "Lean" },
-  { pattern: new RegExp(`(^|[^A-Za-z_]|0[xX][0-9A-Fa-f]*)${THEOREM}($|[^A-Za-z0-9_'])`), name: THEOREM },
+  { pattern: /()Lean($|[^A-Za-z0-9_'])/, name: "Lean" },
+  { pattern: new RegExp(`()${THEOREM}($|[^A-Za-z0-9_'])`), name: THEOREM },
 ];
 /** `#exit`, `#eval`, `#print` …: commands, which have no place in a proof. Not `#[1, 2]`. */
 const HASH_COMMAND = /#[A-Za-z_]+/;
@@ -375,7 +375,7 @@ export function escapesIn(body: string): Escape[] {
     found.push({ name: "{", line, message: "A “{” inside a string is not accepted in an exercise: Lean can read what follows it as code. Write \\{ for the character itself." });
   }
   // The option spelling of native evaluation, which may run over two lines.
-  const native = /(^|[^A-Za-z_]|0[xX][0-9A-Fa-f]*)native\s*:=/.exec(text);
+  const native = /()native\s*:=/.exec(text);
   if (native && !found.some((f) => f.name === "native :=")) {
     found.push({ name: "native :=", line: text.slice(0, native.index + native[1].length).split("\n").length - 1, message: "“native :=” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise. The Playground will run it." });
   }
@@ -416,13 +416,16 @@ function escapesOf(code: string, bare: string): Escape[] {
     .join("\n");
   // Twice: in `bare` alone, and with each `(` from `bare` and each `)` from the whole text, so a `(`
   // in a string or character literal cannot pay for a `)` the guess hid (`'(' … <-- )`). Same length.
+  // The `(` of the mixed count: `bare`, with every character literal and raw string blanked
+  // whatever stands before it (`lex` reads `⟨'('` as code, and `0r#"a" ( "b"#` as a number then code).
+  const opens = blankLiterals(bare, code);
   for (const mixed of [false, true]) {
     let depth = 0;
     let line = 0;
     for (let i = 0; i < bare.length; i++) {
       const c = bare[i];
       if (c === "\n") line++;
-      else if (c === "(") depth++;
+      else if ((mixed ? opens[i] : c) === "(") depth++;
       else if ((mixed ? whole[i] : c) === ")" && --depth < 0) {
         found.push({ name: ")", line, message: "This line closes a bracket that was never opened." });
         break;
@@ -431,6 +434,26 @@ function escapesOf(code: string, bare: string): Escape[] {
     if (found.some((f) => f.name === ")")) break;
   }
   return found;
+}
+
+/** `reading` with every place `text` could hold a character literal or a raw string blanked (line
+ *  breaks kept), whatever comes before it: it only ever takes away a `(`. */
+function blankLiterals(reading: string, text: string): string {
+  const out = reading.split("");
+  const blank = (from: number, to: number) => {
+    for (let k = from; k < to; k++) if (out[k] !== "\n") out[k] = " ";
+  };
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "'") {
+      const m = CHAR_LITERAL.exec(text.slice(i));
+      if (m) blank(i, i + m[0].length);
+    } else if (text[i] === "r" && /^r#*"/.test(text.slice(i))) {
+      const hashes = /^r(#*)"/.exec(text.slice(i))![1];
+      const close = text.indexOf(`"${hashes}`, i + 2 + hashes.length);
+      blank(i, close < 0 ? text.length : close + 1 + hashes.length);
+    }
+  }
+  return out.join("");
 }
 
 /*

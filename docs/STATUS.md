@@ -1312,7 +1312,15 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   after `0x…` counts too; and a `(` in a literal could pay for a hidden
   `)`, so a `(` is counted only outside strings and comments while every
   `)` is (a `-- ` note's own are dropped). Over-refused now: a `)` in a
-  string, and a numbered list in a block comment (`/- 1) … -/`).
+  string, and a numbered list in a block comment (`/- 1) … -/`). A fourth
+  review: `0x_arun_tac` (a hex number with `_`) and `→oby_elab` (Mathlib
+  has 126 symbol tokens ending in a letter: `→o`, `⊤_`, `[ZMOD` …) each
+  ran IO from a body. No list of what may stand before a word has held,
+  so a refused word now counts at the end of any name (`hIO`,
+  `alternative :=` are refused; nothing in `content/` was). And `lex`
+  missed `⟨'('` as a character literal, so its `(` paid for a live `)`:
+  the `(` side of the count now blanks every character literal and raw
+  string whatever precedes it.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

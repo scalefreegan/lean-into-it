@@ -206,7 +206,8 @@ test("a body that would step outside a proof is refused, with the line it is on"
   assert.deepEqual(names("decide (config := {native:=true})"), ["0:native :="]);
   assert.deepEqual(names("decide (config := { native\n  := true })"), ["0:native :="]);
   assert.deepEqual(names("exact (Foo.native := 1)"), ["0:native :="]);
-  assert.deepEqual(names("exact { c with alternative := true }"), []);
+  // A word counts at the end of any name (what precedes it may be a token, lii-0lv.3.14), so this is refused too.
+  assert.deepEqual(names("exact { c with alternative := true }"), ["0:native :="]);
   // An array literal is not a command; a name that only contains one of the words is fine.
   assert.deepEqual(names("exact #[1, 2].size_pos"), []);
   assert.deepEqual(names("exact my_run_tac_lemma h"), []);
@@ -545,4 +546,20 @@ test("a word glued to a number or a quote is still a word, and a hidden bracket 
   assert.deepEqual(escapesIn("simp [h₁, Nat.add_comm]\nexact (2 : ℕ) -- (a note)").map((e) => e.name), []);
   assert.deepEqual(escapesIn("obtain ⟨N, hN⟩ := -- 1) choose N\n  exists_nat_gt (2 / ε)").map((e) => e.name), []);
   assert.deepEqual(escapesIn('exact f " -- " )').map((e) => e.name), [")"]);
+});
+
+test("a refused word counts at the end of any name, and a ( in any literal pays for nothing", () => {
+  // Fourth review of lii-0lv.3.14: each ran IO from a body these checks passed (verified in Lean).
+  for (const body of [
+    'iterate 0x0_arun_tac (IO.FS.writeFile "f" "ran")\nexact hP',
+    'iterate 0x_arun_tac (pure ())\nexact hP',
+    'have _t := Nat →oby_elab do\n  pure (.const ``Nat [])\nexact hP',
+    "have _t := ⊤_by_elab pure x\nexact hP",
+  ])
+    assert.ok(escapesIn(body).some((e) => e.name === "run_tac" || e.name === "by_elab"), body);
+  // `⟨'('` is a character literal to Lean: its `(` does not pay for the `)` that closes the proof's bracket.
+  assert.deepEqual(escapesIn("have _c : Char × Nat := ⟨'(', 0⟩\nexact hP) <;> (skip").map((e) => e.name), [")"]);
+  assert.deepEqual(escapesIn('have := 0r#"a" ( "b"#\nexact hP) <;> (skip').map((e) => e.name), [")"]);
+  // What still passes.
+  assert.deepEqual(escapesIn("have _c : Char × ℕ := ⟨'a', (0)⟩\nexact hP").map((e) => e.name), []);
 });

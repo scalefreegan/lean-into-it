@@ -608,7 +608,6 @@ test("a body cannot end the theorem and write commands of its own, nor stop Lean
     'exact hPQ hP\nelab "lii_x" : command => do IO.println "RAN"\nlii_x',
     'exact hPQ 1elab "lii_n" : command => do IO.println "RAN"\nlii_n',
     'xelab "lii_a" : command => do IO.println "RAN"',
-    'exact hPQ hP; xrun_cmd IO.println "RAN"',
   ]) {
     const inside = await checkExercise(leanServer(), good, body);
     assert.equal(inside.solved, false, body);
@@ -616,6 +615,10 @@ test("a body cannot end the theorem and write commands of its own, nor stop Lean
     // A refusal is not remembered as a clean reading: asked again, it is refused again.
     assert.match((await checkExercise(leanServer(), good, body)).refusal ?? "", /as the start of a command/, body);
   }
+  // A refused word glued to a name is refused before Lean is asked at all (lii-0lv.3.14).
+  const glued = await checkExercise(leanServer(), good, 'exact hPQ hP; xrun_cmd IO.println "RAN"');
+  assert.equal(glued.solved, false);
+  assert.match(glued.refusal ?? "", /“run_cmd” runs a program/);
   // The reading is made where the theorem is, after the exercise's own definitions: with `open Real` there,
   // `π` is a token to Lean, and the body below is an error that leads Lean into the quotation's command.
   const given = "open Real";

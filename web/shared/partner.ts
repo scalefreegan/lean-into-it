@@ -54,9 +54,9 @@ export const COMMAND_STARTS = [
 /** Attributes a declaration may carry: ones that only file a lemma for a tactic already there. */
 export const ATTRIBUTES_ALLOWED = ["simp", "ext", "reducible", "norm_cast"];
 
-const word = (w: string) => new RegExp(`(^|[^A-Za-z_]|0[xX][0-9A-Fa-f]*)${w.replace(/[+?]/g, "\\$&")}($|[^A-Za-z0-9_'])`);
+const word = (w: string) => new RegExp(`()${w.replace(/[+?]/g, "\\$&")}($|[^A-Za-z0-9_'])`);
 /** A name wherever it stands, also after a dot (`System.FilePath`, `Lean.Meta`). */
-const name = (w: string) => new RegExp(`(^|[^A-Za-z_]|0[xX][0-9A-Fa-f]*)${w}($|[^A-Za-z0-9_'])`);
+const name = (w: string) => new RegExp(`()${w}($|[^A-Za-z0-9_'])`);
 const all = (words: string[], why: string, pattern = word) => words.map((w) => ({ pattern: pattern(w), name: w, why }));
 
 /** What scratch Lean may not name, and why, in the Tutor's words. */

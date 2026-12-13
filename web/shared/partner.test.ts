@@ -162,3 +162,9 @@ test("a refused word glued to a number is refused: Lean reads `1run_cmd` as `1` 
   assert.ok(names("example : True := trivial\n1run_cmd pure ()").includes("run_cmd"));
   assert.ok(names("example : True := by\n  iterate 0xarun_tac do println! \"ran\"\n  trivial").includes("run_tac"));
 });
+
+test("a refused name counts at the end of any longer name: `→oby_elab` is the token `→o` then `by_elab`", () => {
+  assert.ok(names("example : True := by\n  iterate 0x_arun_tac do println! \"ran\"\n  trivial").includes("run_tac"));
+  assert.ok(names("example : True := by\n  have := Nat →oby_elab pure x\n  trivial").includes("by_elab"));
+  assert.ok(names("def f := x ≃oIO.FS.readFile").includes("IO"));
+});
