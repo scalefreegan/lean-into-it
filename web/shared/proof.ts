@@ -277,14 +277,20 @@ export function lex(body: string): { code: string; bare: string; openComment: nu
   while (i < text.length) {
     const c = text[i];
     const next = text[i + 1];
-    if (c === "-" && next === "-") {
+    if (c === "-" && next === "-" && text[i - 1] === "<") {
+      // `<-` is a token to Lean, read before any comment: in `x <-- y` the first `-` is the arrow's,
+      // and `- y` is code. (Of Lean's tokens only `<-` ends in a `-`, web/shared/leanwords.ts.)
+      i++;
+    } else if (c === "-" && next === "-") {
       let j = i;
       while (j < text.length && text[j] !== "\n") j++;
       blank(i, j, [code, bare]);
       i = j;
     } else if (c === "/" && next === "-") {
       let depth = 1;
-      let j = i + 2;
+      // A doc comment opens with `/--` or `/-!`, three characters: Lean reads its body from after
+      // them, so in `/--/` the `-/` is not a close (lii-0lv.3.13).
+      let j = text[i + 2] === "-" || text[i + 2] === "!" ? i + 3 : i + 2;
       while (j < text.length && depth > 0) {
         const two = text.slice(j, j + 2);
         if (two === "/-") depth++;

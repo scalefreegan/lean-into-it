@@ -1285,13 +1285,26 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   review: after a crash, a timeout or a restart, perhaps on a rebuilt
   library, the reading is asked again; `LeanServer.opens`). Not covered: a
   lesson's Lean snippets, author content checked as before.
+- Comments where Lean has them (`lii-0lv.3.14`, `lii-0lv.3.13`): the
+  lexer every word check reads through (`lex`, `web/shared/proof.ts`:
+  `escapesIn` for proof bodies, `scratchProblems` for the Tutor's Lean)
+  took any `--` for a comment, but Lean reads the token `<-` first, so in
+  `let x <-- (by run_tac …)` the rest was live to Lean and unseen by the
+  filter (Lean accepted such a Tutor file and ran its IO); and it read a
+  doc comment's body from the second character, so in `/--/` it closed
+  the comment Lean leaves open, and a `run_cmd` after Lean's real close
+  went unseen (Lean ran it). Of Lean's tokens only `<-` ends in a `-`;
+  a doc comment's body is read from after `/--` or `/-!`. Two other
+  comment readers do not decide what Lean runs and are unchanged
+  (`withoutComments` in `contentcheck.ts` sorts a lesson's snippets,
+  `headerOf` in `lsp.ts` finds the imports).
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-23 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+21 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1312,8 +1325,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-0lv.3.4` | What a specification leaves out (`programs-7-specifications`) | 2 |  |
 | `lii-0lv.3.5` | Sorted, and the same elements (`programs-7-sorted-permutation`) | 2 |  |
 | `lii-0lv.3.6` | Insertion sort, proved (`programs-7-insertion-sort`) | 2 | `.3.5` |
-| `lii-0lv.3.14` | Word filter: `<--` is `<-` to Lean, so a `run_tac` after it passes `scratchProblems` and Lean accepts it (found in PR #102's seventh review) | 1 |  |
-| `lii-0lv.3.13` | Word filter: a `/--/` comment hides Lean from `scratchProblems` (found in PR #102's third review) | 2 |  |
 | `lii-0lv.3.7` | Why it stops (`programs-7-termination`) | 2 | `.3.1` |
 | `lii-0lv.3.8` | Binary search (`programs-7-binary-search`) | 2 | `.3.1`, `.3.7` |
 | `lii-0lv.3.9` | Trees and structural induction (`programs-7-trees`) | 2 |  |

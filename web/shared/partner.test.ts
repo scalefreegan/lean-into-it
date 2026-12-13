@@ -139,3 +139,14 @@ test("each block gets Lean's verdict under it, in Lean's name and not the Tutor'
   assert.match(verdictLine({ kind: "not-run", why: "“#eval” is not run for the Tutor: x" }), /not checked \(“#eval” is not run/);
   assert.match(verdictLine({ kind: "unasked", why: "Lean took too long" }), /could not be asked \(Lean took too long\)/);
 });
+
+test("comments are where Lean has them: `<--` is the arrow `<-` and code after it, `/--/` opens a doc comment", () => {
+  // lii-0lv.3.14: Lean reads `<-` before any comment, so the rest of the line is live (verified: Lean ran it).
+  const arrow = 'instance : Neg (Id Int) := ⟨fun x => x⟩\ndef g : Id Int := do\n  let x <-- (by (run_tac (IO.println "HIDDEN" : IO Unit)); exact (0 : Int))\n  return x';
+  assert.ok(names(arrow).includes("run_tac"), JSON.stringify(names(arrow)));
+  // lii-0lv.3.13: `/--` is three characters; its `-/` is not the close, so `run_cmd` after the real close is live.
+  assert.ok(names('/--/\n-- -/ run_cmd IO.println "X"\ntheorem t : True := trivial').includes("run_cmd"));
+  // What stays a comment: after a space, after `<-` with a space, a doc comment closed in the ordinary way.
+  assert.deepEqual(names("-- a comment\ntheorem t (a b : ℕ) (h : a = b) : b = a := by\n  rw [<- h] -- back\n  /- note -/\n/-- doc -/\ntheorem u : True := trivial\n/-! module doc -/"), []);
+  assert.deepEqual(names("theorem t : True := by\n  trivial -- x <--- y\n"), []);
+});

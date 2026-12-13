@@ -513,3 +513,8 @@ test("Lean's reading of a file is made at the theorem's own line, after the give
   // An error on the line of the reading is no reading.
   assert.equal(commandsOf([{ ...info("lii-commands:\n1:0:x:ok")[0]!, severity: "error" as const }], source), null);
 });
+
+test("a proof body's comments are where Lean has them: `<--` hides nothing after the arrow", () => {
+  assert.deepEqual(escapesIn("exact (do let x <-- (by run_tac (pure ()); exact 0); pure x : Id ℕ)").map((e) => e.name), ["run_tac"]);
+  assert.deepEqual(escapesIn("rw [<- h] -- c\nx <--- y").map((e) => e.name), []);
+});
