@@ -1350,7 +1350,10 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   review: `html%{…}` (core), `jsx%{…}` and the scoped `<b>…</b>` of
   ProofWidgets read raw text, where `(` and `--` are characters; they
   are refused (`html%`, `jsx%`, `ProofWidgets`), and a note starts only
-  after a space or tab, Lean's whitespace, not JavaScript's `\s`.
+  after a space (a tab is an error to Lean), not JavaScript's `\s`. A
+  tenth review: the forbid list (`forbiddenIn`) still skipped what `lex`
+  took for a comment, so `first | rw [<--a] | omega` used a forbidden
+  `omega` and was solved; it now skips only the notes (`withoutNotes`).
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

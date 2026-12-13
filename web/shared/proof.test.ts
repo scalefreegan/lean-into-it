@@ -97,12 +97,14 @@ test("a forbidden tactic is found as a whole word, outside comments", () => {
   assert.deepEqual(forbiddenIn("intro h\n  simp", forbid), ["simp"]);
   assert.deepEqual(forbiddenIn("exact hP", forbid), []);
   assert.deepEqual(forbiddenIn("exact?", forbid), ["exact?"]);
-  assert.deepEqual(forbiddenIn("intro h -- then tauto\n/- simp -/ exact h", forbid), []);
+  assert.deepEqual(forbiddenIn("intro h -- then tauto\nexact h", forbid), []);
+  // Only notes are skipped; a block comment is refused by escapesIn first (lii-0lv.3.14).
+  assert.deepEqual(forbiddenIn("intro h\n/- simp -/ exact h", forbid), ["simp"]);
   assert.deepEqual(forbiddenIn("first | tauto | rfl", forbid), ["tauto"]);
   // A string is not a comment: neither of these hides the tactic after it.
   assert.deepEqual(forbiddenIn('have := "--"; tauto', forbid), ["tauto"]);
   assert.deepEqual(forbiddenIn('have := "/-"\ntauto\n-- -/', forbid), ["tauto"]);
-  assert.deepEqual(forbiddenIn("/- a /- nested -/ tauto -/ exact h", forbid), []);
+  assert.deepEqual(forbiddenIn("/- a /- nested -/ tauto -/ exact h", forbid), ["tauto"], "a block comment hides nothing (escapesIn refuses it)");
   assert.equal(judge([], "tauto", forbid).solved, false);
 });
 
@@ -620,4 +622,11 @@ test("parsers that read raw text are refused: in html%{…} and JSX a ( or -- is
     assert.ok(escapesIn(body).some((e) => e.name === "html% / jsx%" || e.name === "ProofWidgets"), body);
   // Only a space or the line's start makes a note: after a no-break space the `"` is still read.
   assert.deepEqual(escapesIn('exact hP\u00a0-- "x').map((e) => e.name), ['"']);
+});
+
+test("the forbid list skips only notes: after `<--` a forbidden tactic is live to Lean", () => {
+  // Tenth review of lii-0lv.3.14: Lean accepted this with omega forbidden.
+  assert.deepEqual(forbiddenIn("first | rw [<--a] | omega", ["omega"]), ["omega"]);
+  assert.deepEqual(forbiddenIn("exact hP -- not omega\n-- omega", ["omega"]), []);
+  assert.deepEqual(forbiddenIn("omega--x", ["omega"]), ["omega"]);
 });

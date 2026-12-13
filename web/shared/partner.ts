@@ -82,9 +82,10 @@ export interface ScratchProblem {
 }
 
 /**
- * Why scratch Lean is not sent to Lean at all; empty when it may be. Strings
- * are searched as well as code (an interpolated string holds code), comments
- * are not.
+ * Why scratch Lean is not sent to Lean at all; empty when it may be. The
+ * whole text is searched, strings and comments included: where a comment
+ * starts is a guess here, and a misread one would hide live Lean
+ * (lii-0lv.3.14).
  */
 export function scratchProblems(lean: string): ScratchProblem[] {
   const found: ScratchProblem[] = [];
