@@ -1387,11 +1387,14 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   them, under the learner's unsandboxed Lean.
 - How Level 7 proves a loop (`lii-0lv.3.2`, a decision): no
   verification-condition tool. In the pinned Lean `mvcgen` works under
-  `import Mathlib` but shows the learner a deprecation warning, and
-  `vcgen` is experimental and could not read the goal. A loop over
-  `List.range n` (not `[0:n]`, which is `Std.Legacy.Range` here) becomes a
-  fold with plain `simp`, and its invariant, stated for any starting value,
-  is an induction like Level 2's. A worked exercise (the sum loop,
+  `import Mathlib` but shows the learner a deprecation warning (the whole
+  `Std.Do` proof mode is deprecated), and `vcgen` works with the `Std.WP`
+  bridge but shows an "experimental" warning on every check. A `for` loop
+  over a list (`List.range n`, not `[0:n]`, which is `Std.Legacy.Range`
+  here) becomes a fold with plain `simp`, and its invariant, stated for any
+  starting value, is an induction like Level 2's. An `if` in the body needs
+  `← apply_ite`, an early return an induction over `forIn`; `while` and
+  `repeat` are out of reach, so Level 7's loops are `for` over a list. A worked exercise (the sum loop,
   `2 * sumTo n = n * (n - 1)`) is solved through the app's real check in
   `web/server/lean.test.ts`; the reasons and what the loop stepper must
   show are on the bead's design.

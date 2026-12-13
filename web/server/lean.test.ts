@@ -592,9 +592,10 @@ test("the kernel replay passes an honest proof, with the given's definitions, re
 });
 
 test("a loop proved by its invariant, as Level 7 will teach it: the loop is a fold, the invariant an induction (lii-0lv.3.2)", { skip }, async () => {
-  // The decision on lii-0lv.3.2: no verification-condition tool (mvcgen is deprecated in the pinned Lean,
-  // vcgen experimental and unable to read this goal). The loop runs over a list, which simp turns into a
-  // fold; the invariant, for any starting value, is proved by induction.
+  // The decision on lii-0lv.3.2: no verification-condition tool (mvcgen is deprecated in the pinned Lean;
+  // vcgen works with the Std.WP bridge but shows the learner an "experimental" warning on every check).
+  // The loop runs over a list, which simp turns into a fold; the invariant, for any starting value, is
+  // proved by induction.
   const loop = {
     ...exercise("use-it"),
     id: "sum-loop",
@@ -628,9 +629,12 @@ test("a loop proved by its invariant, as Level 7 will teach it: the loop is a fo
   const reply = await checkExercise(leanServer(), loop, loop.solution);
   assert.equal(reply.solved, true, JSON.stringify(reply.diagnostics));
   assert.ok(Date.now() - started < 20_000);
-  // A wrong invariant is refused: k * k instead of k * (k - 1).
+  // A wrong specification is refused, and for the right reason: the proof does not close it (unsolved
+  // goals), not a parse or elaboration error.
   const wrong = await checkExercise(leanServer(), { ...loop, statement: "(n : ℕ) : 2 * sumTo n = n * n" } as Exercise, loop.solution);
   assert.equal(wrong.solved, false);
+  const errors = wrong.diagnostics.filter((d) => d.severity === "error");
+  assert.ok(errors.length > 0 && errors.every((d) => /unsolved goals/.test(d.message)), JSON.stringify(errors));
 });
 
 test("Lean says whether a body stayed inside the brackets it is written in (lii-2mh)", { skip }, async () => {
