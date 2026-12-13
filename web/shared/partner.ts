@@ -61,7 +61,19 @@ const all = (words: string[], why: string, pattern = word) => words.map((w) => (
 
 /** What scratch Lean may not name, and why, in the Tutor's words. */
 const REFUSED: { pattern: RegExp; name: string; why: string }[] = [
-  ...all(["run_tac", "run_cmd", "run_elab", "run_meta", "by_elab", "initialize", "builtin_initialize", "unsafe", "implemented_by", "extern", "native_decide", "bv_decide", "plausible", "slim_check"], "it runs a program"),
+  // Also as the start of a longer name (Qq's `by_elabq`, `run_tacq`; the `bv_` family), lii-nc7.
+  ...["run_tac", "run_cmd", "run_elab", "run_meta", "by_elab", "bv_"].map((w) => ({ pattern: new RegExp(w), name: w, why: "it runs a program" })),
+  // What evaluates a term the file writes, compiled, or reads a file (lii-nc7's survey).
+  ...all(["Qq", "success_if_fail_with_msg", "pi_lower_bound", "pi_upper_bound", "from_lrat", "lrat_proof", "dyadic_interval", "test_extern", "simp_config", "oracle", "preprocessors"], "it evaluates code the file writes"),
+  // A name and a `.` before them make a name (`Matrix.trace`); a `.` alone is Lean's focusing dot.
+  // A name (a letter or `_` first, not a number: `iterate 0x2.trace` ran) then a `.`, as in proof.ts.
+  ...["trace", "inclusion"].map((w) => ({ pattern: new RegExp(`(?<!(?<![A-Za-z0-9_'])[A-Za-z_][A-Za-z0-9_']*\\.)${w}($|[^A-Za-z0-9_'])`), name: w, why: "it evaluates code the file writes" })),
+  // Parsers that read raw text, as proof.ts refuses them: where a comment or a string is is then no longer Lean's.
+  { pattern: /html%|jsx%/, name: "html% / jsx%", why: "it reads raw text" },
+  ...all(["ProofWidgets"], "its syntax reads raw text", name),
+  ...all(["idbg"], "it opens a listener on this machine"),
+  { pattern: /eval%/, name: "eval%", why: "it evaluates code the file writes" },
+  ...all(["initialize", "builtin_initialize", "unsafe", "implemented_by", "extern", "native_decide", "bv_decide", "plausible", "slim_check"], "it runs a program"),
   ...all(["native", "config"], "it can make a tactic run a program", name),
   ...all(["elab", "elab_rules", "macro", "macro_rules", "syntax", "notation", "infix", "infixl", "infixr", "prefix", "postfix", "declare_syntax_cat", "simproc", "dsimproc", "simproc_decl", "binder_predicate", "attribute"], "it extends Lean with code of the file's own"),
   ...all(["Lean", "Meta", "Elab", "Macro", "Syntax", "Expr", "MetaM", "TacticM", "CoreM", "SimpM", "MacroM", "evalExpr", "Testable", "NormNumExt", "PositivityExt"], "it is Lean's own programming interface", name),
@@ -169,19 +181,17 @@ export function isLean(lang: string | undefined): boolean {
  *  Their file is theirs and Lean runs all of it; a block that would run a
  *  program is for them to type, not one click away. */
 export function insertable(code: string, lang?: string): boolean {
-  return isLean(lang) && code.trim() !== "" && fragmentProblems(code).length === 0;
-}
-
-/** `scratchProblems` for a block that may be part of a proof: tactic lines
- *  in the first column are no fault there. */
-function fragmentProblems(code: string): ScratchProblem[] {
-  return scratchProblems(code).filter((p) => !/must begin a theorem/.test(p.message));
+  // Inserted at the end of the learner's file, in the first column, and run there by the learner's
+  // own Lean, which no sandbox holds: so only a block that stands alone, held to every rule the Tutor's
+  // scratch Lean is, first column included. Tactic lines alone would start where a command must, and
+  // Lean's recovery would read commands out of them (lii-nc7); the learner types those.
+  return isLean(lang) && code.trim() !== "" && standsAlone(code) && scratchProblems(code).length === 0;
 }
 
 /** Whether a block is something Lean can be asked about by itself: it has a
  *  declaration or a command of its own, not just tactic lines. */
 export function standsAlone(code: string): boolean {
-  return /^\s*(?:(?:private|protected|noncomputable|@\[[^\]]*\])\s+)*(theorem|lemma|example|def|abbrev|instance|structure|inductive|#check|#print|#reduce|#synth)\b/m.test(lex(code).bare);
+  return /^\s*(?:open\s+[^\n]*?\s+in\s+)?(?:(?:private|protected|noncomputable|@\[[^\]]*\])\s+)*(theorem|lemma|example|def|abbrev|instance|structure|inductive|class|#check_failure|#check|#print|#reduce|#synth)(?![A-Za-z0-9_'])/m.test(lex(code).bare);
 }
 
 /** What Lean said of one block, as the line shown under it. */

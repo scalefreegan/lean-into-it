@@ -183,7 +183,7 @@ test("a body that would step outside a proof is refused, with the line it is on"
   assert.deepEqual(names("set_option debug.skipKernelTC true in\nexact h"), ["0:set_option"]);
   assert.deepEqual(names("exact hP\n#exit"), ["1:#exit"]);
   assert.deepEqual(names("native_decide"), ["0:native_decide"]);
-  assert.deepEqual(names("decide +native"), ["0:+native"]);
+  assert.deepEqual(names("decide +native"), ["0:native"]);
   assert.deepEqual(names("exact lii_exercise P Q hP hPQ"), ["0:lii_exercise"]);
   assert.deepEqual(names("open Lean in exact h"), ["0:Lean"]);
   // Closing the bracket the body sits in would let commands follow.
@@ -204,15 +204,17 @@ test("a body that would step outside a proof is refused, with the line it is on"
   assert.deepEqual(names("exact { c with x := 1 }"), [], "braces outside strings are ordinary Lean");
   assert.deepEqual(names("exact f '{' '}'"), [], "a brace as a character literal");
   // Native evaluation written as an option, on one line or across two, after a dot or not.
-  assert.deepEqual(names("exact (by decide (config := { native := true }) : True)"), ["0:native :="]);
-  assert.deepEqual(names("decide (config := {native:=true})"), ["0:native :="]);
-  assert.deepEqual(names("decide (config := { native\n  := true })"), ["0:native :="]);
-  assert.deepEqual(names("exact (Foo.native := 1)"), ["0:native :="]);
+  // (`config` and a bare `native` are refused besides, lii-nc7: the option spelling is still named.)
+  assert.ok(names("exact (by decide (config := { native := true }) : True)").includes("0:native :="));
+  assert.ok(names("decide (config := {native:=true})").includes("0:native :="));
+  assert.ok(names("decide (config := { native\n  := true })").includes("0:native :="));
+  assert.ok(names("exact (Foo.native := 1)").includes("0:native :="));
   // A word counts at the end of any name (what precedes it may be a token, lii-0lv.3.14), so this is refused too.
-  assert.deepEqual(names("exact { c with alternative := true }"), ["0:native :="]);
+  assert.ok(names("exact { c with alternative := true }").includes("0:native :="));
   // An array literal is not a command; a name that only contains one of the words is fine.
   assert.deepEqual(names("exact #[1, 2].size_pos"), []);
-  assert.deepEqual(names("exact my_run_tac_lemma h"), []);
+  // Except the words that run code, which count inside any name (Qq's `run_tacq`, lii-nc7).
+  assert.deepEqual(names("exact my_run_tac_lemma h"), ["0:run_tac"]);
   assert.deepEqual(names("exact LeanLike.foo"), []);
   assert.equal(judge([], "run_tac foo").solved, false);
   assert.match(judge([], "run_tac foo").refusal ?? "", /run_tac/);
@@ -646,4 +648,31 @@ test("the bracket Lean reports: closed at the server's `)` with nothing after it
   assert.equal(bracketOf([], source), null);
   // The bracket line is not a command.
   assert.equal(commandsOf(report("bracket 4:2 4:3 4:3"), source)?.length, 1);
+});
+
+test("what evaluates code the proof writes is refused, though it names no program (lii-nc7's survey)", () => {
+  // by_elabq and eval% wrote a file from a proof body that passed every check, and the theorem was accepted.
+  for (const [body, name] of [
+    ["open Qq in exact by_elabq (pure q(trivial))", "by_elab"],
+    ["open Qq in run_tacq pure ()", "run_tac"],
+    ["exact (eval% 2 + 2 : ℕ) ▸ trivial", "eval%"],
+    ["decide (config := ⟨false, true, true, false⟩)", "config"],
+    ["decide (config := .mk false true true false)", "config"],
+    ["exact include_str x", "include_str"],
+    ["trace (toString 1)", "trace"],
+    ["pi_lower_bound [1]", "pi_lower_bound"],
+    ["linarith (oracle := o)", "oracle"],
+    ["aesop (simp_config := c)", "simp_config"],
+    ["plausible", "plausible"],
+    ["exact from_lrat a b", "from_lrat"],
+    ["bv_decide", "bv_"],
+    ["success_if_fail_with_msg m skip", "success_if_fail_with_msg"],
+  ] as const)
+    assert.ok(escapesIn(body).some((e) => e.name === name), `${body}: ${JSON.stringify(escapesIn(body))}`);
+  // Names that end in the same words stay names after a dot; everyday tactics pass.
+  // A `.` alone is the focusing dot: `.trace x` and `.inclusion` ran (PR #106's review); so did `<;>.trace`.
+  for (const [body, name] of [[".trace (toString 1)", "trace"], ["trivial <;>.trace x", "trace"], [".inclusion [core]", "inclusion"], ["exact idbg (1 + 1); trivial", "idbg"], ["iterate 0x2.trace s", "trace"], ["iterate 0b1.inclusion [core]", "inclusion"], ["iterate 0o7.trace s", "trace"]] as const)
+    assert.ok(escapesIn(body).some((e) => e.name === name), body);
+  for (const body of ["simp [Matrix.trace]", "exact Set.inclusion h", "rw [Matrix.trace_mul_comm]", "simp [Nat.Matrix.trace]", "exact h'.trace", "exact h_1.trace", "linarith", "nlinarith [sq_nonneg x]", "decide", "aesop", "trace_state"])
+    assert.deepEqual(escapesIn(body), [], body);
 });
