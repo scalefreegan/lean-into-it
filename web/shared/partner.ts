@@ -65,7 +65,9 @@ const REFUSED: { pattern: RegExp; name: string; why: string }[] = [
   ...["run_tac", "run_cmd", "run_elab", "run_meta", "by_elab", "bv_"].map((w) => ({ pattern: new RegExp(w), name: w, why: "it runs a program" })),
   // What evaluates a term the file writes, compiled, or reads a file (lii-nc7's survey).
   ...all(["Qq", "success_if_fail_with_msg", "pi_lower_bound", "pi_upper_bound", "from_lrat", "lrat_proof", "dyadic_interval", "test_extern", "simp_config", "oracle", "preprocessors"], "it evaluates code the file writes"),
-  ...["trace", "inclusion"].map((w) => ({ pattern: new RegExp(`(^|[^.])${w}($|[^A-Za-z0-9_'])`), name: w, why: "it evaluates code the file writes" })),
+  // A name and a `.` before them make a name (`Matrix.trace`); a `.` alone is Lean's focusing dot.
+  ...["trace", "inclusion"].map((w) => ({ pattern: new RegExp(`(^|[^.]|(^|[^A-Za-z0-9_'])\\.)${w}($|[^A-Za-z0-9_'])`), name: w, why: "it evaluates code the file writes" })),
+  ...all(["idbg"], "it opens a listener on this machine"),
   { pattern: /eval%/, name: "eval%", why: "it evaluates code the file writes" },
   ...all(["initialize", "builtin_initialize", "unsafe", "implemented_by", "extern", "native_decide", "bv_decide", "plausible", "slim_check"], "it runs a program"),
   ...all(["native", "config"], "it can make a tactic run a program", name),
@@ -185,7 +187,7 @@ export function insertable(code: string, lang?: string): boolean {
 /** Whether a block is something Lean can be asked about by itself: it has a
  *  declaration or a command of its own, not just tactic lines. */
 export function standsAlone(code: string): boolean {
-  return /^\s*(?:(?:private|protected|noncomputable|@\[[^\]]*\])\s+)*(theorem|lemma|example|def|abbrev|instance|structure|inductive|#check|#print|#reduce|#synth)\b/m.test(lex(code).bare);
+  return /^\s*(?:open\s+[^\n]*?\s+in\s+)?(?:(?:private|protected|noncomputable|@\[[^\]]*\])\s+)*(theorem|lemma|example|def|abbrev|instance|structure|inductive|class|#check_failure|#check|#print|#reduce|#synth)(?![A-Za-z0-9_'])/m.test(lex(code).bare);
 }
 
 /** What Lean said of one block, as the line shown under it. */

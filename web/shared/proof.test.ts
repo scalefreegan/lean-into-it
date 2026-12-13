@@ -670,6 +670,9 @@ test("what evaluates code the proof writes is refused, though it names no progra
   ] as const)
     assert.ok(escapesIn(body).some((e) => e.name === name), `${body}: ${JSON.stringify(escapesIn(body))}`);
   // Names that end in the same words stay names after a dot; everyday tactics pass.
-  for (const body of ["simp [Matrix.trace]", "exact Set.inclusion h", "exact h.trace", "linarith", "nlinarith [sq_nonneg x]", "decide", "aesop"])
+  // A `.` alone is the focusing dot: `.trace x` and `.inclusion` ran (PR #106's review); so did `<;>.trace`.
+  for (const [body, name] of [[".trace (toString 1)", "trace"], ["trivial <;>.trace x", "trace"], [".inclusion [core]", "inclusion"], ["exact idbg (1 + 1); trivial", "idbg"]] as const)
+    assert.ok(escapesIn(body).some((e) => e.name === name), body);
+  for (const body of ["simp [Matrix.trace]", "exact Set.inclusion h", "rw [Matrix.trace_mul_comm]", "linarith", "nlinarith [sq_nonneg x]", "decide", "aesop", "trace_state"])
     assert.deepEqual(escapesIn(body), [], body);
 });

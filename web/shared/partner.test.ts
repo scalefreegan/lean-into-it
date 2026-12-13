@@ -184,4 +184,10 @@ test("the Tutor's Lean may not evaluate code it writes either: by_elabq, eval%, 
   ] as const)
     assert.ok(names(lean).includes(name), `${lean}: ${JSON.stringify(names(lean))}`);
   assert.deepEqual(names("example (A B : Set ℕ) (h : A ⊆ B) : A → B := Set.inclusion h"), []);
+  assert.ok(names("example : True := by\n  .trace x\n  trivial").includes("trace"));
+  assert.ok(names("example : True := by\n  exact idbg 1; trivial").includes("idbg"));
+  // What stands alone keeps its Insert button: a class, `open … in` before a theorem, #check_failure.
+  assert.equal(insertable("class Foo (α : Type) where\n  x : α"), true);
+  assert.equal(insertable("open Real in theorem x : 0 < π := pi_pos"), true);
+  assert.equal(insertable("#check_failure (1 : String)"), true);
 });

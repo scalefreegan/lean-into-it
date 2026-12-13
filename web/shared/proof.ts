@@ -379,9 +379,11 @@ const ESCAPES: { pattern: RegExp; name: string }[] = [
     pattern: new RegExp(`()${word}($|[^A-Za-z0-9_'])`),
     name: word,
   })),
-  // Words that are also the end of an ordinary name (`Matrix.trace`, `Set.inclusion`): after a `.` no
-  // tactic can start, so there they are names.
-  ...["trace", "inclusion", "native"].map((word) => ({ pattern: new RegExp(`(^|[^.])${word}($|[^A-Za-z0-9_'])`), name: word })),
+  // Words that are also the end of an ordinary name (`Matrix.trace`, `Set.inclusion`): only after a
+  // name and a `.` are they a name. A `.` alone is the focusing dot to Lean (`.trace x` ran it, PR #106's review).
+  ...["trace", "inclusion", "native"].map((word) => ({ pattern: new RegExp(`(^|[^.]|(^|[^A-Za-z0-9_'])\\.)${word}($|[^A-Za-z0-9_'])`), name: word })),
+  // Core's debugger: in the server it opens a listener on this machine and waits (PR #106's review).
+  { pattern: /()idbg($|[^A-Za-z0-9_'])/, name: "idbg" },
   { pattern: /eval%/, name: "eval%" },
   // A syntax quotation: no proof needs one, and it is where a command can hide from a reading of the file.
   { pattern: /`\(/, name: "`(" },
