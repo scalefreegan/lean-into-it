@@ -1306,8 +1306,13 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   (IO.FS.writeFile …)` wrote a file and was judged solved). A word now
   counts after anything but a letter or `_`. The bracket check, which read
   `lex`'s blanked text, also counts the whole text (a `)` after `<--` is
-  live to Lean), so a `")"` in a proof's string is refused. Refusals say
-  that comments count.
+  live to Lean), so a `)` in a proof's string is refused. Refusals say
+  that comments count. A third review: a hex number ends in a letter
+  (`0xarun_tac` is `0xa` then `run_tac`; Lean wrote a file), so a word
+  after `0x…` counts too; and a `(` in a literal could pay for a hidden
+  `)`, so a `(` is counted only outside strings and comments while every
+  `)` is (a `-- ` note's own are dropped). Over-refused now: a `)` in a
+  string, and a numbered list in a block comment (`/- 1) … -/`).
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

@@ -327,18 +327,19 @@ export function lex(body: string): { code: string; bare: string; openComment: nu
 
 /** Ways a tactic block can run a program or change Lean's settings instead of proving. A word
  *  counts wherever it is not the end of a longer name: after a digit (`1run_tac` is `1` then
- *  `run_tac` to Lean), a `'`, a `.` or any symbol it is refused. */
+ *  `run_tac` to Lean), a hex number's letters (`0xarun_tac` is `0xa` then `run_tac`), a `'`, a `.`
+ *  or any symbol it is refused. */
 const ESCAPES: { pattern: RegExp; name: string }[] = [
   ...["run_tac", "run_cmd", "run_elab", "run_meta", "by_elab", "set_option", "native_decide", "unsafe"].map((word) => ({
-    pattern: new RegExp(`(^|[^A-Za-z_])${word}($|[^A-Za-z0-9_'])`),
+    pattern: new RegExp(`(^|[^A-Za-z_]|0[xX][0-9A-Fa-f]*)${word}($|[^A-Za-z0-9_'])`),
     name: word,
   })),
   { pattern: /\+native($|[^A-Za-z0-9_'])/, name: "+native" },
   // A syntax quotation: no proof needs one, and it is where a command can hide from a reading of the file.
   { pattern: /`\(/, name: "`(" },
   // Lean's own programming interface (Lean.addDecl, open Lean in …).
-  { pattern: /(^|[^A-Za-z_])Lean($|[^A-Za-z0-9_'])/, name: "Lean" },
-  { pattern: new RegExp(`(^|[^A-Za-z_])${THEOREM}($|[^A-Za-z0-9_'])`), name: THEOREM },
+  { pattern: /(^|[^A-Za-z_]|0[xX][0-9A-Fa-f]*)Lean($|[^A-Za-z0-9_'])/, name: "Lean" },
+  { pattern: new RegExp(`(^|[^A-Za-z_]|0[xX][0-9A-Fa-f]*)${THEOREM}($|[^A-Za-z0-9_'])`), name: THEOREM },
 ];
 /** `#exit`, `#eval`, `#print` …: commands, which have no place in a proof. Not `#[1, 2]`. */
 const HASH_COMMAND = /#[A-Za-z_]+/;
@@ -374,7 +375,7 @@ export function escapesIn(body: string): Escape[] {
     found.push({ name: "{", line, message: "A “{” inside a string is not accepted in an exercise: Lean can read what follows it as code. Write \\{ for the character itself." });
   }
   // The option spelling of native evaluation, which may run over two lines.
-  const native = /(^|[^A-Za-z_])native\s*:=/.exec(text);
+  const native = /(^|[^A-Za-z_]|0[xX][0-9A-Fa-f]*)native\s*:=/.exec(text);
   if (native && !found.some((f) => f.name === "native :=")) {
     found.push({ name: "native :=", line: text.slice(0, native.index + native[1].length).split("\n").length - 1, message: "“native :=” runs a program or changes Lean's settings rather than making a proof step, so it is not accepted in an exercise. The Playground will run it." });
   }
@@ -410,16 +411,19 @@ function escapesOf(code: string, bare: string): Escape[] {
       const m = /(^|\s)--/.exec(l);
       if (!m) return l;
       const at = m.index + m[1].length;
-      return /"|-\//.test(l.slice(at)) ? l : l.slice(0, at);
+      return /"|-\//.test(l.slice(at)) ? l : l.slice(0, at) + " ".repeat(l.length - at);
     })
     .join("\n");
-  for (const reading of [bare, whole]) {
+  // Twice: in `bare` alone, and with each `(` from `bare` and each `)` from the whole text, so a `(`
+  // in a string or character literal cannot pay for a `)` the guess hid (`'(' … <-- )`). Same length.
+  for (const mixed of [false, true]) {
     let depth = 0;
     let line = 0;
-    for (const c of reading) {
+    for (let i = 0; i < bare.length; i++) {
+      const c = bare[i];
       if (c === "\n") line++;
       else if (c === "(") depth++;
-      else if (c === ")" && --depth < 0) {
+      else if ((mixed ? whole[i] : c) === ")" && --depth < 0) {
         found.push({ name: ")", line, message: "This line closes a bracket that was never opened." });
         break;
       }

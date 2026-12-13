@@ -160,4 +160,5 @@ test("nothing hides in a comment: the whole text is searched, so a comment misre
 
 test("a refused word glued to a number is refused: Lean reads `1run_cmd` as `1` then `run_cmd`", () => {
   assert.ok(names("example : True := trivial\n1run_cmd pure ()").includes("run_cmd"));
+  assert.ok(names("example : True := by\n  iterate 0xarun_tac do println! \"ran\"\n  trivial").includes("run_tac"));
 });
