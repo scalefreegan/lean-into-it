@@ -1327,14 +1327,20 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   (no character literals, `--` a comment only after a space) has it as
   code too. The cost of refusing words at the end of any name falls
   mostly on the Tutor's Lean: `IsPiSystem`, `stoppedProcess`,
-  `alternative`, `List.take_prefix`, `annotation` are refused there.
+  `alternative`, `List.take_prefix`, `annotation` are refused there. A
+  sixth review: Lean reads past the character after `/-` unchecked, so
+  `/--/` stays open and `/-/-` nests once, where `lex` scanned from the
+  second character; a body closed the theorem's bracket and appended a
+  `where`, passing `#lii_commands` too, and was solved. `lex` now reads
+  a block comment from its third character (the first commit's fix for
+  `lii-0lv.3.13`, needed after all).
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-22 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+23 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1350,6 +1356,7 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
+| `lii-2mh` | A Lean-side check that the proof body stays inside its brackets (a body that closed them appended a `where` and was solved; found in PR #104's sixth review) | 1 |  |
 | `lii-nc7` | Word filters: commands that run code with no refused word; a block the learner Inserts skips the first-column rule (found in PR #104's second review) | 1 |  |
 | `lii-0lv.3.2` | Decide how Level 7 proves a loop in the pinned Lean | 2 |  |
 | `lii-0lv.3.3` | Program stepper: a loop with its state and invariant | 2 | `.3.2` |

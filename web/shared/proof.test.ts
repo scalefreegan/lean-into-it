@@ -573,3 +573,18 @@ test("a ( counts only where every reading has it as code: after `]'` or `⁻¹'`
   assert.deepEqual(escapesIn('have : "bar".length = 3 := rfl\nexact (hP)').map((e) => e.name), []);
   assert.deepEqual(escapesIn("have : xs[0]'h = (1 : ℕ) := (rfl)\nexact (f 'a' (g x)) -- a (note)").map((e) => e.name), []);
 });
+
+test("a block comment is read from the character after `/-`'s next, as Lean reads it: `/--/` stays open, `/-/-` nests once", () => {
+  // Sixth review of lii-0lv.3.14: each closed the body's bracket; the `where` one was solved past #lii_commands too.
+  for (const body of [
+    "have h : True := let rec /--/ ( -/ f : Nat := 0; trivial\n)\nskip",
+    'have s : String := "" /-/- -/ ++ "x -/ " ++ "( " -- "\n)\nskip',
+    "exact let rec /--/ ( -/ f : Nat := 0; trivial\n)\nwhere g : Unit := (",
+  ])
+    assert.ok(escapesIn(body).some((e) => e.name === ")"), body);
+  assert.equal(lex("/--/ x -/ y").code, "         y".padStart(11));
+  assert.equal(lex("/-/- a -/ b").openComment, null);
+  assert.deepEqual(escapesIn("/-- doc -/\n/-! mod -/\n/- a -/ exact (hP)").map((e) => e.name), []);
+  // Recorded cost: a `)` in a block comment is counted (only a `-- ` note's are dropped).
+  assert.deepEqual(escapesIn("/- (a) -/ exact (hP)").map((e) => e.name), [")"]);
+});

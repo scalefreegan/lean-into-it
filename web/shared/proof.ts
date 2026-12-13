@@ -291,7 +291,9 @@ export function lex(body: string, { wary = false } = {}): { code: string; bare: 
       i = j;
     } else if (c === "/" && next === "-") {
       let depth = 1;
-      let j = i + 2;
+      // Lean reads past the character after `/-` without looking at it (`whitespace`, Lean/Parser/Basic.lean;
+      // for `/--` and `/-!` it is the doc comment's own): `/--/` stays open, `/-/-` nests once (lii-0lv.3.13).
+      let j = Math.min(i + 3, text.length);
       while (j < text.length && depth > 0) {
         const two = text.slice(j, j + 2);
         if (two === "/-") depth++;
