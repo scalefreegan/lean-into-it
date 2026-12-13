@@ -1354,13 +1354,25 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   tenth review: the forbid list (`forbiddenIn`) still skipped what `lex`
   took for a comment, so `first | rw [<--a] | omega` used a forbidden
   `omega` and was solved; it now skips only the notes (`withoutNotes`).
+- The brackets, by Lean (`lii-2mh`): a body that closed the bracket the
+  server writes after `by` could add to the theorem (`where …`,
+  `<;> …`) without starting a command, so `#lii_commands` missed it, and
+  only `escapesIn`'s count stood in the way, which ten reviews of
+  `lii-0lv.3.14` found guessing Lean's tokenizer wrong. `#lii_commands`
+  now also reports, from Lean's parse, where that bracket closed and where
+  the theorem ended; the server (`leftBrackets`, `commandRefusal`)
+  refuses a body unless the bracket closes at the server's own `)` with
+  nothing after it, or is left open by a parse error inside the body
+  (Lean reports that error). Checked with `escapesIn` switched off: the
+  reviews' `where` body and `) <;> (skip` were refused by Lean's report
+  alone. `escapesIn`'s count stays as the first, quick refusal.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-23 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+22 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1376,7 +1388,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-2mh` | A Lean-side check that the proof body stays inside its brackets (a body that closed them appended a `where` and was solved; found in PR #104's sixth review) | 1 |  |
 | `lii-nc7` | Word filters: commands that run code with no refused word; a block the learner Inserts skips the first-column rule (found in PR #104's second review) | 1 |  |
 | `lii-0lv.3.2` | Decide how Level 7 proves a loop in the pinned Lean | 2 |  |
 | `lii-0lv.3.3` | Program stepper: a loop with its state and invariant | 2 | `.3.2` |

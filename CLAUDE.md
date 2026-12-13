@@ -73,7 +73,8 @@ web/src/pages/           Home (the Path), Lesson, Review (#/review), Moves (#/mo
   name a way to run a program (`escapesIn`), may not start a command where
   Lean's error recovery would (Lean reads the file as a string first,
   `#lii_commands`, `lean/LeanIntoIt/Commands.lean`; `check.ts`
-  `commandRefusal`), and Lean's axiom report after
+  `commandRefusal`), nor close its brackets by Lean's own parse (the same
+  reading reports where the bracket closed, `leftBrackets`), and Lean's axiom report after
   the theorem must arrive and be clean, and so must the kernel replay under
   it (`#lii_replay`, `lean/LeanIntoIt/Replay.lean`) and the report of the
   library theorems the proof refers to (`#lii_uses`, `lean/LeanIntoIt/Uses.lean`),

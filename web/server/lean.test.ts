@@ -14,7 +14,7 @@ import { goalsText, sameGoals, unsolvedGoals, type Goal } from "../shared/goals.
 import { LAB_FIRST_LINE, labSource, TACTIC_EXAMPLES } from "../shared/lab.ts";
 import { EXERCISES } from "../shared/registry.ts";
 import { misfit, moveLine, obtainLine, obtainMisfit, readLine } from "../shared/moves.ts";
-import { assemble, axiomsOf, commandInBody, commandsOf, commandsSource, judge, replayOf, toBody } from "../shared/proof.ts";
+import { assemble, axiomsOf, bracketOf, commandInBody, commandsOf, commandsSource, judge, leftBrackets, replayOf, toBody } from "../shared/proof.ts";
 import { buildMap, type ProofMap } from "../shared/proofmap.ts";
 import { checkExercise, gapPlaces, handleCheck, handleGallery, handleLean, handlePlayground, leanError } from "./check.ts";
 import { checkSolution, checkWithLean } from "./contentcheck.ts";
@@ -589,6 +589,29 @@ test("the kernel replay passes an honest proof, with the given's definitions, re
   const result = await leanServer().check("exercise", assemble(statement, body, given), []);
   assert.equal(replayOf(result.diagnostics, body, given), "ok", JSON.stringify(result.diagnostics));
   console.log(`# kernel replay with a given of an inductive type and two recursive definitions: whole check ${Date.now() - started} ms`);
+});
+
+test("Lean says whether a body stayed inside the brackets it is written in (lii-2mh)", { skip }, async () => {
+  // These bodies escaped the brackets past every check before lii-2mh (each found in a review of
+  // lii-0lv.3.14); they are asked about here as they are, though escapesIn refuses them now.
+  const statement = "(P : Prop) (hP : P) : P";
+  for (const [body, left] of [
+    ["exact hP", false],
+    ["intro\n  exact hP", false],
+    ["exact hP +", false],
+    ["exact (hPQ hP", false],
+    ["", false],
+    ["exact let rec /--/ ( -/ f : Nat := 0; hP\n)\nwhere g : Unit := (", true],
+    ["exact hP\n) <;> (skip", true],
+    ["exact hP)\n(skip", true],
+  ] as const) {
+    const source = assemble(statement, body);
+    const read = await leanServer().check("exercise", commandsSource(source));
+    const commands = commandsOf(read.diagnostics, source);
+    const bracket = bracketOf(read.diagnostics, source);
+    assert.ok(commands?.length && bracket, body);
+    assert.equal(leftBrackets(bracket, commands[0]!.ok, body), left, `${body}\n${JSON.stringify(bracket)}`);
+  }
 });
 
 test("a body cannot end the theorem and write commands of its own, nor stop Lean before the axiom report", { skip }, async () => {

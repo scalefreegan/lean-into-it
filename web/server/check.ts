@@ -8,7 +8,7 @@ import { parseGoals, sameGoals, type Goal } from "../shared/goals.ts";
 import { UNCHANGED } from "../shared/explain.ts";
 import { withRemoved } from "../shared/interactive.ts";
 import { mapGoal, type StepGoals } from "../shared/proofmap.ts";
-import { assemble, axiomsOf, commandInBody, commandsOf, commandsSource, replayOf, usesOf, bodyLines, endOfBody, escapesIn, fillBody, fillProblem, gapPosition, judge, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Position, forbiddenIn } from "../shared/proof.ts";
+import { assemble, axiomsOf, bracketOf, commandInBody, leftBrackets, commandsOf, commandsSource, replayOf, usesOf, bodyLines, endOfBody, escapesIn, fillBody, fillProblem, gapPosition, judge, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Position, forbiddenIn } from "../shared/proof.ts";
 import type { CheckReply, CheckRequest, GalleryRequest, LeanStatus, PlaygroundReply, PlaygroundRequest } from "../shared/wire.ts";
 import { galleryExercise, type Exercise } from "../shared/content.ts";
 import { isFixed, isReading, optionGoals, readPairing, sameState } from "../shared/recognize.ts";
@@ -393,7 +393,11 @@ async function commandRefusal(lean: LeanServer, source: string, body: string, gi
   if (readSafe.has(key)) return null;
   const read = await lean.check("exercise", commandsSource(source));
   const commands = commandsOf(read.diagnostics, source);
-  if (!commands) return "Lean did not say how it reads this proof, so it was not run. Try again.";
+  const bracket = bracketOf(read.diagnostics, source);
+  if (!commands || !bracket || !commands.length) return "Lean did not say how it reads this proof, so it was not run. Try again.";
+  // Lean's own parse says whether the body stayed inside the brackets the server wrote (lii-2mh).
+  if (leftBrackets(bracket, commands[0]!.ok, body, given))
+    return "Lean reads this proof as closing the bracket it is written in, so what follows would not be a step of the proof; it was not sent to Lean. Check the brackets: every “)” needs its “(”.";
   if (!commandInBody(commands, body, given) && `${lean.opens}\n${source}` === key) {
     if (readSafe.size >= 500) readSafe.delete(readSafe.values().next().value!);
     readSafe.add(key);

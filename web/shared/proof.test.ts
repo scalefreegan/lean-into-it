@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assemble, axiomsOf, commandsOf, commandsSource, DISPLAY, HEADER, THEOREM, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
+import { assemble, axiomsOf, bracketOf, leftBrackets, commandsOf, commandsSource, DISPLAY, HEADER, THEOREM, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
 
 /** judge with nothing forbidden, Lean's report that no axiom is used, and the kernel replay's "ok", unless said otherwise. */
 const judge = (diagnostics: BodyDiagnostic[], body: string, forbid: string[] = [], axioms: string[] | null = [], replay: string | null = "ok") => judgeWith(diagnostics, body, forbid, axioms, replay);
@@ -629,4 +629,21 @@ test("the forbid list skips only notes: after `<--` a forbidden tactic is live t
   assert.deepEqual(forbiddenIn("first | rw [<--a] | omega", ["omega"]), ["omega"]);
   assert.deepEqual(forbiddenIn("exact hP -- not omega\n-- omega", ["omega"]), []);
   assert.deepEqual(forbiddenIn("omega--x", ["omega"]), ["omega"]);
+});
+
+test("the bracket Lean reports: closed at the server's `)` with nothing after it, or left open by an error inside", () => {
+  const source = assemble("(P : Prop) (hP : P) : P", "exact hP");
+  const from = source.split("\n").findIndex((l) => l.includes("theorem lii_exercise"));
+  const report = (bracket: string) => [{ severity: "info" as const, start: { line: from, character: 0 }, end: { line: from, character: 1 }, message: `lii-commands:\n1:0:Lean.Parser.Command.in:ok\n${bracket}` }];
+  const read = (bracket: string) => bracketOf(report(bracket), source)!;
+  // The body is one line: the server's `)` is the reading's line 4, column 2.
+  assert.equal(leftBrackets(read("bracket 4:2 4:3 4:3"), true, "exact hP"), false);
+  assert.equal(leftBrackets(read("bracket 3:12 4:3 3:13"), true, "exact hP"), true, "closed early");
+  assert.equal(leftBrackets(read("bracket 4:2 5:9 4:3"), true, "exact hP"), true, "something after it");
+  assert.equal(leftBrackets(read("bracket none 3:10 none"), false, "exact hP"), false, "an error inside");
+  assert.equal(leftBrackets(read("bracket none 3:10 none"), true, "exact hP"), true, "no bracket, yet no error");
+  assert.equal(leftBrackets(read("bracket none 4:3 none"), false, "exact (hP"), false, "the body's own bracket took the server's `)`");
+  assert.equal(bracketOf([], source), null);
+  // The bracket line is not a command.
+  assert.equal(commandsOf(report("bracket 4:2 4:3 4:3"), source)?.length, 1);
 });
