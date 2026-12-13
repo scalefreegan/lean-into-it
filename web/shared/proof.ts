@@ -339,6 +339,10 @@ const ESCAPES: { pattern: RegExp; name: string }[] = [
   { pattern: /\+native($|[^A-Za-z0-9_'])/, name: "+native" },
   // A syntax quotation: no proof needs one, and it is where a command can hide from a reading of the file.
   { pattern: /`\(/, name: "`(" },
+  // Parsers that read raw text, where `(`, `)` and `--` are characters, not tokens (ninth review of
+  // lii-0lv.3.14): core's `html%{…}`, ProofWidgets' `jsx%{…}` and its scoped `<b>…</b>`.
+  { pattern: /html%|jsx%/, name: "html% / jsx%" },
+  { pattern: /ProofWidgets($|[^A-Za-z0-9_'])/, name: "ProofWidgets" },
   // Lean's own programming interface (Lean.addDecl, open Lean in …).
   { pattern: /()Lean($|[^A-Za-z0-9_'])/, name: "Lean" },
   { pattern: new RegExp(`()${THEOREM}($|[^A-Za-z0-9_'])`), name: THEOREM },
@@ -412,7 +416,8 @@ function escapesOf(code: string): Escape[] {
   const notes = code
     .split("\n")
     .map((l) => {
-      const m = /(^|\s)--/.exec(l);
+      // Lean's whitespace in a line is a space (a tab is an error to it); JavaScript's \s is wider.
+      const m = /(^|[ \t])--/.exec(l);
       return m ? l.slice(0, m.index + m[1].length) + " ".repeat(l.length - m.index - m[1].length) : l;
     })
     .join("\n");

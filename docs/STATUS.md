@@ -1346,7 +1346,11 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   a space, which with no string or block comment before it is a comment
   to Lean); a `(` after any `--` on its line is not counted, every `)`
   is. None of the 962 solutions, gap proofs and options in `content/`
-  uses one. `lii-2mh` (a Lean-side check) remains the sound fix.
+  uses one. `lii-2mh` (a Lean-side check) remains the sound fix. A ninth
+  review: `html%{…}` (core), `jsx%{…}` and the scoped `<b>…</b>` of
+  ProofWidgets read raw text, where `(` and `--` are characters; they
+  are refused (`html%`, `jsx%`, `ProofWidgets`), and a note starts only
+  after a space or tab, Lean's whitespace, not JavaScript's `\s`.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

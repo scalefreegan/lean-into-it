@@ -608,3 +608,16 @@ test("what could make a ( dead to Lean is refused in a proof: a string, a block 
   // A `(` after a glued `--` is not counted (it may be in a comment), so a `)` after it must be paid for before.
   assert.deepEqual(escapesIn("exact x--(\n)").map((e) => e.name), [")"]);
 });
+
+test("parsers that read raw text are refused: in html%{…} and JSX a ( or -- is a character, not a token", () => {
+  // Ninth review of lii-0lv.3.14: each closed the proof's bracket and Lean accepted the file.
+  for (const body of [
+    "have _ := html%{(}\nexact hP\n) <;> (skip",
+    "have _ := jsx%{<b>(</b>}\nexact hP\n) <;> (skip",
+    "have _ := jsx%{<b> -- </b>}; exact hP) <;> (skip",
+    "open ProofWidgets.Jsx in have _ := <b>(</b>\nexact hP\n) <;> (skip",
+  ])
+    assert.ok(escapesIn(body).some((e) => e.name === "html% / jsx%" || e.name === "ProofWidgets"), body);
+  // Only a space or the line's start makes a note: after a no-break space the `"` is still read.
+  assert.deepEqual(escapesIn('exact hP\u00a0-- "x').map((e) => e.name), ['"']);
+});
