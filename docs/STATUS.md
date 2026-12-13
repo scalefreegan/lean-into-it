@@ -1280,8 +1280,10 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   round, and Lean's reuse of a proof's earlier steps from one check to the
   next is lost, since the reading sits between them (not measured). The
   fourth review: the first-command rule holds for an exercise's reading
-  only (a stepper's program may open with a comment), and a restart of Lean
-  forgets the clean readings. Not covered: a
+  only (a stepper's program may open with a comment). A clean reading is
+  remembered only while no Lean worker has been opened since (the fifth
+  review: after a crash, a timeout or a restart, perhaps on a rebuilt
+  library, the reading is asked again; `LeanServer.opens`). Not covered: a
   lesson's Lean snippets, author content checked as before.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is

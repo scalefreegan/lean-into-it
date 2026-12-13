@@ -387,12 +387,16 @@ const readSafe = new Set<string>();
 async function commandRefusal(lean: LeanServer, source: string, body: string, given: string): Promise<string | null> {
   // A source read before is not asked about again: the reading is the same, and asking would
   // cost Lean the work it keeps from one check of the document to the next.
-  if (readSafe.has(source)) return null;
-  const commands = commandsOf((await lean.check("exercise", commandsSource(source))).diagnostics, source);
+  // Keyed by the documents opened so far, so a Lean worker started since (after a crash, a timeout,
+  // a restart, perhaps on a rebuilt library) is asked again.
+  const key = `${lean.opens}\n${source}`;
+  if (readSafe.has(key)) return null;
+  const read = await lean.check("exercise", commandsSource(source));
+  const commands = commandsOf(read.diagnostics, source);
   if (!commands) return "Lean did not say how it reads this proof, so it was not run. Try again.";
-  if (!commandInBody(commands, body, given)) {
+  if (!commandInBody(commands, body, given) && `${lean.opens}\n${source}` === key) {
     if (readSafe.size >= 500) readSafe.delete(readSafe.values().next().value!);
-    readSafe.add(source);
+    readSafe.add(key);
   }
   const stray = commandInBody(commands, body, given);
   if (!stray) return null;
@@ -598,8 +602,6 @@ export async function handleLean(req: IncomingMessage, res: ServerResponse): Pro
     if (req.method !== "POST") return methodNotAllowed(res, "POST");
     if (!leanProblem()) {
       // A failure to start is not an error of this request: the status says it.
-      // A restart may bring another Lean (npm run lean:setup): its reading is asked again.
-      readSafe.clear();
       await leanServer().restart().catch(() => {});
       void restartTutorLean();
       warmLean();
