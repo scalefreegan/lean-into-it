@@ -1366,13 +1366,29 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   (Lean reports that error). Checked with `escapesIn` switched off: the
   reviews' `where` body and `) <;> (skip` were refused by Lean's report
   alone. `escapesIn`'s count stays as the first, quick refusal.
+- What runs code without saying so (`lii-nc7`): a survey of Lean, Mathlib
+  and the packages for what evaluates a term the proof writes, or reads a
+  file, under no refused word. Qq's `by_elabq` and `run_tacq` and
+  Mathlib's `eval%` wrote a file from a learner's proof body that passed
+  every check, and the theorem was accepted; `config :=` (also `⟨…⟩` and
+  `.mk`, compiled by linarith and aesop), `trace`, `include_str`,
+  `pi_lower_bound`/`pi_upper_bound`, `from_lrat`, `success_if_fail_with_msg`,
+  `plausible` and the `bv_` family ran code too. All are refused in proof
+  bodies (`escapesIn`) and in the Tutor's Lean (`scratchProblems`); the
+  `run_`/`by_elab`/`bv_` words now also as the start of a longer name;
+  `trace`, `inclusion` and `native` stay names after a `.`
+  (`Matrix.trace`, `Set.inclusion`). And Insert (`insertable`) offers only
+  a block that stands alone and passes every scratch rule, the first-column
+  one included: tactic lines appended at the end of the learner's file, in
+  the first column, were where Lean's recovery could read commands out of
+  them, under the learner's unsandboxed Lean.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-22 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+21 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1388,7 +1404,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-nc7` | Word filters: commands that run code with no refused word; a block the learner Inserts skips the first-column rule (found in PR #104's second review) | 1 |  |
 | `lii-0lv.3.2` | Decide how Level 7 proves a loop in the pinned Lean | 2 |  |
 | `lii-0lv.3.3` | Program stepper: a loop with its state and invariant | 2 | `.3.2` |
 | `lii-0lv.3.4` | What a specification leaves out (`programs-7-specifications`) | 2 |  |

@@ -369,11 +369,20 @@ export function lex(body: string): { code: string; bare: string; openComment: nu
  *  whether it is one (`1run_tac`, `0x_arun_tac` and `→oby_elab` are a number or a token, then
  *  `run_tac`), and no list of those has held (lii-0lv.3.14's reviews). */
 const ESCAPES: { pattern: RegExp; name: string }[] = [
-  ...["run_tac", "run_cmd", "run_elab", "run_meta", "by_elab", "set_option", "native_decide", "unsafe"].map((word) => ({
+  // Words that run code: also as the start of a longer name, since a package may add one (Qq's
+  // `by_elabq`, `run_tacq` ran IO from a proof, lii-nc7), and `bv_` for the solver's family.
+  ...["run_tac", "run_cmd", "run_elab", "run_meta", "by_elab", "bv_"].map((word) => ({ pattern: new RegExp(`()${word}`), name: word })),
+  // Each of these evaluates a term the proof writes, compiled, or reads a file (lii-nc7's survey: Mathlib's
+  // `eval%`, `trace`, `pi_lower_bound`, `from_lrat`, `success_if_fail_with_msg`; a config structure
+  // given as `config :=`, `⟨…⟩` or `.mk`, which linarith and aesop compile; Plausible's testing).
+  ...["set_option", "native_decide", "unsafe", "Qq", "include_str", "config", "simp_config", "oracle", "preprocessors", "success_if_fail_with_msg", "pi_lower_bound", "pi_upper_bound", "plausible", "slim_check", "from_lrat", "lrat_proof", "dyadic_interval", "test_extern"].map((word) => ({
     pattern: new RegExp(`()${word}($|[^A-Za-z0-9_'])`),
     name: word,
   })),
-  { pattern: /\+native($|[^A-Za-z0-9_'])/, name: "+native" },
+  // Words that are also the end of an ordinary name (`Matrix.trace`, `Set.inclusion`): after a `.` no
+  // tactic can start, so there they are names.
+  ...["trace", "inclusion", "native"].map((word) => ({ pattern: new RegExp(`(^|[^.])${word}($|[^A-Za-z0-9_'])`), name: word })),
+  { pattern: /eval%/, name: "eval%" },
   // A syntax quotation: no proof needs one, and it is where a command can hide from a reading of the file.
   { pattern: /`\(/, name: "`(" },
   // Parsers that read raw text, where `(`, `)` and `--` are characters, not tokens (ninth review of

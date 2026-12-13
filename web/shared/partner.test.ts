@@ -88,8 +88,13 @@ test("ordinary scratch files pass the first-column rule and the attribute list",
 
 test("Insert is offered for Lean that would not run a program, fragments included, and for nothing else", () => {
   assert.equal(insertable("theorem t : True := by\n  sorry", "lean"), true);
-  assert.equal(insertable("exact hP", ""), true);
-  assert.equal(insertable("intro h\napply h"), true);
+  // Tactic lines alone are not inserted: at the end of the file, in the first column, Lean would read
+  // them where a command must start, and its recovery can start one inside them (lii-nc7).
+  assert.equal(insertable("exact hP", ""), false);
+  assert.equal(insertable("intro h\napply h"), false);
+  assert.equal(insertable("example (P : Prop) (hP : P) : P := by\n  exact hP"), true);
+  // A block that stands alone is held to the first-column rule too.
+  assert.equal(insertable("example : True := trivial\nexact hP"), false);
   assert.equal(insertable("#eval IO.println 1", "lean"), false);
   assert.equal(insertable("example : True := by run_tac pure ()", "lean"), false);
   assert.equal(insertable("rm -rf x", "bash"), false);
@@ -167,4 +172,16 @@ test("a refused name counts at the end of any longer name: `→oby_elab` is the 
   assert.ok(names("example : True := by\n  iterate 0x_arun_tac do println! \"ran\"\n  trivial").includes("run_tac"));
   assert.ok(names("example : True := by\n  have := Nat →oby_elab pure x\n  trivial").includes("by_elab"));
   assert.ok(names("def f := x ≃oIO.FS.readFile").includes("IO"));
+});
+
+test("the Tutor's Lean may not evaluate code it writes either: by_elabq, eval%, trace … (lii-nc7)", () => {
+  for (const [lean, name] of [
+    ["example : True := by\n  open Qq in run_tacq pure ()", "run_tac"],
+    ["def x := eval% 2 + 2", "eval%"],
+    ["example : True := by\n  trace (toString 1)\n  trivial", "trace"],
+    ["example : True := by\n  bv_check x", "bv_"],
+    ["example : True := by\n  test_extern f 1", "test_extern"],
+  ] as const)
+    assert.ok(names(lean).includes(name), `${lean}: ${JSON.stringify(names(lean))}`);
+  assert.deepEqual(names("example (A B : Set ℕ) (h : A ⊆ B) : A → B := Set.inclusion h"), []);
 });
