@@ -387,8 +387,9 @@ test("a loop, one pass at a time: the sum loop's passes, its state after each, a
 test("the Lean behind a loop: the program, its value, the same loop over the first k elements at every state, the fold, and the invariant", () => {
   const lean = stepperLean(loopEx) as string;
   assert.match(lean, /^example : sumTo 5 = 10 := rfl$/m);
-  assert.match(lean, /^def lii_loop_sumTo \(n : ℕ\) \(lii_k : ℕ\) := Id\.run do\n  let mut s := 0\n  for i in List\.take lii_k \(List\.range n\) do\n    s := s \+ i\n  let lii_r : ℕ := s\n  return s$/m);
+  assert.match(lean, /^def lii_loop_sumTo \(n : ℕ\) \(lii_k : ℕ\) := Id\.run do\n  let mut s := 0\n  for i in List\.take lii_k \(List\.range n\) do\n    s := s \+ i\n  let _lii_r : ℕ := s\n  return s$/m);
   assert.ok(lean.includes("example : lii_seen_sumTo 5 5 = ([0, 1, 2, 3, 4] : List ℕ) := rfl"));
+  assert.ok(lean.includes("example : lii_seen_sumTo 5 6 = ([0, 1, 2, 3, 4] : List ℕ) := rfl"), "no element past the drawn ones");
   assert.ok(lean.includes("example : (fun (_ : (ℕ) → ℕ → (ℕ)) => True) lii_loop_sumTo := trivial"));
   assert.ok(lean.includes("example : (fun (_ : (ℕ) → ℕ → (List ℕ)) => True) lii_seen_sumTo := trivial"));
   for (const [k, v] of [0, 0, 1, 3, 6, 10].entries()) {
@@ -401,6 +402,14 @@ test("the Lean behind a loop: the program, its value, the same loop over the fir
   assert.match(two, /^example : lii_loop_fib 4 4 = \(\(3 : ℕ\), \(5 : ℕ\)\) := rfl$/m);
   assert.match(two, /^  return \(a, b\)$/m);
   assert.doesNotMatch(two, /List\.foldl/);
+  // Lists of lists are written as Lean writes the type, in brackets.
+  const nested = stepperLean({ program: "def f (n : ℕ) : List (List ℕ) := Id.run do\n  let mut acc := [[0]]\n  for xs in [[1], [2, 3]] do\n    acc := xs :: acc\n  return acc", call: "f 0" }) as string;
+  assert.ok(nested.includes("example : (fun (_ : (ℕ) → ℕ → (List (List ℕ))) => True) lii_loop_f := trivial"));
+  assert.ok(nested.includes("example : lii_seen_f 0 2 = ([[1], [2, 3]] : List (List ℕ)) := rfl"));
+  // A variable that stays [] takes its type from the invariant, so the invariant is about the variable Lean has.
+  const empty = stepperLean({ program: "def f (n : ℕ) : ℕ := Id.run do\n  let mut acc := []\n  let mut s := 0\n  for i in List.range n do\n    s := s + i\n    if i = 100 then acc := [i]\n  return s", call: "f 3", invariant: "(n k : ℕ) (acc : List ℕ) (s : ℕ) : acc = [] ∧ s ≤ 3" }) as string;
+  assert.ok(empty.includes("example : (fun (_ : (ℕ) → ℕ → (List ℕ) × (ℕ)) => True) lii_loop_f := trivial"));
+  assert.ok(empty.includes("example : lii_loop_f 3 2 = (([] : List ℕ), (1 : ℕ)) := rfl"));
   const max = stepperLean({ program: runMax, call: "runMax [3, 1, 4]" }) as string;
   assert.match(max, /^    if x > m then m := x$/m);
   assert.match(max, /List\.foldl \(fun m x => if x > m then x else m\) 0 \(List\.take 3 xs\)\) \[3, 1, 4\] = \(4 : ℕ\) := rfl$/m);
@@ -438,6 +447,7 @@ test("what a loop may not be: the stepper refuses, with a reason, every loop for
     [`${def}  let mut s := 0\n  let mut t := 0\n  for i in List.range n do\n    if s = true then t := t + 1 else t := t + 2\n  return t`, /`=` compares `0` with `true`, values of two types/],
     ["def f (lii_k : ℕ) : ℕ := Id.run do\n  let mut s := 0\n  for i in List.range lii_k do\n    s := s + i\n  return s", /kept for the Lean the stepper writes/],
     [`${def}  let mut lii_k := 0\n  for i in List.range n do\n    lii_k := i\n  return lii_k`, /kept for the Lean the stepper writes/],
+    [`${def}  let mut _lii_r := 0\n  for i in List.range n do\n    _lii_r := i\n  return _lii_r`, /kept for the Lean the stepper writes/],
   ] as const) {
     const r = readStepper({ program, call: String(program).includes("Foo.f") ? "Foo.f 3" : "f 3" });
     assert.match(String(r), why, program);

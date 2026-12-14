@@ -324,6 +324,13 @@ test("a loop in the stepper is what Lean computes: its value, every state as the
     "def f (n : ℕ) : ℕ := Id.run do\n  let mut s := 0\n  let mut b := false\n  for i in List.range n do\n    s := s + 1\n    if i = 100 then b := s\n  return 7",
     "def f (n : ℕ) : ℕ := Id.run do\n  let mut s := 0\n  let mut b := false\n  for x in [0, 1, 2] do\n    s := s + n\n    if n = 100 then b := x\n  return s",
   ]) assert.ok((await checkStepper(lean(), { program, call: "f 3" })).length > 0, program);
+  // PR #108's third review: a list of lists, as variable and as the list run over, is read by Lean; a variable
+  // that stays [] is held to the invariant's type for it, so one Lean types otherwise is refused.
+  assert.deepEqual(await checkStepper(lean(), { program: "def f (n : ℕ) : List (List ℕ) := Id.run do\n  let mut acc := [[n]]\n  for xs in [[1], [2, 3]] do\n    acc := xs :: acc\n  return acc", call: "f 0" }), []);
+  const empty = (v: string) => `def f (n : ℕ) : ℕ := Id.run do\n  let mut acc := []\n  let mut s := 0\n  for i in List.range n do\n    s := s + i\n    if i = 100 then acc := [${v}]\n  return s`;
+  const invariant = "(n k : ℕ) (acc : List ℕ) (s : ℕ) : acc = [] ∧ s ≤ 3";
+  assert.deepEqual(await checkStepper(lean(), { program: empty("i"), call: "f 3", invariant }), []);
+  assert.ok((await checkStepper(lean(), { program: empty("true"), call: "f 3", invariant })).length > 0, "acc is a List Bool to Lean");
   // A wrong value is refused by Lean: the loop's state at a pass stated otherwise than Lean computes it.
   const src = stepperLean(loop) as string;
   assert.ok(src.includes("example : lii_loop_sumTo 5 3 = (3 : ℕ) := rfl"));

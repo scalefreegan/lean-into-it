@@ -82,7 +82,7 @@ function ownName(name: string): string {
 
 /** Names starting `lii_` are the ones stepperLean writes (`lii_k`, `lii_loop_f`, `lii_invariant`): a program's own would collide with them. */
 function reserved(name: string): void {
-  if (/(^|\.)lii_/.test(name)) fail(`\`${name}\`: names starting \`lii_\` are kept for the Lean the stepper writes`);
+  if (/(^|\.)_?lii_/.test(name)) fail(`\`${name}\`: names starting \`lii_\` or \`_lii_\` are kept for the Lean the stepper writes`);
 }
 
 export type Value = number | boolean | readonly Value[] | Ctor;
@@ -1149,7 +1149,7 @@ function runLoop(run: Run, def: Def, loop: Loop, args: Value[], parent: CallNode
     const keep = (name: string, v: Value) => {
       const was = kinds.get(name);
       const now = was === undefined ? kindOf(v) : unify(was, kindOf(v));
-      if (now === null) fail(`\`${name}\` holds a \`${was}\` and is given \`${showValue(v)}\`: a loop's variable keeps one type`);
+      if (now === null) fail(`\`${name}\` holds a \`${typeText(was!)}\` and is given \`${showValue(v)}\`: a loop's variable keeps one type`);
       kinds.set(name, now!);
       env.set(name, v);
     };
@@ -1215,6 +1215,13 @@ function kindOf(v: Value): string {
     return elem === null ? "mixed" : `List ${elem}`;
   }
   return (v as Ctor).type;
+}
+
+/** A kind as Lean writes the type: `List (List ℕ)`, an element that is itself a list in brackets. */
+function typeText(kind: string): string {
+  if (!kind.startsWith("List ")) return kind;
+  const elem = typeText(kind.slice(5));
+  return `List ${elem.includes(" ") ? `(${elem})` : elem}`;
 }
 
 /** Two types as far as they show, made one (`List ?` and `List ℕ` are), or null where they differ. */
@@ -1644,7 +1651,7 @@ export function stepperLean(params: Record<string, unknown>): string | { error: 
       `  for ${x} in List.take lii_k (${showExpr(loop.list)}) do`,
       ...(seen ? [`    lii_seen := lii_seen ++ [${x}]`] : []),
       ...loop.body.map((st) => `    ${st.k === "set" ? change(st) : `if ${showExpr(st.c)} then ${change(st.then)}${st.else ? ` else ${change(st.else)}` : ""}`}`),
-      `  let lii_r : ${def.result} := ${showExpr(loop.ret)}`,
+      `  let _lii_r : ${def.result} := ${showExpr(loop.ret)}`,
       `  return ${ret}`,
     ];
     const seenName = `lii_seen_${def.name}`;
@@ -1652,17 +1659,23 @@ export function stepperLean(params: Record<string, unknown>): string | { error: 
     // Each copy's type, held exactly: Lean coerces a Bool to ℕ (`true` is 1) where a value is
     // compared, but not one function type to another, so this is where a type Lean gave a
     // variable or the list's elements, other than the one drawn, is refused.
+    // A variable whose values never show its type (one that stays `[]`) takes the type the
+    // invariant gives it, so the invariant is about the variable Lean has.
+    const params = def.params.length;
+    const kinds = s.loop.kinds.map((k, j) => (k.includes("?") && s.invariant ? s.invariant.types[params + 1 + j]! : typeText(k)));
+    const listKind = typeText(s.loop.listKind);
     const lean = (kind: string) => kind.replace(/\?/g, "_");
     const domain = def.types.map((t) => `(${t}) → `).join("");
-    out.push(`example : (fun (_ : ${domain}ℕ → ${s.loop.kinds.map((k) => `(${lean(k)})`).join(" × ")}) => True) ${aux} := trivial`);
-    out.push(`example : (fun (_ : ${domain}ℕ → (${lean(s.loop.listKind)})) => True) ${seenName} := trivial`);
+    out.push(`example : (fun (_ : ${domain}ℕ → ${kinds.map((k) => `(${lean(k)})`).join(" × ")}) => True) ${aux} := trivial`);
+    out.push(`example : (fun (_ : ${domain}ℕ → (${lean(listKind)})) => True) ${seenName} := trivial`);
     // Every value written with the type the stepper drew it as: Mathlib gives Bool numerals
     // (`2 : Bool` is false), so an unpinned `2` would be read as whatever type Lean gave the variable.
     const pin = (v: Value, kind: string) => (kind.includes("?") ? showValue(v, true) : `(${showValue(v, true)} : ${kind})`);
-    const stateText = (vs: Value[]) => (vs.length === 1 ? pin(vs[0]!, s.loop!.kinds[0]!) : `(${vs.map((v, j) => pin(v, s.loop!.kinds[j]!)).join(", ")})`);
+    const stateText = (vs: Value[]) => (vs.length === 1 ? pin(vs[0]!, kinds[0]!) : `(${vs.map((v, j) => pin(v, kinds[j]!)).join(", ")})`);
     const args = s.loop.args.map((a) => ` ${leanArg(a)}`).join("");
     // The list the loop runs over, element by element: its passes and what each one is given.
-    out.push(`example : ${seenName}${args} ${s.loop.list.length} = ${pin(s.loop.list, s.loop.listKind)} := ${by}`);
+    // Taking one more than were drawn gives the same list: Lean's has no element past them.
+    for (const n of [s.loop.list.length, s.loop.list.length + 1]) out.push(`example : ${seenName}${args} ${n} = ${pin(s.loop.list, listKind)} := ${by}`);
     for (let k = 0; k <= s.loop.children.length; k++) out.push(`example : ${aux}${args} ${k} = ${stateText(stateAt(s.trace, s.loop, k))} := ${by}`);
     // The fold the widget shows beside the loop, over the same first k elements, at every state.
     const fold = foldOf(loop);

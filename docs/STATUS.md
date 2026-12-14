@@ -1414,7 +1414,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `:=`, a call that runs the loop twice, a comparison of two types (`s =
   true` makes `s := 0` a Bool to Lean, anywhere in a program), an
   invariant whose types are not the state's, and names starting `lii_`
-  (the Lean the stepper writes uses them). `for _ in` is read. The loop's call is a node of kind "loop" and
+  or `_lii_` (the Lean the stepper writes uses them). `for _ in` is read. The loop's call is a node of kind "loop" and
   each pass one of kind "pass", walked as calls are; the widget shows the
   program with the step's lines lit, a table of the state after each pass
   so far (a row picked shows it), and, for one variable and one change,
@@ -1436,7 +1436,11 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   the program's types: each keeps the program's `return` at its declared
   type, its type is checked exactly (Lean coerces a Bool to ℕ in a
   comparison, not one function type to another), and a second copy gives
-  the elements the loop was given. That closes the second review's cases
+  the elements the loop was given, and no more (the list's first n + 1
+  are the n drawn). A variable that stays `[]`, whose values never show
+  its type, is held to the type the invariant gives it; with no invariant
+  its type is left to Lean, which cannot change a drawn `[]`. Lists of
+  lists are written as Lean writes the type. That closes the second review's cases
   (Lean typing a variable as a Bool from a branch never taken or from the
   `return`, Mathlib's `2 : Bool` then matching a drawn 2; a dotted name
   whose first part is a local, which Lean reads as field notation, is
