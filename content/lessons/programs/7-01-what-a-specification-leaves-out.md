@@ -104,7 +104,7 @@ exercises:
     steps:
       - "usort's output is always sorted."
       - "Every number in usort's output is in its input: insU only ever puts in the number it was given and the numbers already there."
-      - "Every number in the input is in the output: insU never drops a number that is not already there."
+      - "Every number in the input is in the output: insU leaves out the number it was given only when that number is already there."
       - "So the output has the same elements as the input, and it is sorted: it is the input, sorted."
     flaw: 4
     why: |
@@ -113,7 +113,7 @@ exercises:
 
 In Level 2 you pinned down `rev` completely: two statements that only one function satisfies, so there was nowhere for a bug to hide. Most specifications are not like that. They say something true about the right program, and the question is what else they are true of.
 
-Sorting is the example for this whole level. Here is what "sorted" means, written out case by case: the empty list and a one-element list are sorted, and a longer list is sorted when its first two numbers are in order and the list from the second on is sorted.
+Sorting is the example for the next few lessons. Here is what "sorted" means, written out case by case: the empty list and a one-element list are sorted, and a longer list is sorted when its first two numbers are in order and the list from the second on is sorted.
 
 ```lean say: A definition of Sorted, a property of lists of natural numbers, in three cases. The empty list is sorted. A list of one element is sorted. And a followed by b followed by the rest is sorted when a is at most b, and b followed by the rest is sorted.
 def Sorted : List ℕ → Prop
@@ -155,7 +155,7 @@ So a specification that says only "the output is sorted" is met by a function th
 
 `emptySort` is an obvious cheat. The next one is the kind of mistake a real program makes. `usort` works like insertion sort: it puts each number into place in a sorted list. But when the number is already there, it does not add a second copy.
 
-```lean say: A definition of ins U, which puts a into a sorted list. Into the empty list, it gives the list a. Into b followed by b's: if a is less than b, a goes in front; if a equals b, the list is left as it is; otherwise b stays first and a goes into the rest.
+```lean say: A definition of ins U, which puts a into a sorted list. Into the empty list, it gives the list a. Into b then the rest: if a is less than b, a goes in front; if a equals b, the list is left as it is; otherwise b stays first and a goes into the rest. And u sort of the empty list is empty, while u sort of x then the rest puts x, with ins U, into u sort of the rest.
 def insU (a : ℕ) : List ℕ → List ℕ
   | [] => [a]
   | b :: bs => if a < b then a :: b :: bs else if a = b then b :: bs else b :: insU a bs
@@ -193,7 +193,7 @@ id: sorted-is-not-enough
 
 ## What is missing
 
-What `emptySort` and `usort` both get wrong is the same thing: their output does not have the same elements as their input. The cheap repair is to add "and the output is as long as the input". That does rule out `emptySort`:
+What `emptySort` and `usort` both get wrong is the same thing: their output is not the input's elements, each as many times as in the input. `emptySort` loses the elements; `usort` keeps every element and loses the copies. The cheap repair is to add "and the output is as long as the input". That does rule out `emptySort`:
 
 ```exercise
 id: empty-loses-length
