@@ -461,8 +461,7 @@ Landed in the first PR, the foundation slice:
   following rev and app, an accumulator whose plain statement fails below
   the top, and a tree's mirror. Where `follow` leaves the top call's own
   function undrawn the tree is several trees, each drawn once its call is
-  entered. The trace's nodes have a kind ("call"), so
-  a loop with its state and invariant can be added for Level 7.
+  entered. Loops (`lii-0lv.3.3`, below) are nodes of their own kind.
 - The owner's own tailnet (`lii-pnz`): with `LEAN_PUBLIC_HOST` set, Vite's
   `allowedHosts` and `localHost()` also accept that Tailscale name; unset,
   only localhost, as before. Under that name a request must come from an
@@ -1398,13 +1397,65 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `2 * sumTo n = n * (n - 1)`) is solved through the app's real check in
   `web/server/lean.test.ts`; the reasons and what the loop stepper must
   show are on the bead's design.
+- The program stepper steps through a loop (`lii-0lv.3.3`), in the form
+  `lii-0lv.3.2` decided Level 7 writes: `def f (n : ℕ) : ℕ := Id.run do`,
+  `let mut` state, one `for x in <list> do` (a list argument or
+  `List.range n`) whose body changes the state one line at a time
+  (`x := …`, or a one-line `if … then x := … else y := …`), and a
+  `return`. It is read line by line, every line of it, and anything else
+  is refused with its reason: `while`, `break`, a `return` inside the loop,
+  a nested loop, a second loop, a change to something not `let mut`, a
+  variable whose value changes type (Lean would type `let mut s := 0` as a
+  Bool given `s := true`, Mathlib's `0`, while the stepper drew a number),
+  or more than 40 passes; and, from the PR's review, a dotted loop name
+  (Lean reads `def Foo.f`'s body inside `Foo`, where `c` may be `Foo.c`,
+  while the stepper and its auxiliary loop read it at the top: the drawn
+  states were wrong and still passed), anything but `Id.run do` after the
+  `:=`, a call that runs the loop twice, a comparison of two types (`s =
+  true` makes `s := 0` a Bool to Lean, anywhere in a program), an
+  invariant whose types are not the state's, and names starting `lii_`
+  or `_lii_` (the Lean the stepper writes uses them). `for _ in` is read. The loop's call is a node of kind "loop" and
+  each pass one of kind "pass", walked as calls are; the widget shows the
+  program with the step's lines lit, a table of the state after each pass
+  so far (a row picked shows it), and, for one variable and one change,
+  the fold the loop is. With the new `invariant` parameter (its variables
+  the arguments, the passes done k, then the state; its own parameter
+  because they are not the function's arguments alone), a statement
+  checked before the first pass and after every pass, marked where it
+  fails, with whether that pass kept it. Lean confirms all of it in
+  check:content (`stepperLean`): the call's value; every state, as an
+  auxiliary copy of the loop (written out from what was parsed, not from
+  the program's text) run over the list's first k elements; the fold at
+  every state; the invariant, or its negation, at every state. The
+  evaluator's word alone: the sentences under the table (which variables
+  a pass changed, whether a pass "kept" the invariant), and that the
+  auxiliary loop is the program's own loop, which the program's final
+  value, checked by Lean, ties to it: the states are Lean's only as far
+  as the stepper reads the program as Lean does, which is why every way
+  found of reading it differently is refused. And the copies are held to
+  the program's types: each keeps the program's `return` at its declared
+  type, its type is checked exactly (Lean coerces a Bool to ℕ in a
+  comparison, not one function type to another), and a second copy gives
+  the elements the loop was given, and no more (the list's first n + 1
+  are the n drawn). A variable that stays `[]`, whose values never show
+  its type, is held to the type the invariant gives it; with no invariant
+  its type is left to Lean, which cannot change a drawn `[]`. Lists of
+  lists are written as Lean writes the type. That closes the second review's cases
+  (Lean typing a variable as a Bool from a branch never taken or from the
+  `return`, Mathlib's `2 : Bool` then matching a drawn 2; a dotted name
+  whose first part is a local, which Lean reads as field notation, is
+  refused). No induction `proof` beside a loop
+  (refused, with the reason: prove the invariant in an exercise), and a
+  loop is stepped through on its own, not among drawn calls. A sixth
+  Gallery example: the sum loop with its invariant. Checked in the
+  Gallery at desktop width and 390 px, with no console errors.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-20 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+19 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1420,14 +1471,13 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.3.3` | Program stepper: a loop with its state and invariant | 2 |  |
 | `lii-0lv.3.4` | What a specification leaves out (`programs-7-specifications`) | 2 |  |
 | `lii-0lv.3.5` | Sorted, and the same elements (`programs-7-sorted-permutation`) | 2 |  |
 | `lii-0lv.3.6` | Insertion sort, proved (`programs-7-insertion-sort`) | 2 | `.3.5` |
 | `lii-0lv.3.7` | Why it stops (`programs-7-termination`) | 2 | `.3.1` |
 | `lii-0lv.3.8` | Binary search (`programs-7-binary-search`) | 2 | `.3.1`, `.3.7` |
 | `lii-0lv.3.9` | Trees and structural induction (`programs-7-trees`) | 2 |  |
-| `lii-0lv.3.10` | Loops and invariants (`programs-7-loops`) | 2 | `.3.3` |
+| `lii-0lv.3.10` | Loops and invariants (`programs-7-loops`) | 2 |  |
 | `lii-0lv.3.11` | What verified means (`programs-7-what-verified-means`) | 2 | `.3.4`, `.3.10` |
 | `lii-0lv.3.12` | Level 7 moves (unfold, split, simp_all), and the level opened | 2 | the lessons above, `.2.9` |
 
