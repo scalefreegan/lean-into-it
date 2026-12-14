@@ -1432,7 +1432,15 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   auxiliary loop is the program's own loop, which the program's final
   value, checked by Lean, ties to it: the states are Lean's only as far
   as the stepper reads the program as Lean does, which is why every way
-  found of reading it differently is refused. No induction `proof` beside a loop
+  found of reading it differently is refused. And the copies are held to
+  the program's types: each keeps the program's `return` at its declared
+  type, its type is checked exactly (Lean coerces a Bool to ℕ in a
+  comparison, not one function type to another), and a second copy gives
+  the elements the loop was given. That closes the second review's cases
+  (Lean typing a variable as a Bool from a branch never taken or from the
+  `return`, Mathlib's `2 : Bool` then matching a drawn 2; a dotted name
+  whose first part is a local, which Lean reads as field notation, is
+  refused). No induction `proof` beside a loop
   (refused, with the reason: prove the invariant in an exercise), and a
   loop is stepped through on its own, not among drawn calls. A sixth
   Gallery example: the sum loop with its invariant. Checked in the

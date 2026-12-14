@@ -316,10 +316,18 @@ test("a loop in the stepper is what Lean computes: its value, every state as the
   assert.deepEqual(await checkStepper(lean(), { program: runMax, call: "runMax [3, 1, 4, 1, 5]", invariant: "(xs : List ℕ) (k m : ℕ) : m ≤ 5" }), []);
   const fib = "def fib (n : ℕ) : ℕ := Id.run do\n  let mut a := 0\n  let mut b := 1\n  for _i in List.range n do\n    b := a + b\n    a := b - a\n  return a";
   assert.deepEqual(await checkStepper(lean(), { program: fib, call: "fib 6", invariant: "(n k a b : ℕ) : a ≤ b" }), []);
+  // PR #108's second review: Lean types a variable, or the list's elements, from the whole definition (a branch
+  // never taken, the return) and gives Bool numerals and a coercion to ℕ, so a drawn 2 could be Lean's false.
+  // The copies' types are held exactly, so each of these is refused by Lean, not passed.
+  for (const program of [
+    "def f (n : ℕ) : Bool := Id.run do\n  let mut s := 0\n  for i in List.range n do\n    s := s + 1\n  return if true then true else s",
+    "def f (n : ℕ) : ℕ := Id.run do\n  let mut s := 0\n  let mut b := false\n  for i in List.range n do\n    s := s + 1\n    if i = 100 then b := s\n  return 7",
+    "def f (n : ℕ) : ℕ := Id.run do\n  let mut s := 0\n  let mut b := false\n  for x in [0, 1, 2] do\n    s := s + n\n    if n = 100 then b := x\n  return s",
+  ]) assert.ok((await checkStepper(lean(), { program, call: "f 3" })).length > 0, program);
   // A wrong value is refused by Lean: the loop's state at a pass stated otherwise than Lean computes it.
   const src = stepperLean(loop) as string;
-  assert.ok(src.includes("example : lii_loop_sumTo 5 3 = 3 := rfl"));
-  const wrongState = await lean().check("exercise", `import Mathlib\n${src.replace("example : lii_loop_sumTo 5 3 = 3 := rfl", "example : lii_loop_sumTo 5 3 = 4 := rfl")}`);
+  assert.ok(src.includes("example : lii_loop_sumTo 5 3 = (3 : ℕ) := rfl"));
+  const wrongState = await lean().check("exercise", `import Mathlib\n${src.replace("example : lii_loop_sumTo 5 3 = (3 : ℕ) := rfl", "example : lii_loop_sumTo 5 3 = (4 : ℕ) := rfl")}`);
   assert.ok(wrongState.diagnostics.some((d) => d.severity === "error"), "Lean should refuse a wrong state");
 });
 

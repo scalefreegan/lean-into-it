@@ -387,20 +387,23 @@ test("a loop, one pass at a time: the sum loop's passes, its state after each, a
 test("the Lean behind a loop: the program, its value, the same loop over the first k elements at every state, the fold, and the invariant", () => {
   const lean = stepperLean(loopEx) as string;
   assert.match(lean, /^example : sumTo 5 = 10 := rfl$/m);
-  assert.match(lean, /^def lii_loop_sumTo \(n : ℕ\) \(lii_k : ℕ\) := Id\.run do\n  let mut s := 0\n  for i in List\.take lii_k \(List\.range n\) do\n    s := s \+ i\n  return s$/m);
+  assert.match(lean, /^def lii_loop_sumTo \(n : ℕ\) \(lii_k : ℕ\) := Id\.run do\n  let mut s := 0\n  for i in List\.take lii_k \(List\.range n\) do\n    s := s \+ i\n  let lii_r : ℕ := s\n  return s$/m);
+  assert.ok(lean.includes("example : lii_seen_sumTo 5 5 = ([0, 1, 2, 3, 4] : List ℕ) := rfl"));
+  assert.ok(lean.includes("example : (fun (_ : (ℕ) → ℕ → (ℕ)) => True) lii_loop_sumTo := trivial"));
+  assert.ok(lean.includes("example : (fun (_ : (ℕ) → ℕ → (List ℕ)) => True) lii_seen_sumTo := trivial"));
   for (const [k, v] of [0, 0, 1, 3, 6, 10].entries()) {
-    assert.ok(lean.includes(`example : lii_loop_sumTo 5 ${k} = ${v} := rfl`), `state ${k}`);
-    assert.ok(lean.includes(`example : (fun (n : ℕ) => List.foldl (fun s i => s + i) 0 (List.take ${k} (List.range n))) 5 = ${v} := rfl`), `fold ${k}`);
+    assert.ok(lean.includes(`example : lii_loop_sumTo 5 ${k} = (${v} : ℕ) := rfl`), `state ${k}`);
+    assert.ok(lean.includes(`example : (fun (n : ℕ) => List.foldl (fun s i => s + i) 0 (List.take ${k} (List.range n))) 5 = (${v} : ℕ) := rfl`), `fold ${k}`);
     assert.ok(lean.includes(`example : lii_invariant 5 ${k} ${v} := by decide`), `invariant ${k}`);
   }
   // Two variables: the state is a pair; an if-then in the body, and its fold.
   const two = stepperLean({ program: fib, call: "fib 4" }) as string;
-  assert.match(two, /^example : lii_loop_fib 4 4 = \(3, 5\) := rfl$/m);
+  assert.match(two, /^example : lii_loop_fib 4 4 = \(\(3 : ℕ\), \(5 : ℕ\)\) := rfl$/m);
   assert.match(two, /^  return \(a, b\)$/m);
   assert.doesNotMatch(two, /List\.foldl/);
   const max = stepperLean({ program: runMax, call: "runMax [3, 1, 4]" }) as string;
   assert.match(max, /^    if x > m then m := x$/m);
-  assert.match(max, /List\.foldl \(fun m x => if x > m then x else m\) 0 \(List\.take 3 xs\)\) \[3, 1, 4\] = 4 := rfl$/m);
+  assert.match(max, /List\.foldl \(fun m x => if x > m then x else m\) 0 \(List\.take 3 xs\)\) \[3, 1, 4\] = \(4 : ℕ\) := rfl$/m);
 });
 
 test("what a loop may not be: the stepper refuses, with a reason, every loop form outside its small subset", () => {
@@ -439,6 +442,8 @@ test("what a loop may not be: the stepper refuses, with a reason, every loop for
     const r = readStepper({ program, call: String(program).includes("Foo.f") ? "Foo.f 3" : "f 3" });
     assert.match(String(r), why, program);
   }
+  // A dotted name whose first part is a local: field notation to Lean, not the program's `xs.tail`.
+  assert.match(readStepper({ program: "def xs.tail : List ℕ := [7]\ndef f (xs : List ℕ) : ℕ := Id.run do\n  let mut s := 0\n  for x in xs.tail do\n    s := s + 0\n  return s", call: "f [1, 2, 3]" }) as string, /Lean reads it as `tail` applied to the local `xs`/);
   // A loop run twice in one call (its own argument): one run is stepped through.
   assert.match(readStepper({ ...loopEx, call: "sumTo (sumTo 4)" }) as string, /runs the loop more than once/);
   // `for _ in`, Lean's usual form, is read; `_` names nothing in the body.

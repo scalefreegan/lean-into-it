@@ -316,6 +316,7 @@ function resolve(program: Program, e: Expr, scope: ReadonlySet<string>): void {
       return;
     case "var": {
       if (scope.has(e.name)) return;
+      localDot(e.name, scope);
       const def = program.defs.get(e.name);
       if (def) return def.arity === 0 ? undefined : fail(`\`${e.name}\` needs ${def.arity} argument${def.arity === 1 ? "" : "s"}`);
       const c = e.name.includes(".") ? ctorOf(program, e.name) : null;
@@ -324,6 +325,7 @@ function resolve(program: Program, e: Expr, scope: ReadonlySet<string>): void {
     }
     case "app": {
       e.args.forEach(go);
+      localDot(e.fn, scope);
       const def = program.defs.get(e.fn);
       if (def) return e.args.length === def.arity ? undefined : fail(`\`${e.fn}\` takes ${def.arity} argument${def.arity === 1 ? "" : "s"}, and is given ${e.args.length}`);
       if (e.fn === RANGE) return e.args.length === 1 ? undefined : fail(`\`${RANGE}\` takes 1 argument, and is given ${e.args.length}`);
@@ -346,6 +348,12 @@ function resolve(program: Program, e: Expr, scope: ReadonlySet<string>): void {
       go(e.v);
       return resolve(program, e.body, new Set(scope).add(e.name));
   }
+}
+
+/** `xs.tail` with `xs` in scope is field notation to Lean (`List.tail xs`), whatever the program defines as `xs.tail`. */
+function localDot(name: string, scope: ReadonlySet<string>): void {
+  const head = name.split(".")[0]!;
+  if (name.includes(".") && head && scope.has(head)) fail(`\`${name}\`: Lean reads it as \`${name.slice(head.length + 1)}\` applied to the local \`${head}\`; the stepper does not run that`);
 }
 
 function patNames(p: Pat, out: Set<string>): void {
@@ -1008,6 +1016,9 @@ export interface LoopNode {
   start: Value[];
   /** The list the loop runs over. */
   list: Value[];
+  /** Each variable's type, and the list's, as far as the values show (`List ?` for lists that stay empty). */
+  kinds: string[];
+  listKind: string;
   result?: Value;
 }
 
@@ -1149,7 +1160,7 @@ function runLoop(run: Run, def: Def, loop: Loop, args: Value[], parent: CallNode
     let node: LoopNode | null = null;
     if (drawn) {
       if (list.length > MAX_PASSES) fail(`the loop makes ${list.length} passes, more than the ${MAX_PASSES} the stepper draws; give it a smaller input`);
-      node = { id: run.nodes.length, kind: "loop", fn: def.name, args, parent: parent?.id ?? null, children: [], start: state(), list };
+      node = { id: run.nodes.length, kind: "loop", fn: def.name, args, parent: parent?.id ?? null, children: [], start: state(), list, kinds: [], listKind: kindOf(list) };
       run.nodes.push(node);
       if (parent) parent.children.push(node.id);
       run.steps.push({ at: "enter", node: node.id });
@@ -1172,6 +1183,7 @@ function runLoop(run: Run, def: Def, loop: Loop, args: Value[], parent: CallNode
     }
     const value = ev(loop.ret);
     if (node) {
+      node.kinds = loop.vars.map((v) => kinds.get(v.name)!);
       node.result = value;
       run.steps.push({ at: "exit", node: node.id });
     }
@@ -1620,16 +1632,37 @@ export function stepperLean(params: Record<string, unknown>): string | { error: 
     const binders = def.params.map((p, i) => `(${p} : ${def.types[i]})`).join(" ");
     const change = (c: { v: string; e: Expr }) => `${c.v} := ${showExpr(c.e)}`;
     const names = loop.vars.map((v) => v.name);
-    out.push(
+    // Two copies of the loop over the list's first k elements: one gives the state, the other the
+    // elements it was given. Each keeps the program's `return`, at its declared type, because Lean
+    // types the variables from it too (`return if true then true else s` makes `s` a Bool).
+    const x = loop.x === "_" ? "lii_x" : loop.x;
+    const copy = (name: string, seen: boolean, ret: string) => [
       "",
-      `def ${aux} ${binders} (lii_k : ℕ) := Id.run do`,
+      `def ${name} ${binders} (lii_k : ℕ) := Id.run do`,
       ...loop.vars.map((v) => `  let mut ${v.name} := ${showExpr(v.init)}`),
-      `  for ${loop.x} in List.take lii_k (${showExpr(loop.list)}) do`,
+      ...(seen ? ["  let mut lii_seen := []"] : []),
+      `  for ${x} in List.take lii_k (${showExpr(loop.list)}) do`,
+      ...(seen ? [`    lii_seen := lii_seen ++ [${x}]`] : []),
       ...loop.body.map((st) => `    ${st.k === "set" ? change(st) : `if ${showExpr(st.c)} then ${change(st.then)}${st.else ? ` else ${change(st.else)}` : ""}`}`),
-      `  return ${names.length === 1 ? names[0] : `(${names.join(", ")})`}`,
-    );
-    const stateText = (vs: Value[]) => (vs.length === 1 ? showValue(vs[0]!, true) : `(${vs.map((v) => showValue(v, true)).join(", ")})`);
+      `  let lii_r : ${def.result} := ${showExpr(loop.ret)}`,
+      `  return ${ret}`,
+    ];
+    const seenName = `lii_seen_${def.name}`;
+    out.push(...copy(aux, false, names.length === 1 ? names[0]! : `(${names.join(", ")})`), ...copy(seenName, true, "lii_seen"));
+    // Each copy's type, held exactly: Lean coerces a Bool to ℕ (`true` is 1) where a value is
+    // compared, but not one function type to another, so this is where a type Lean gave a
+    // variable or the list's elements, other than the one drawn, is refused.
+    const lean = (kind: string) => kind.replace(/\?/g, "_");
+    const domain = def.types.map((t) => `(${t}) → `).join("");
+    out.push(`example : (fun (_ : ${domain}ℕ → ${s.loop.kinds.map((k) => `(${lean(k)})`).join(" × ")}) => True) ${aux} := trivial`);
+    out.push(`example : (fun (_ : ${domain}ℕ → (${lean(s.loop.listKind)})) => True) ${seenName} := trivial`);
+    // Every value written with the type the stepper drew it as: Mathlib gives Bool numerals
+    // (`2 : Bool` is false), so an unpinned `2` would be read as whatever type Lean gave the variable.
+    const pin = (v: Value, kind: string) => (kind.includes("?") ? showValue(v, true) : `(${showValue(v, true)} : ${kind})`);
+    const stateText = (vs: Value[]) => (vs.length === 1 ? pin(vs[0]!, s.loop!.kinds[0]!) : `(${vs.map((v, j) => pin(v, s.loop!.kinds[j]!)).join(", ")})`);
     const args = s.loop.args.map((a) => ` ${leanArg(a)}`).join("");
+    // The list the loop runs over, element by element: its passes and what each one is given.
+    out.push(`example : ${seenName}${args} ${s.loop.list.length} = ${pin(s.loop.list, s.loop.listKind)} := ${by}`);
     for (let k = 0; k <= s.loop.children.length; k++) out.push(`example : ${aux}${args} ${k} = ${stateText(stateAt(s.trace, s.loop, k))} := ${by}`);
     // The fold the widget shows beside the loop, over the same first k elements, at every state.
     const fold = foldOf(loop);
