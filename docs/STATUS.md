@@ -1449,13 +1449,33 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   loop is stepped through on its own, not among drawn calls. A sixth
   Gallery example: the sum loop with its invariant. Checked in the
   Gallery at desktop width and 390 px, with no console errors.
+- "What a specification leaves out" (`lii-0lv.3.4`,
+  `programs-7-specifications`), the first Level 7 lesson (the level stays
+  an outline until `lii-0lv.3.12`). `Sorted` is the lesson's own
+  three-case definition (the next lesson uses Mathlib's). `emptySort`,
+  which returns `[]`, is proved sorted for every input, and an
+  `informal-formal` sets that two-line proof beside its sentence.
+  `usort`, an insertion sort that keeps one copy of each number, is run
+  on a list, its answer proved sorted, and one list (`[1, 1]`) tells it
+  apart from `isort`. A true-or-false ("every function whose output is
+  always sorted gives [n] back") is refuted with `witness: proof`: the
+  learner names the wrong function. Then the length repair rules out
+  `emptySort`; a `read` on a specification that `usort` meets (sorted,
+  and `x ∈ usort xs ↔ x ∈ xs`); a `flaw` in an argument that same
+  elements make a sort. The permutation is named, and defined next
+  lesson. 8 exercises; check:content: 8 solutions, 3 snippets, no
+  problems, no Listen gaps. Seen in the real app with Level 7 opened in
+  the browser only (the page's replies rewritten, no attempt or level
+  open written): every section and widget renders, and each exercise
+  was solved by hand (Lean accepted every proof and the counterexample),
+  at 1280 px and 390 px with no console errors.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-19 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+18 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1471,14 +1491,13 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.3.4` | What a specification leaves out (`programs-7-specifications`) | 2 |  |
 | `lii-0lv.3.5` | Sorted, and the same elements (`programs-7-sorted-permutation`) | 2 |  |
 | `lii-0lv.3.6` | Insertion sort, proved (`programs-7-insertion-sort`) | 2 | `.3.5` |
 | `lii-0lv.3.7` | Why it stops (`programs-7-termination`) | 2 | `.3.1` |
 | `lii-0lv.3.8` | Binary search (`programs-7-binary-search`) | 2 | `.3.1`, `.3.7` |
 | `lii-0lv.3.9` | Trees and structural induction (`programs-7-trees`) | 2 |  |
 | `lii-0lv.3.10` | Loops and invariants (`programs-7-loops`) | 2 |  |
-| `lii-0lv.3.11` | What verified means (`programs-7-what-verified-means`) | 2 | `.3.4`, `.3.10` |
+| `lii-0lv.3.11` | What verified means (`programs-7-what-verified-means`) | 2 | `.3.10` |
 | `lii-0lv.3.12` | Level 7 moves (unfold, split, simp_all), and the level opened | 2 | the lessons above, `.2.9` |
 
 ### Level 8: How large formalisations are built (epic `lii-0lv.4`)
