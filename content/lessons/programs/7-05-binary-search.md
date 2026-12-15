@@ -96,7 +96,7 @@ exercises:
   - id: below
     kind: fill
     title: Everything before is too small
-    says: If the values never go down, every position from lo up to the result has a value below t.
+    says: If the values never go down, every position from lo to just before the result has a value below t.
     statement: "(f : ℕ → ℕ) (hf : ∀ i j, i ≤ j → f i ≤ f j) (t lo hi i : ℕ) (h1 : lo ≤ i) (h2 : i < bsearch f t lo hi) : f i < t"
     proof: |
       fun_induction bsearch f t lo hi generalizing i with
@@ -161,16 +161,16 @@ id: bsearch-runs
 
 ## What it should do
 
-Said exactly: when the values never go down and lo ≤ hi, the search returns a position r between lo and hi such that every value from lo up to r is below t, and, if r is before hi, the value at r is at least t. So r is the first position with a value at least t, or hi when there is none.
+Said exactly: when the values never go down and lo ≤ hi, the search returns a position r between lo and hi such that every value from lo to just before r is below t, and, if r is before hi, the value at r is at least t. So r is the first position from lo on with a value at least t, or hi when there is none before hi.
 
-At every call the same picture holds. Everything before lo is known to be too small, everything from hi on is known to be large enough, and only the stretch from lo up to hi is still unknown. Here it is halfway through the search for 11, with lo = 5 and hi = 6:
+As the search goes, the same picture holds. Every position it has moved lo past is known to be too small, every position it has brought hi down past is known to be large enough, and only the stretch from lo up to hi is still unknown. (At the start nothing is known: the whole stretch is unknown.) Here it is halfway through the search for 11 in the list above, with lo = 5 and hi = 6:
 
 ```widget
 type: number-line
 range: [0, 8]
 points: ["5: lo", "6: hi"]
-intervals: ["[0, 5)", "[6, 8]"]
-caption: "Positions 0 to 4 hold values below 11, positions from 6 on hold values at least 11; only position 5 is left."
+intervals: ["[0, 5)", "[6, 8)"]
+caption: "Positions 0 to 4 hold values below 11, positions 6 and 7 hold values at least 11; only position 5 is left."
 ```
 
 That is the **invariant**, and each half of the specification is one side of it. Either half alone is weaker than it looks:
@@ -220,13 +220,13 @@ And never past hi, if lo ≤ hi to begin with:
 id: le-hi
 ```
 
-The first half of the specification. Going right, the hypothesis says it already. Going left, to lo and mid, the result is at most mid: before mid the hypothesis applies, and at mid itself the value is at least t because the search went left. The fact just proved is given here as `le_hi`.
+The second half of the specification. Going right, the hypothesis says it already. Going left, to lo and mid, the result is at most mid: before mid the hypothesis applies, and at mid itself the value is at least t because the search went left. The fact just proved is given here as `le_hi`.
 
 ```exercise
 id: found
 ```
 
-The other half needs the values never to go down. Going right, a position i before mid + 1 has f i ≤ f mid < t; a position from mid + 1 on is the hypothesis's. Choose the step for the first:
+The first half needs the values never to go down. Going right, a position i before mid + 1 has f i ≤ f mid < t; a position from mid + 1 on is the hypothesis's. Choose the step for the first:
 
 ```exercise
 id: below
