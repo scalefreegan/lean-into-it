@@ -28,7 +28,7 @@ exercises:
     mode: typed
     says: For every n at least 2, halvings of n is 1 plus halvings of n over 2.
     statement: "(n : ℕ) (h : 2 ≤ n) : halvings n = 1 + halvings (n / 2)"
-    forbid: [aesop, grind, exact?, apply?, hint, rw?, simp]
+    forbid: [aesop, grind, exact?, apply?, hint, rw?, simp, norm_num, split_ifs]
     solution: |
       rw [halvings]
       split
@@ -132,7 +132,7 @@ termination_by n
 decreasing_by omega
 ```
 
-`termination_by n` names the **measure**, the number that goes down at every call. `decreasing_by` gives the proof that it does: at the call, Lean asks for `n / 2 < n`, knowing `h : ¬n < 2`{say: h, n is not below 2}. That is why the `if` names its condition `h`: the proof needs it. (Lean would have found this measure on its own; here it is written out, so you can see what it is.)
+`termination_by n` names the **measure**, the number that goes down at every call. `decreasing_by` gives the proof that it does: at the call, Lean asks for `n / 2 < n`, knowing `h : ¬n < 2`{say: h, n is not below 2}. The proof needs that condition. Lean puts it in scope even unnamed (as `h✝`{say: an unnamed h}), and **omega** finds it there; naming it `h` lets you refer to it yourself. (Lean would have found this measure on its own; here it is written out, so you can see what it is.)
 
 Each call shows its measure going down:
 
@@ -167,7 +167,7 @@ id: ends-meet
 
 ## Reasoning about it
 
-A definition with `termination_by` is not computed inside a proof: `rfl` and `decide` both fail on `halvings 13 = 3`. Its equation is there instead, and **simp** with the definition's name rewrites by it until only numbers are left.
+A definition with `termination_by` is not computed inside a proof: plain `rfl` and `decide` both fail on `halvings 13 = 3`. Its equation is there instead, and **simp** with the definition's name rewrites by it until only numbers are left.
 
 ```exercise
 id: halvings-runs
