@@ -35,7 +35,7 @@ exercises:
   - id: same-example
     title: The same elements, rearranged
     mode: typed
-    says: The lists 1, 2, 2 and 2, 1, 2 have the same elements.
+    says: The list 1, 2, 2 and the list 2, 1, 2 have the same elements.
     statement: ": same [1, 2, 2] [2, 1, 2]"
     forbid: [aesop, grind, exact?, apply?, hint, rw?]
     solution: |
@@ -45,7 +45,7 @@ exercises:
   - id: not-same
     title: Copies count
     mode: typed
-    says: The lists 1, 1 and 1 do not have the same elements.
+    says: The list 1, 1 and the list 1 do not have the same elements.
     statement: ": ¬ same [1, 1] [1]"
     forbid: [aesop, grind, exact?, apply?, hint, rw?]
     solution: |
