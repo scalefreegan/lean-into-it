@@ -55,12 +55,12 @@ exercises:
     statement: "(P : BTree → Prop) (h0 : P .leaf) (h1 : ∀ l x r, P l → P r → P (.node l x r)) : ∀ t, P t"
     options:
       - "If P holds for the leaf, and holds for a node whenever it holds for both of its subtrees, then P holds for every tree."
-      - "If P holds for the leaf, and holds for a node whenever it holds for its left subtree, then P holds for every tree."
+      - "If P holds for the leaf, and for every node whose two subtrees are leaves, then P holds for every tree."
       - "If P holds for every node, then P holds for the leaf."
       - "P holds for the leaf, and for every node whatever its subtrees."
     solution: "If P holds for the leaf, and holds for a node whenever it holds for both of its subtrees, then P holds for every tree."
     why: |
-      h1 has two hypotheses, P l and P r: a node has two smaller trees, and the step may use the statement for both. That is the shape of every induction on a tree.
+      h1 has two hypotheses, P l and P r: a node has two smaller trees, and the step may use the statement for both. That is the shape of every induction on a tree. Holding for nodes with two leaves under them is not enough: a deeper node needs the statement for its subtrees, whatever they are.
   - id: mirror-size
     title: Mirroring keeps the size
     mode: typed
@@ -93,8 +93,8 @@ exercises:
     statement: "(a b : ℕ) : mirror (.node (.node .leaf a .leaf) b .leaf) = .node (.node .leaf a .leaf) b .leaf"
     truth: false
     why: |
-      Its mirror has a on the right of b. The two trees have the same values and the same size, but they are not the same tree, whatever a and b are.
-    counterexample: "0, 0"
+      Its mirror has a on the right of b. The two trees have the same size and the same values, in the other order, but they are not the same tree, whatever a and b are.
+    counterexample: "1, 2"
     close: "simp [mirror]"
   - id: leaves-size
     title: One more leaf than nodes
@@ -233,13 +233,21 @@ Mirroring twice gives the tree back. The node case unfolds to `.node (mirror (mi
 id: mirror-mirror
 ```
 
-Same size and same values do not make the same tree:
+Same size, and the same values in the other order, do not make the same tree:
 
 ```exercise
 id: mirror-not-self
 ```
 
 ## Counting
+
+`leaves` counts the leaves:
+
+```lean say: A definition of leaves, from trees to natural numbers. The leaf gives 1. A node with l, a value, and r gives leaves of l plus leaves of r.
+def leaves : BTree → ℕ
+  | .leaf => 1
+  | .node l _ r => leaves l + leaves r
+```
 
 Every node joins two trees, so a tree has one more leaf than it has nodes. The leaf has one leaf and no nodes; a node's leaves are its two subtrees' leaves, and by the two hypotheses that is size l + 1 + size r + 1.
 
@@ -249,7 +257,7 @@ id: leaves-size
 
 ## Mirroring reverses
 
-Read a mirrored tree from left to right and you read the original from right to left. In the node case the left side is `vals (mirror r)` then x then `vals (mirror l)`, which the hypotheses turn into the reverses of `vals r` and `vals l`. The right side is the reverse of `vals l` joined to x and `vals r`, which Level 2's lemma `rev_app` takes apart, and `app_assoc` regroups (both are given to this exercise with their proofs).
+Read a mirrored tree from left to right and you read the original from right to left. In the node case the left side is `vals (mirror r)` then x then `vals (mirror l)`, which the hypotheses turn into the reverses of `vals r` and `vals l`. The right side is the reverse of the whole of `vals l` joined to x and `vals r`, which Level 2's lemma `rev_app` takes apart, and `app_assoc` regroups (both are given to this exercise with their proofs).
 
 ```exercise
 id: vals-mirror

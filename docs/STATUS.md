@@ -1563,7 +1563,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   with `size`, `leaves`, `mirror`, and `vals` (the values left to right,
   through Level 2's `app`; `rev` too). Two examples by `rfl`; a `read` on
   the tree's induction principle (two hypotheses for a node, set against
-  the one-hypothesis misreading) in place of the brief's `predict`, since
+  misreadings, one of them that nodes over two leaves are enough) in place of the brief's `predict`, since
   `induction t` alone prints inaccessible names (`a✝²`, `a_ih✝¹`); a
   program stepper on `mirror` of a three-node tree with `size (mirror t) =
   size t` and its proof beside it. Proved by induction with `ihl` and
@@ -1573,7 +1573,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   that a tree need not be its own mirror. A one-line `induction t <;>
   simp_all …` closes the four inductions (tried) and is left open: it is
   still the induction, using both hypotheses. 8 exercises; check:content:
-  8 solutions, 4 snippets, 1 program stepper, no problems, no Listen
+  8 solutions, 5 snippets, 1 program stepper, no problems, no Listen
   gaps. Seen in the real app as the last lessons were (Level 7 opened in
   the browser only, nothing written): every section and the stepper
   render, each exercise solved by hand, 1280 px and 390 px, no console
