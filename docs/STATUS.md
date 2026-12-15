@@ -1539,13 +1539,31 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   real app as the last lessons were (Level 7 opened in the browser only,
   nothing written): every section and both steppers render, each
   exercise solved by hand, 1280 px and 390 px, no console errors.
+- "Binary search" (`lii-0lv.3.8`, `programs-7-binary-search`). `bsearch`
+  on a function from positions to values (`termination_by hi - lo`), and
+  a program stepper on a list (`search [1, 3, 5, …, 15] 11 0 8`, the two
+  ends at each call); **simp** runs it (plain `rfl` and `decide` do not,
+  tried). The specification said exactly (first position at least t, or
+  hi), the invariant on a `number-line` (lo = 5, hi = 6), and a `read` on
+  the "large enough" half alone, which a search returning hi would meet.
+  The off-by-one (going right to mid, not mid + 1): Lean's real refusal in
+  a text fence, and a true-or-false that its obligation is false (0, 1).
+  The proofs use the induction Lean makes for the function
+  (**fun_induction**, one case per branch): the result is at least lo, at
+  most hi, and large enough if before hi, each typed; everything before
+  it is too small (with the values never going down) as a `fill` with
+  options, Lean refusing the three wrong ones. 7 exercises; check:content:
+  7 solutions, 1 snippet, 1 program stepper, no problems, no Listen gaps.
+  Seen in the real app as the last lessons were (Level 7 opened in the
+  browser only, nothing written): every section and both widgets render,
+  each exercise solved by hand, 1280 px and 390 px, no console errors.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-15 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+14 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1561,7 +1579,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.3.8` | Binary search (`programs-7-binary-search`) | 2 |  |
 | `lii-0lv.3.9` | Trees and structural induction (`programs-7-trees`) | 2 |  |
 | `lii-0lv.3.10` | Loops and invariants (`programs-7-loops`) | 2 |  |
 | `lii-0lv.3.11` | What verified means (`programs-7-what-verified-means`) | 2 | `.3.10` |
