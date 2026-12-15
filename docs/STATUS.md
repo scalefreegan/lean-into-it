@@ -9,7 +9,7 @@ gives a bead's full brief, and the PR that closes a bead moves its row from
 Remaining to Done in this file. `.beads/issues.jsonl` is the exported copy of
 the beads that git tracks.
 
-Last updated 2026-12-14.
+Last updated 2026-12-15.
 
 ## Done
 
@@ -1519,13 +1519,33 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   (Level 7 opened in the browser only, nothing written): every section,
   both steppers and the informal-formal render, each exercise solved by
   hand, 1280 px and 390 px, no console errors.
+- "Why it stops" (`lii-0lv.3.7`, `programs-7-termination`). Why Lean
+  asks (`bad n = bad n + 1` would prove 0 = 1; its real refusal shown in
+  a text fence), structural recursion, then `halvings` (how often n halves
+  before it is below 2) with `termination_by n` and `decreasing_by omega`,
+  and a program stepper showing the measure at each call (13, 6, 3, 1).
+  The obligations as plain inequalities by **omega**: `n / 2 < n` under the
+  guard, a true-or-false that it fails without one (0), and binary
+  search's `hi - (mid + 1) < hi - lo` ahead of the next lesson. A
+  definition by `termination_by` is not computed by `rfl` or `decide`
+  (tried): **simp** with its name, and **rw** for one step (unfold
+  would rewrite both sides). `2 ^ halvings n ≤ n` by strong induction. The
+  3n + 1 problem: Lean's real message for `steps` in a text fence, a
+  `partial def` that runs and proves nothing (`rfl`, `decide`, `unfold`
+  and `simp` all fail on `collatz 1 = 0`, tried), and the fuel pattern,
+  with a stepper on `stepsF 10 6` and a true-or-false that too little fuel
+  gives a wrong count (3). 8 exercises; check:content: 8 solutions, 3
+  snippets, 2 program steppers, no problems, no Listen gaps. Seen in the
+  real app as the last lessons were (Level 7 opened in the browser only,
+  nothing written): every section and both steppers render, each
+  exercise solved by hand, 1280 px and 390 px, no console errors.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-16 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+15 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1541,8 +1561,7 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.3.7` | Why it stops (`programs-7-termination`) | 2 | `.3.1` |
-| `lii-0lv.3.8` | Binary search (`programs-7-binary-search`) | 2 | `.3.1`, `.3.7` |
+| `lii-0lv.3.8` | Binary search (`programs-7-binary-search`) | 2 |  |
 | `lii-0lv.3.9` | Trees and structural induction (`programs-7-trees`) | 2 |  |
 | `lii-0lv.3.10` | Loops and invariants (`programs-7-loops`) | 2 |  |
 | `lii-0lv.3.11` | What verified means (`programs-7-what-verified-means`) | 2 | `.3.10` |
