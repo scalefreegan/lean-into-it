@@ -122,7 +122,7 @@ def Sorted : List ℕ → Prop
   | a :: b :: rest => a ≤ b ∧ Sorted (b :: rest)
 ```
 
-This is a simple definition of our own, for this lesson. The next lesson defines it properly, with Mathlib's.
+This is a simple definition of our own, for this lesson. The next lesson defines it again, as something Lean can run, and names Mathlib's.
 
 ## A sort that is sorted
 
