@@ -1492,13 +1492,39 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   last lesson was (Level 7 opened in the browser only, nothing written):
   every section and both steppers render, each exercise solved by hand,
   1280 px and 390 px, no console errors.
+- "Insertion sort, proved" (`lii-0lv.3.6`, `programs-7-insertion-sort`).
+  `ins` and `isort` on the last lesson's `sorted`, `count` and `same`.
+  Level 7's three moves are taught here in typed proofs: **unfold** (a
+  `predict` on what it leaves: the `if` stays), **split** (insertion in
+  front, with `simp`, `split_ifs` and `if_pos` forbidden, which each do it
+  in one line), and **simp_all** (in the helper, where it simplifies the
+  goal and the sorted fact together). Insert keeps every element
+  (`count n (ins a xs) = count n (a :: xs)`, induction, split, then
+  `split_ifs <;> omega`), with an `informal-formal` beside it. A
+  true-or-false shows that `ins` keeps only a sorted list sorted (0 into
+  2, 1). Insert keeps a sorted list sorted goes through a lemma found by
+  need, as in Level 2: with the element before carried in the statement
+  (`b ≤ a → sorted (b :: xs) → sorted (b :: ins a xs)`), after which
+  `ins_sorted` takes no induction. Then the sort: sorted, and the same
+  elements, each an induction on one fact about `ins` (given to those
+  exercises with its proof). Two program steppers: `isort [3, 1, 2]`
+  following `isort` and `ins`, and `ins 3 [1, 2, 4]` with the property
+  that insertion adds one element (through a `len` of its own; the stepper
+  does not run `List.length`) and its proof beside the tree. Mathlib's
+  `List.insertionSort`, `List.sortedLE_insertionSort` and
+  `List.perm_insertionSort` are named in the prose. 9 exercises;
+  check:content: 9 solutions, 2 snippets, 2 program steppers, no
+  problems, no Listen gaps. Seen in the real app as the last lesson was
+  (Level 7 opened in the browser only, nothing written): every section,
+  both steppers and the informal-formal render, each exercise solved by
+  hand, 1280 px and 390 px, no console errors.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-17 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+16 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1514,7 +1540,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.3.6` | Insertion sort, proved (`programs-7-insertion-sort`) | 2 |  |
 | `lii-0lv.3.7` | Why it stops (`programs-7-termination`) | 2 | `.3.1` |
 | `lii-0lv.3.8` | Binary search (`programs-7-binary-search`) | 2 | `.3.1`, `.3.7` |
 | `lii-0lv.3.9` | Trees and structural induction (`programs-7-trees`) | 2 |  |
