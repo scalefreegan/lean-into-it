@@ -1469,13 +1469,36 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   open written): every section and widget renders, and each exercise
   was solved by hand (Lean accepted every proof and the counterexample),
   at 1280 px and 390 px with no console errors.
+- "Sorted, and the same elements" (`lii-0lv.3.5`,
+  `programs-7-sorted-permutation`). The level's definitions are its own
+  (decided here, recorded on the epic `lii-0lv.3`): `sorted : List ℕ →
+  Bool` by three cases, `count n`, and `same xs ys := ∀ n, count n xs =
+  count n ys`. With Mathlib's `List.Pairwise`/`List.Perm`, the next
+  lesson's two facts about insertion are each one library lemma; with
+  these, each is a short induction (both tried in Lean), and the stepper
+  runs `sorted` and `count`. Mathlib's names (`List.SortedLE`,
+  `List.Perm`, `List.perm_iff_count`) are given in the prose. Two
+  program steppers (`sorted [1, 3, 2, 4]`, stopping at the first pair out
+  of order; `count 2 [2, 1, 2]`); sorted and not sorted by `decide`; two
+  lists with the same elements by `split_ifs <;> omega`, and `[1, 1]`
+  against `[1]` (the copy `usort` dropped); a one-element list is sorted,
+  the tail of a sorted list is sorted; `same` reflexive, symmetric and
+  transitive (with `simp` forbidden, which does each in one line); a
+  true-or-false (two sorted lists need not have the same elements); a
+  `match` of the two halves for `isort`. The last lesson's line that this
+  one would use Mathlib's definition now says it names Mathlib's.
+  11 exercises; check:content: 11 solutions, 3 snippets, 2 program
+  steppers, no problems, no Listen gaps. Seen in the real app as the
+  last lesson was (Level 7 opened in the browser only, nothing written):
+  every section and both steppers render, each exercise solved by hand,
+  1280 px and 390 px, no console errors.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-18 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+17 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1491,8 +1514,7 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.3.5` | Sorted, and the same elements (`programs-7-sorted-permutation`) | 2 |  |
-| `lii-0lv.3.6` | Insertion sort, proved (`programs-7-insertion-sort`) | 2 | `.3.5` |
+| `lii-0lv.3.6` | Insertion sort, proved (`programs-7-insertion-sort`) | 2 |  |
 | `lii-0lv.3.7` | Why it stops (`programs-7-termination`) | 2 | `.3.1` |
 | `lii-0lv.3.8` | Binary search (`programs-7-binary-search`) | 2 | `.3.1`, `.3.7` |
 | `lii-0lv.3.9` | Trees and structural induction (`programs-7-trees`) | 2 |  |
