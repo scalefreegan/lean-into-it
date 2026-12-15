@@ -1543,9 +1543,10 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   on a function from positions to values (`termination_by hi - lo`), and
   a program stepper on a list (`search [1, 3, 5, …, 15] 11 0 8`, the two
   ends at each call); **simp** runs it (plain `rfl` and `decide` do not,
-  tried). The specification said exactly (the first position from lo on at
-  least t, or hi when there is none before hi), the invariant on a `number-line` (lo = 5, hi = 6), and a `read` on
-  the "large enough" half alone, which a search returning hi would meet.
+  tried). The specification said exactly (the first position from lo on
+  at least t, or hi when there is none before hi), the invariant on a
+  `number-line` (lo = 5, hi = 6), and a `read` on the "large enough" half
+  alone, which a search returning hi would meet.
   The off-by-one (going right to mid, not mid + 1): Lean's real refusal in
   a text fence, and a true-or-false that its obligation is false (0, 1).
   The proofs use the induction Lean makes for the function

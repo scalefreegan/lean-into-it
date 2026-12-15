@@ -220,7 +220,7 @@ And never past hi, if lo ≤ hi to begin with:
 id: le-hi
 ```
 
-The second half of the specification. Going right, the hypothesis says it already. Going left, to lo and mid, the result is at most mid: before mid the hypothesis applies, and at mid itself the value is at least t because the search went left. The fact just proved is given here as `le_hi`.
+Now the second half of the specification: the result, if before hi, is large enough. Going right, the hypothesis says it already. Going left, to lo and mid, the result is at most mid: before mid the hypothesis applies, and at mid itself the value is at least t because the search went left. The fact just proved is given here as `le_hi`.
 
 ```exercise
 id: found
@@ -232,7 +232,7 @@ The first half needs the values never to go down. Going right, a position i befo
 id: below
 ```
 
-Together: the search returns the first position whose value is at least t, or hi. Two inductions, each following the program, and the invariant is what they prove.
+Together: the search returns the first position from lo on whose value is at least t, or hi when there is none before hi. Four inductions, each following the program, and the invariant is what they prove.
 
 ## What you used
 
