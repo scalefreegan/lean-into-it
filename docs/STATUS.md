@@ -9,7 +9,7 @@ gives a bead's full brief, and the PR that closes a bead moves its row from
 Remaining to Done in this file. `.beads/issues.jsonl` is the exported copy of
 the beads that git tracks.
 
-Last updated 2026-12-11.
+Last updated 2026-12-14.
 
 ## Done
 
@@ -1496,8 +1496,9 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `ins` and `isort` on the last lesson's `sorted`, `count` and `same`.
   Level 7's three moves are taught here in typed proofs: **unfold** (a
   `predict` on what it leaves: the `if` stays), **split** (insertion in
-  front, with `simp`, `split_ifs` and `if_pos` forbidden, which each do it
-  in one line), and **simp_all** (in the helper, where it simplifies the
+  front, with `simp`, `norm_num`, `split_ifs` and the library's lemmas
+  about `if` forbidden, which each do it in one line; `exact ite_eq_left
+  h` stays open, since `split` itself uses that lemma), and **simp_all** (in the helper, where it simplifies the
   goal and the sorted fact together). Insert keeps every element
   (`count n (ins a xs) = count n (a :: xs)`, induction, split, then
   `split_ifs <;> omega`), with an `informal-formal` beside it. A

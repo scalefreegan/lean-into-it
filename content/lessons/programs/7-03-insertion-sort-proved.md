@@ -36,7 +36,7 @@ exercises:
   - id: predict-unfold
     kind: predict
     title: What unfold leaves
-    says: Inserting a into b followed by bs, when a is at most b.
+    says: If a is at most b, inserting a into b followed by bs puts a in front.
     statement: "(a b : ℕ) (bs : List ℕ) (h : a ≤ b) : ins a (b :: bs) = a :: b :: bs"
     move: unfold ins
     options:
@@ -53,7 +53,7 @@ exercises:
     mode: typed
     says: If a is at most b, inserting a into b followed by bs puts a in front.
     statement: "(a b : ℕ) (bs : List ℕ) (h : a ≤ b) : ins a (b :: bs) = a :: b :: bs"
-    forbid: [aesop, grind, exact?, apply?, hint, rw?, simp, split_ifs, if_pos, reduceIte]
+    forbid: [aesop, grind, exact?, apply?, hint, rw?, simp, norm_num, split_ifs, if_pos, reduceIte, dite_eq_left, ite_eq_left_of_eq_true, ite_cond_eq_true, ite_eq_left_iff]
     solution: |
       unfold ins
       split
@@ -239,13 +239,15 @@ id: ins-runs
 
 ## Two new moves: unfold, and split
 
-To prove something about `ins a (b :: bs)` you need what it is. **unfold** `ins` replaces it by its definition, the case that matches. The `if` is still there: unfold says what `ins` does, not which way the `if` goes.
+To prove something about `ins a (b :: bs)` you need what it is. **unfold** `ins` replaces it by its definition, the case that matches. What does the goal become?
 
 ```exercise
 id: predict-unfold
 ```
 
-**split** takes an `if` in the goal apart: one goal where its condition holds, with that condition as a new fact, and one where it does not. Here the second case has both `a ≤ b` and `¬a ≤ b`{say: not a is at most b} among its facts, and **contradiction** closes it.
+The `if` is still there: unfold says what `ins` does, not which way the `if` goes.
+
+**split** takes an `if` in the goal apart: one goal where its condition holds, with that condition as a new fact, and one where it does not. Here the second case has both `a ≤ b` and `¬a ≤ b`{say: a is not at most b} among its facts, and **contradiction** closes it.
 
 ```exercise
 id: ins-front
@@ -307,7 +309,7 @@ Try the direct induction: if xs is sorted, so is `ins a xs`. In the step, `xs` i
 
 Strengthen the statement, as in Level 2: keep the element before in it. If `b :: xs` is sorted and b ≤ a, then `b :: ins a xs` is sorted. Now the step's induction hypothesis is about c with cs, which is exactly what the goal needs, and it holds for every b because the `∀ b`{say: for every b} stays in the goal.
 
-The last new move does most of the work in each case. **simp_all** simplifies the goal and all the facts together, each using the others: here it unfolds `sorted` in the goal and in the fact h, splits the `and`s, and closes whatever the facts settle. In the second case it leaves only `c :: ins a cs` sorted, which is the induction hypothesis at c.
+The last new move does most of the work in each case. **simp_all** simplifies the goal and all the facts together, each using the others: here it unfolds `sorted` in the goal and in the fact h, turns each `&&`{say: boolean and} into an and, rewrites `¬a ≤ c`{say: a is not at most c} as `c < a`{say: c is less than a}, and closes whatever the facts settle. In the second case it leaves only `c :: ins a cs` sorted, which is the induction hypothesis at c.
 
 ```exercise
 id: ins-sorted-under
