@@ -28,8 +28,8 @@ one request made mid-interview; all answers below are final for v1):
 | Hint style | **Hint ladder.** Three rungs climbed only on request: a nudge about the idea, then the name of the move or lemma, then the exact line with an explanation. Using the last rung marks the exercise as **assisted**, so it comes back in review |
 | Visuals | All four as the app's main widgets: **live proof map**, **function and limit explorers**, **informal beside formal**, **program stepper**. Smaller ones (truth tables, number lines, induction dominoes) come along regardless |
 | Progress | **Mastery + spaced review**, the Fret Not model: mastery per concept and per tactic from exercise results, due items resurface in a short Review session at growing intervals, levels unlock as mastery builds, and a placement check lets the learner skip what they already know |
-| v1 curriculum | **Levels 0–3 fully written, 4–8 outlined** (see Curriculum); Levels 4 to 6 written since, so now 0–6 written, 7–8 outlined |
-| Programs | **Functional first, loops later.** v1 proves things about small recursive functions written in Lean (numbers, lists, trees): state a specification as a theorem, test it, then prove it, and see how a test differs from a proof. Imperative code with loop invariants is an outlined later level |
+| v1 curriculum | **Levels 0–3 fully written, 4–8 outlined** (see Curriculum); Levels 4 to 7 written since, so now 0–7 written, 8 outlined |
+| Programs | **Functional first, loops later.** v1 proves things about small recursive functions written in Lean (numbers, lists, trees): state a specification as a theorem, test it, then prove it, and see how a test differs from a proof. Imperative code with loop invariants came later, in Level 7 |
 | Proof craft | **Woven in, plus a Famous Proofs gallery.** Every lesson shows how a mathematician would say the argument beside the Lean; short proof-craft lessons cover habits such as trying examples, working backwards and hunting counterexamples; the Lab has a gallery of classic proofs, each as informal beside formal with its proof map |
 | Exercises | All four kinds: **Prove it**, **Fill the gap**, **Predict and read**, **True or false**. All graded by Lean or by fixed answers |
 | Listen mode | **ElevenLabs read-aloud with word highlighting**, as in Fret Not (added during the interview). **Speak maths, skip code**: formulas are spoken in plain English from a written spoken form and highlight as a whole while said; Lean code blocks are not read, and the narrator says what the code does where the lesson supplies that |
@@ -116,7 +116,7 @@ one request made mid-interview; all answers below are final for v1):
 Each level lists its concepts by track and the moves it introduces. A move,
 once introduced, stays in the palette.
 
-Fully written (Levels 0–3 for v1; Levels 4 to 6 after it, from their outlines):
+Fully written (Levels 0–3 for v1; Levels 4 to 7 after it, from their outlines):
 
 - **Level 0 — What a proof is.**
   `logic`: claims, and the difference between evidence and proof (checking
@@ -192,6 +192,16 @@ Fully written (Levels 0–3 for v1; Levels 4 to 6 after it, from their outlines)
   bridge from `DerivAt` to `HasDerivAt` carried in the lessons' `given`.
   Widgets: graphs, the secant and tangent, Riemann sums. Proofs are typed.
   Moves: `fun_prop`, `continuity`.
+- **Level 7 — Verified programs.** `programs`: what a specification
+  leaves out; sorting's two-part specification (sorted, and the same
+  elements counted with repeats); insertion sort proved; termination
+  (`termination_by` and a measure that shrinks, and fuel); binary search
+  and its invariant; trees and structural induction; loops with mutable
+  state, proved by an invariant (decided: no verification-condition tool;
+  a `for` loop over a list is a fold, and its invariant an induction);
+  what "verified" does and does not promise. Widget: the program stepper, in
+  six of the eight lessons. Proofs are typed.
+  Moves: `unfold`, `split`, `simp_all`.
 
 Proof-craft lessons run through Levels 0–3: try small examples first; guess
 the pattern, then the statement; work backwards from the goal; look for a
@@ -205,15 +215,6 @@ and widgets), and the widgets still to build. The Path shows the plan; the
 Tutor writes a planned lesson on request. A test keeps the titles and
 moves below the same as the file's.
 
-- **Level 7 — Verified programs.** `programs`: what a specification
-  leaves out; sorting's two-part specification (sorted, a permutation);
-  insertion sort proved; termination; binary search and its invariant;
-  trees and structural induction; then imperative code with loops and
-  mutable state, proved with invariants (Lean's tools for this are new
-  and changing); what "verified" does and does not
-  promise. Widget: the program stepper (built, and in the Gallery; no
-  lesson uses it yet).
-  Moves: `unfold`, `split`, `simp_all`.
 - **Level 8 — How large formalisations are built.** `lean`: Mathlib and
   how it grows; blueprints and dependency graphs; reading a statement you
   cannot yet prove; what automation and AI provers do and what the kernel
@@ -338,9 +339,9 @@ that appear in prose have a pronunciation table.
 
 - Phone or tablet layout, touch-first interaction.
 - Logins, several learners, a kids mode.
-- Imperative programs with loop invariants (outlined, Level 7); verifying
-  code in other languages or with other tools.
-- Levels 7–8 as written lessons.
+- Loops beyond `for` over a list (`while`, `repeat`; Level 7 proves only
+  those); verifying code in other languages or with other tools.
+- Level 8 as written lessons.
 - Hosting Lean anywhere but this Mac.
 - Reading Lean code aloud token by token.
 

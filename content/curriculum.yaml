@@ -243,7 +243,6 @@ levels:
   - id: 7
     title: Verified programs
     ladder: 4
-    status: outline
     summary: Specifications, invariants, and proofs that sorting and searching code is correct.
     moves: [unfold, split, simp_all]
     concepts:

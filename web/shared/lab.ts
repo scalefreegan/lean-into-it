@@ -27,6 +27,9 @@ export const TYPED_ONLY: Record<string, string> = {
   push: "With push Not at h, move a “not” inwards through “for every”, “there is” and the comparisons, changing each as it passes.",
   fun_prop: "Prove that a function built from known pieces is continuous, or differentiable: it takes the formula apart and looks up each piece.",
   continuity: "Prove that a function is continuous by a general search (aesop) through the library's continuity facts; try fun_prop first.",
+  unfold: "Replace a definition's name in the goal by its body, so the next steps can work on what the definition says.",
+  split: "Take apart an if (or a match) in the goal: one goal for each branch, with that branch's condition, or its negation, as a fact.",
+  simp_all: "Simplify every fact and the goal together, each with the others, until nothing changes; the goal is closed if that leaves it true.",
 };
 
 /** One line on what a move does, in plain words; empty when nothing is written for it. */
@@ -202,6 +205,18 @@ export const TACTIC_EXAMPLES: Record<string, TacticExample> = {
   continuity: {
     lean: "example : Continuous (fun x : ℝ => Real.exp x * Real.cos x) := by\n  continuity",
     watch: "A product of two continuous functions is continuous, and the search finds the facts that say so. Change Real.cos x to (⌊x⌋ : ℝ), which jumps at every whole number: continuity fails and shows the piece it was left with.",
+  },
+  unfold: {
+    lean: "example (f g : ℕ → ℕ) (x : ℕ) : (f ∘ g) x = f (g x) := by\n  unfold Function.comp\n  rfl",
+    watch: "f ∘ g is defined in the library as Function.comp. After unfold the goal says f (g x) = f (g x), the definition's body, and rfl finishes it. In a lesson the name unfolded is usually your own definition.",
+  },
+  split: {
+    lean: "example (n : ℕ) : (if n = 0 then 1 else n) > 0 := by\n  split\n  · omega\n  · omega",
+    watch: "Put the cursor on each · : the first goal has n = 0 among its facts and asks 1 > 0, the second has ¬n = 0 and asks n > 0.",
+  },
+  simp_all: {
+    lean: "example (a b : ℕ) (h1 : a = 2) (h2 : b = a + 1) : b = 3 := by\n  simp_all",
+    watch: "h1 rewrites h2 into b = 3, and that rewrites the goal into 3 = 3. Change simp_all to simp: it uses no facts of yours, and makes no progress.",
   },
 };
 

@@ -224,6 +224,16 @@ export function explain(message: string, context?: string): string | null {
   if (/^`?simp`? made no progress/.test(first)) {
     return "simp found nothing in its library of facts that makes this goal simpler.";
   }
+  // Level 7's moves (Lean v4.36.0).
+  if (/^`?simp_all`? made no progress/.test(first)) {
+    return "simp_all found nothing to simplify, in the facts or in the goal: no fact rewrites another, and its library of facts has nothing here either.";
+  }
+  if (/^Tactic `split` failed: Could not split an `if` or `match`/.test(first)) {
+    return "split takes apart an if or a match in the goal, one goal for each branch, and there is none in this goal. If it sits inside a definition, unfold the definition first.";
+  }
+  if ((m = /^Tactic `unfold` failed to unfold `([^`]+)`/.exec(first))) {
+    return `unfold replaces a name by its definition, and ${m[1]} does not appear in the goal. Check the name, and whether the goal still mentions it.`;
+  }
   if (/^Tactic `induction` failed: major premise type is not an inductive type/.test(first)) {
     return "Induction is done on a natural number or on a list. What was picked is neither.";
   }

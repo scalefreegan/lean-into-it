@@ -91,6 +91,10 @@ test("the Level 2 moves' refusals, from Lean's own messages", () => {
   // Level 6's moves, on a function that is not continuous everywhere (Lean v4.36.0).
   assert.match(explain("`fun_prop` was unable to prove `Continuous fun x => x ^ 2 + x⁻¹`\n\nIssues:\n  Failed to prove necessary assumption `∀ (x : ℝ), x ≠ 0` when applying theorem `Continuous.fun_inv₀`.") ?? "", /^fun_prop could not prove “Continuous fun x => x \^ 2 \+ x⁻¹”\. One piece needs “∀ \(x : ℝ\), x ≠ 0”/);
   assert.match(explain("Tactic `aesop` failed, failed to prove the goal after exhaustive search.\nInitial goal:\n  ⊢ Continuous fun x => Real.exp x * ↑⌊x⌋\nRemaining goals after safe rules:\n  case hg.hf\n  ⊢ Continuous Int.floor") ?? "", /^The search \(continuity, or aesop\) found no proof that “Continuous fun x => Real\.exp x \* ↑⌊x⌋”\. It got as far as “Continuous Int\.floor”/);
+  // Level 7's moves (Lean v4.36.0).
+  assert.match(explain("simp_all made no progress") ?? "", /^simp_all found nothing to simplify/);
+  assert.match(explain("Tactic `split` failed: Could not split an `if` or `match` expression in the goal\n\nHint: Use `set_option trace.split.failure true` to display additional diagnostic information\n\nn : ℕ\n⊢ n + 0 = n") ?? "", /^split takes apart an if or a match in the goal.*unfold the definition first/);
+  assert.match(explain("Tactic `unfold` failed to unfold `Function.comp` in\n  n + 1 > 0") ?? "", /^unfold replaces a name by its definition, and Function\.comp does not appear in the goal/);
   assert.match(explain("Tactic `rfl` failed: The left-hand side\n  0 + a\nis not definitionally equal to the right-hand side\n  a\n\na : ℕ\n⊢ 0 + a = a") ?? "", /“0 \+ a” and “a”/);
 });
 
