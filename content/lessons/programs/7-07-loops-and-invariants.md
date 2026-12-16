@@ -121,7 +121,7 @@ exercises:
   - id: useless-invariant
     kind: flaw
     title: An invariant that proves nothing
-    says: "sumTo n is n(n − 1)/2, by an invariant."
+    says: "sumTo n is n(n − 1)/2, by an invariant. One step does not follow from the steps before it."
     steps:
       - "Take as the invariant: after k passes, s ≥ 0."
       - "Before the first pass s is 0, and 0 ≥ 0, so it holds at the start."
@@ -184,7 +184,7 @@ def sumTo (n : ℕ) : ℕ := Id.run do
   return s
 ```
 
-`let mut s := 0`{say: let mut s be 0} makes a variable that may change. `List.range n`{say: List dot range n} is the list 0, 1, …, n − 1, and the loop's body runs once for each, a **pass**. `Id.run do`{say: I d dot run do} lets a definition be written as steps, one under another; it still computes one number, like every function in Lean.
+`let mut s := 0`{say: let mut s be 0} makes a variable that may change. `List.range n`{say: List dot range n} is the list 0, 1, …, n − 1, and the loop's body runs once for each, a **pass**. `Id.run do`{say: I d dot run do} lets the body be written as steps, one under another; what it gives is an ordinary value, here a number.
 
 Before the first pass s is 0. After k passes it is 0 + 1 + … + (k − 1), and twice that is k(k − 1). That sentence is the invariant, and the stepper checks it before the first pass and after each one:
 
@@ -198,7 +198,7 @@ program: |
     return s
 call: sumTo 5
 invariant: "(n k s : ℕ) : 2 * s = k * (k - 1)"
-caption: "After k passes, 2s = k(k − 1). It holds before the first pass, each pass keeps it, and after all five it says 2 · 10 = 5 · 4."
+caption: "After k passes (k counts the passes done), 2s = k(k − 1). It holds before the first pass, each pass keeps it, and after all five it says 2 · 10 = 5 · 4."
 ```
 
 ## A loop is a fold
@@ -325,7 +325,7 @@ ih : (List.foldl (fun p x => (p.2, p.1 + p.2)) (0, 1) (List.range k)).1 = fib k
 ⊢ (List.foldl (fun p x => (p.2, p.1 + p.2)) (0, 1) (List.range k)).2 = fib (k + 1)
 ```
 
-A pass sets a to the old b, so after it the goal is about b, written `.2`{say: dot 2}. The hypothesis is about a, written `.1`{say: dot 1}, and says nothing about b. The weak invariant is kept, but no proof can show it from itself. This is Level 2's lesson again (prove more to prove less). Make the invariant say what the pass needs, both numbers: after k passes, (a, b) = (fib k, fib (k + 1)).
+A pass sets a to the old b, so after it the goal is about b, written `.2`{say: dot 2}. The hypothesis is about a, written `.1`{say: dot 1}, and says nothing about b. So the weak invariant is true after every pass of the real loop, yet a pass does not keep it: from a = fib k alone, b could be anything, and so could the new a. It is not a hypothesis the step can use. This is Level 2's lesson again (prove more to prove less). Make the invariant say what the pass needs, both numbers: after k passes, (a, b) = (fib k, fib (k + 1)).
 
 ```exercise
 id: fib-inv
@@ -342,4 +342,4 @@ id: fib-spec
 - A loop in Lean: `Id.run do`, `let mut` variables, `for … in List.range n do`, and `return`.
 - A `for` loop over a list is a fold, and `simp` unfolds the loop into it.
 - An **invariant**: true at the start, kept by every pass, and at the end the specification. Proving it is an induction on the passes, with the invariant as the hypothesis.
-- A true statement may not be kept, and a kept one may say too little. When the step needs more than the invariant says, make the invariant stronger.
+- A statement true on every run may still not be kept by a pass, and a kept one may say too little. When the step needs more than the invariant says, make the invariant stronger.
