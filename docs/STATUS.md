@@ -9,7 +9,7 @@ gives a bead's full brief, and the PR that closes a bead moves its row from
 Remaining to Done in this file. `.beads/issues.jsonl` is the exported copy of
 the beads that git tracks.
 
-Last updated 2026-12-15.
+Last updated 2026-12-16.
 
 ## Done
 
@@ -1599,6 +1599,25 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   exercises; check:content: 10 solutions, 4 snippets, 1 program stepper,
   no problems, no Listen gaps. The warning on this lesson in
   `content/curriculum.yaml` now records the decision.
+- "What verified means" (`lii-0lv.3.11`, `programs-7-what-verified-means`),
+  the last Level 7 lesson. What the level's proofs bought: these
+  definitions meet these specifications, in Lean's model. A `read` on the
+  insertion sort's theorem (set against misreadings about dropped
+  repeats, running time, and a compiled program). Three places the
+  promise stops, each with exercises: the specification (back to the
+  first lesson's `emptySort`); the model, checked by Lean (`n < n + 1` on
+  ℕ by `omega`; `(255 : UInt8) + 1 = 0` by `decide`; a true-or-false that
+  `x < x + 1` fails on `UInt8` at 255; one that `a - b + b = a` fails on
+  ℕ at 0, 1; the 8-bit addition stated by `UInt8.toNat_add`); and what
+  runs (a `flaw`: a C rewrite on 64-bit numbers does not inherit the
+  theorem). A paragraph on CompCert and seL4, each fact taken from its
+  authors' own pages (compcert.org's page on motivations, sel4.systems'
+  FAQ and its page on the proof's assumptions), read on 2026-12-16 and named in words: lesson prose
+  has no links yet (`lii-g7l`; an address in a code span overflowed the
+  page at 390 px). It points forward to Level 8's
+  `logic-8-trust` for the kernel and the axioms. 7 exercises;
+  check:content: 7 solutions, 3 wrong options, no problems, no Listen
+  gaps.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
@@ -1616,13 +1635,13 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-198` | push_neg is deprecated: the Famous Proof still uses it, and lessons forbid it but not push | 3 | |
 | `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
+| `lii-g7l` | Lesson prose: links to outside sources (then link `programs-7-what-verified-means`'s sources) | 3 | |
 
 ### Level 7: Verified programs (epic `lii-0lv.3`)
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.3.11` | What verified means (`programs-7-what-verified-means`) | 2 |  |
-| `lii-0lv.3.12` | Level 7 moves (unfold, split, simp_all), and the level opened | 2 | the lessons above, `.2.9` |
+| `lii-0lv.3.12` | Level 7 moves (unfold, split, simp_all), and the level opened | 2 |  |
 
 ### Level 8: How large formalisations are built (epic `lii-0lv.4`)
 
