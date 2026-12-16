@@ -86,11 +86,11 @@ exercises:
     steps:
       - "In Lean we proved: for every list xs of natural numbers, isort xs is sorted and has the same elements as xs."
       - "So isort, as Lean defines it, gives the right answer on every list of natural numbers."
-      - "The server runs the same algorithm, written again in C, on 64-bit numbers."
+      - "The server's sort is a C program that its authors say follows the same steps, on 64-bit numbers."
       - "So the server's sort is proved to give the right answer on every input."
     flaw: 4
     why: |
-      The theorem is about Lean's isort on Lean's ℕ. The C program is another program: nothing proves it is the same algorithm, its numbers are 64-bit, not ℕ, and its compiler and the machine under it are not in the proof either. Step 3 is a fact about the server; it does not carry the theorem over.
+      The theorem is about Lean's isort on Lean's ℕ. Even granting that the C follows the same steps, it is another program: no theorem is about it, its numbers are 64-bit, not ℕ, and its compiler and the machine under it are not in the proof either. Step 3 is a fact about the server; it does not carry the theorem over.
 ---
 
 Level 7 has proved things about programs: that insertion sort sorts, that binary search finds what it is looking for, that a loop computes the sum. This lesson says exactly what those proofs bought, and where the promise stops.
@@ -129,7 +129,7 @@ So the same sentence is true of one kind of number and false of the other:
 id: uint8-not-bigger
 ```
 
-ℕ is not the integers either. Level 3 met its subtraction, which stops at 0:
+ℕ is not the integers either. Level 3's lesson on number types met its subtraction, which stops at 0:
 
 ```exercise
 id: nat-sub
@@ -151,8 +151,8 @@ id: overclaim
 
 Real verified systems say where their proofs stop, and say it plainly:
 
-- **CompCert** is a C compiler proved correct in the Coq proof assistant (now called Rocq): the code it generates behaves as the source program's meaning prescribes. Its authors list what the proof leaves out: about 90% of the compiler's algorithms are proved, and "the remaining 10% (including elaboration, presimplifications, assembling and linking) are not verified". On the same page they quote a study that tested C compilers: the middle-end bugs it found in all the other compilers were absent from CompCert. (Source: the page “Motivations” on `compcert.org`{say: the CompCert website}.)
-- **seL4** is an operating-system kernel with a mathematical proof, checked in Isabelle/HOL, that its C implementation adheres to its specification. Its authors list what the proof assumes: among other things, that the kernel's few lines of assembly code are correct, that the hardware behaves correctly, and that the boot code is correct. (Sources: the pages “FAQ” and “Assumptions” on `sel4.systems`{say: the s e L 4 website}.)
+- **CompCert** is a C compiler proved correct in the Coq proof assistant: the code it generates behaves in one of the ways the source program's meaning allows. Its authors list what the proof leaves out: about 90% of the compiler's algorithms are proved (including all optimizations and all code generation), and "the remaining 10% (including elaboration, presimplifications, assembling and linking) are not verified". On the same page they quote a 2011 study of C compilers: in the version of CompCert it tested, the middle-end bugs it found in all the other compilers were absent. (Source: `compcert.org`{say: the CompCert website}, its page on motivations.)
+- **seL4** is an operating-system kernel with a mathematical proof, checked in Isabelle/HOL, that its C implementation adheres to its specification. Its authors list what the proof assumes: among other things, that the kernel's assembly code is correct, that the hardware behaves correctly, and that the boot code is correct. (Sources: `sel4.systems`{say: the s e L 4 website}, its frequently asked questions and its page on the proof's assumptions.)
 
 Neither says "bug-free". Each says: this, proved, under these assumptions. That is what verified means.
 

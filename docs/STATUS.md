@@ -1611,8 +1611,8 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   ℕ at 0, 1; the 8-bit addition stated by `UInt8.toNat_add`); and what
   runs (a `flaw`: a C rewrite on 64-bit numbers does not inherit the
   theorem). A paragraph on CompCert and seL4, each fact taken from its
-  authors' own pages (compcert.org's "Motivations", sel4.systems' "FAQ"
-  and "Assumptions"), read on 2026-12-16 and named in words: lesson prose
+  authors' own pages (compcert.org's page on motivations, sel4.systems'
+  FAQ and its page on the proof's assumptions), read on 2026-12-16 and named in words: lesson prose
   has no links yet (`lii-g7l`; an address in a code span overflowed the
   page at 390 px). It points forward to Level 8's
   `logic-8-trust` for the kernel and the axioms. 7 exercises;
