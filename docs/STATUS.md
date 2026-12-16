@@ -1558,13 +1558,33 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   Seen in the real app as the last lessons were (Level 7 opened in the
   browser only, nothing written): every section and both widgets render,
   each exercise solved by hand, 1280 px and 390 px, no console errors.
+- "Trees and structural induction" (`lii-0lv.3.9`, `programs-7-trees`).
+  `BTree` (leaf, or a node with a value and two subtrees) in the given,
+  with `size`, `leaves`, `mirror`, and `vals` (the values left to right,
+  through Level 2's `app`; `rev` too). Two examples by `rfl`; a `read` on
+  the tree's induction principle (two hypotheses for a node, set against
+  misreadings, one of them that nodes over two leaves are enough) in place of the brief's `predict`, since
+  `induction t` alone prints inaccessible names (`a✝²`, `a_ih✝¹`); a
+  program stepper on `mirror` of a three-node tree with `size (mirror t) =
+  size t` and its proof beside it. Proved by induction with `ihl` and
+  `ihr`: mirroring keeps the size, mirroring twice gives the tree back,
+  one more leaf than nodes, and mirroring reverses the values (Level 2's
+  `rev_app` and `app_assoc` given with their proofs). A true-or-false
+  that a tree need not be its own mirror. A one-line `induction t <;>
+  simp_all …` closes the four inductions (tried) and is left open: it is
+  still the induction, using both hypotheses. 8 exercises; check:content:
+  8 solutions, 5 snippets, 1 program stepper, no problems, no Listen
+  gaps. Seen in the real app as the last lessons were (Level 7 opened in
+  the browser only, nothing written): every section and the stepper
+  render, each exercise solved by hand, 1280 px and 390 px, no console
+  errors.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-14 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+13 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1580,7 +1600,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.3.9` | Trees and structural induction (`programs-7-trees`) | 2 |  |
 | `lii-0lv.3.10` | Loops and invariants (`programs-7-loops`) | 2 |  |
 | `lii-0lv.3.11` | What verified means (`programs-7-what-verified-means`) | 2 | `.3.10` |
 | `lii-0lv.3.12` | Level 7 moves (unfold, split, simp_all), and the level opened | 2 | the lessons above, `.2.9` |
