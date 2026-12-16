@@ -292,9 +292,10 @@ levels:
         summary: A binary tree type, its size and its mirror image, and induction with two hypotheses.
         concepts: [structural-induction]
         widgets: [program-stepper]
-      # Lean's tools for proving loops (mvcgen, and the experimental vcgen
-      # after it) are new and changing: check against the pinned Lean when
-      # writing this lesson.
+      # Loops are proved without a verification-condition tool (lii-0lv.3.2:
+      # mvcgen is deprecated and vcgen experimental in the pinned Lean): a
+      # for loop over a list is a fold, its invariant an induction. Look
+      # again at a Lean bump.
       - id: programs-7-loops
         track: programs
         title: Loops and invariants

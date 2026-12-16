@@ -1578,13 +1578,34 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   the browser only, nothing written): every section and the stepper
   render, each exercise solved by hand, 1280 px and 390 px, no console
   errors.
+- "Loops and invariants" (`lii-0lv.3.10`, `programs-7-loops`), as
+  `lii-0lv.3.2` decided: no verification-condition tool, the loop a fold
+  and its invariant an induction. `sumTo` (a `let mut` total over
+  `List.range n`) with a program stepper checking the invariant 2s =
+  k(k − 1) before the first pass and after each; the loop made a fold by
+  `simp [sumTo]`, and shown equal to the recursive `sumRec`. The three
+  obligations as exercises: one pass keeps the invariant (arithmetic,
+  splitting k for ℕ's subtraction), the induction on the passes with that
+  step given, and the specification from the fold and the invariant; an
+  `informal-formal` on the induction. A true-or-false (2s = k² holds at
+  the start and is lost at the first pass) and a `flaw` (s ≥ 0 is kept by
+  every pass and proves nothing). A second loop, `fibLoop`, two variables
+  changed at once by `(a, b) := (b, a + b)`: the invariant a = fib k is
+  true but not provable from itself (Lean's goal shown, in a text block),
+  and the stronger (a, b) = (fib k, fib (k + 1)) is proved. The stepper
+  is not shown on `fibLoop`: it reads one variable changed per line, not
+  a pair. A one-line `induction k <;> simp_all […]` closes the Fibonacci
+  invariant (tried) and is left open, as in the earlier lessons. 10
+  exercises; check:content: 10 solutions, 4 snippets, 1 program stepper,
+  no problems, no Listen gaps. The warning on this lesson in
+  `content/curriculum.yaml` now records the decision.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-13 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+12 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1600,8 +1621,7 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.3.10` | Loops and invariants (`programs-7-loops`) | 2 |  |
-| `lii-0lv.3.11` | What verified means (`programs-7-what-verified-means`) | 2 | `.3.10` |
+| `lii-0lv.3.11` | What verified means (`programs-7-what-verified-means`) | 2 |  |
 | `lii-0lv.3.12` | Level 7 moves (unfold, split, simp_all), and the level opened | 2 | the lessons above, `.2.9` |
 
 ### Level 8: How large formalisations are built (epic `lii-0lv.4`)
