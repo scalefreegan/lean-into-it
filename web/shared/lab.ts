@@ -29,6 +29,7 @@ export const TYPED_ONLY: Record<string, string> = {
   continuity: "Prove that a function is continuous by a general search (aesop) through the library's continuity facts; try fun_prop first.",
   unfold: "Replace a definition's name in the goal by its body, so the next steps can work on what the definition says.",
   split: "Take apart an if (or a match) in the goal: one goal for each branch, with that branch's condition, or its negation, as a fact.",
+  split_ifs: "Take apart every if in the goal at once, one goal for each way the conditions can go, each condition or its negation named as a fact (with h, …).",
   simp_all: "Simplify every fact and the goal together, each with the others, until nothing changes; the goal is closed if that leaves it true.",
 };
 
@@ -212,7 +213,11 @@ export const TACTIC_EXAMPLES: Record<string, TacticExample> = {
   },
   split: {
     lean: "example (n : ℕ) : (if n = 0 then 1 else n) > 0 := by\n  split\n  · omega\n  · omega",
-    watch: "Put the cursor on each · : the first goal has n = 0 among its facts and asks 1 > 0, the second has ¬n = 0 and asks n > 0.",
+    watch: "Put the cursor on each omega: the first goal has n = 0 among its facts and asks 1 > 0, the second has ¬n = 0 and asks n > 0.",
+  },
+  split_ifs: {
+    lean: "example (n : ℕ) : (if n = 0 then 1 else n) > 0 := by\n  split_ifs with h\n  · omega\n  · omega",
+    watch: "Like split, but it names the condition: h is n = 0 in the first goal and ¬n = 0 in the second. It splits every if in the goal, and an if in a fact with at h.",
   },
   simp_all: {
     lean: "example (a b : ℕ) (h1 : a = 2) (h2 : b = a + 1) : b = 3 := by\n  simp_all",

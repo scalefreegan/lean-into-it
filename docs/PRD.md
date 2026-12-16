@@ -201,7 +201,7 @@ Fully written (Levels 0–3 for v1; Levels 4 to 7 after it, from their outlines)
   a `for` loop over a list is a fold, and its invariant an induction);
   what "verified" does and does not promise. Widget: the program stepper, in
   six of the eight lessons. Proofs are typed.
-  Moves: `unfold`, `split`, `simp_all`.
+  Moves: `unfold`, `split`, `split_ifs`, `simp_all`.
 
 Proof-craft lessons run through Levels 0–3: try small examples first; guess
 the pattern, then the statement; work backwards from the goal; look for a
@@ -302,8 +302,8 @@ that appear in prose have a pronunciation table.
   Mathlib revision together, run `npm run lean:setup`, then the content
   checker, which shows every lesson a rename broke.
 - **New learner**: a row; progress, attempts and chat hang off its id.
-- **Imperative verification** (Level 7): the program stepper's trace format
-  leaves room for loop state and an invariant.
+- **Imperative verification** (Level 7): done for `for` loops over a list;
+  the program stepper shows a loop's state and its invariant at each pass.
 
 ## Trust and safety
 
@@ -339,8 +339,8 @@ that appear in prose have a pronunciation table.
 
 - Phone or tablet layout, touch-first interaction.
 - Logins, several learners, a kids mode.
-- Loops beyond `for` over a list (`while`, `repeat`; Level 7 proves only
-  those); verifying code in other languages or with other tools.
+- Loops other than `for` over a list (`while`, `repeat`): Level 7 proves
+  only `for` loops; verifying code in other languages or with other tools.
 - Level 8 as written lessons.
 - Hosting Lean anywhere but this Mac.
 - Reading Lean code aloud token by token.

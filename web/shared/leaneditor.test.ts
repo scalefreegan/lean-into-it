@@ -54,6 +54,8 @@ test("completion: tactics where a tactic starts, the goal's names anywhere, noth
   assert.deepEqual(labels("n"), ["next", "nlinarith", "norm_cast", "norm_num", "nth_rw"]);
   // The word already typed is never offered: Enter after `simp` or `exact hP` must end the line.
   assert.deepEqual(labels("simp"), ["simp_all"]);
+  assert.deepEqual(labels("spl"), ["split", "split_ifs"]);
+  assert.deepEqual(labels("fun_i"), ["fun_induction"]);
   assert.deepEqual(labels("exact hP"), ["hPQ"]);
   assert.deepEqual(labels("exact"), ["exact?"]);
   assert.equal(labels("linarith"), null);
