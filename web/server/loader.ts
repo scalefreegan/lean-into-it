@@ -563,6 +563,11 @@ function parseBlocks(body: string, exercises: Exercise[], problem: (message: str
         for (const message of wrong) problem(`widget block ${widgets} (informal-formal): ${message}`);
         if (wrong.length) continue;
       }
+      if (block?.type === "widget" && block.widget === "blueprint-graph") {
+        const wrong = blueprintProblems(block.params, exercises);
+        for (const message of wrong) problem(`widget block ${widgets} (blueprint-graph): ${message}`);
+        if (wrong.length) continue;
+      }
       if (block) blocks.push(block);
       continue;
     }
@@ -587,6 +592,20 @@ function pairingProblems(params: Record<string, unknown>, exercises: Exercise[])
   if (!exercise) return [`there is no exercise "${String(params.exercise)}" in this lesson's frontmatter`];
   if (exercise.kind !== "prove") return [`exercise "${exercise.id}" is a ${exercise.kind}; the Lean side must be a proof (kind prove)`];
   return readSteps(params.steps, proofLines(exercise.solution).length).problems.map((m) => `\`steps\`: ${m}`);
+}
+
+/** A blueprint's nodes tied to exercises, against the lesson's: each is
+ *  here and a proof, since a node turns proved only when Lean has decided. */
+function blueprintProblems(params: Record<string, unknown>, exercises: Exercise[]): string[] {
+  if (params.lesson !== undefined) return ["`lesson` is for the Gallery and the Lab; in a lesson the exercises are the lesson's own"];
+  const out: string[] = [];
+  for (const tie of Array.isArray(params.exercises) ? params.exercises : []) {
+    const id = String(tie).slice(String(tie).indexOf(":") + 1).trim();
+    const exercise = exercises.find((e) => e.id === id);
+    if (!exercise) out.push(`\`exercises\`: there is no exercise "${id}" in this lesson's frontmatter`);
+    else if (exercise.kind !== "prove") out.push(`\`exercises\`: exercise "${id}" is a ${exercise.kind}; a node is proved by a proof (kind prove)`);
+  }
+  return out;
 }
 
 /** One ```widget fence. `n` counts the lesson's widget blocks from 1, so a

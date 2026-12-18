@@ -9,7 +9,7 @@ gives a bead's full brief, and the PR that closes a bead moves its row from
 Remaining to Done in this file. `.beads/issues.jsonl` is the exported copy of
 the beads that git tracks.
 
-Last updated 2026-12-16.
+Last updated 2026-12-17.
 
 ## Done
 
@@ -476,7 +476,7 @@ Landed in the first PR, the foundation slice:
   tactics against the app's Lean and Mathlib), its planned lessons (38,
   each with the id it will have, track, concepts and widgets) and the
   widgets still to build (set diagram, function arrows, program stepper,
-  blueprint graph). The loader checks that every concept, track and
+  blueprint graph; all now built). The loader checks that every concept, track and
   widget a plan names exists, that no concept rests on itself or on a
   later one, that a concept declared for a level is not taught before
   it, that a plan has no stray fields, and that a written planned
@@ -1649,13 +1649,40 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   app (attempts not recorded), and the reading exercises each in their own
   lesson's PR. Placement asks Level 7 its quickest exercises (one-line
   `decide`, `rfl`, `omega` or `simp`, and a fill), none slow to type.
+- Widget `blueprint-graph` (`lii-0lv.4.1`), for Level 8's "Blueprints": a
+  long proof cut into lemmas, each with arrows to the lemmas and
+  definitions it uses, drawn in layers so every arrow points down (the
+  theorem at the top, arrows that skip a layer routed through its gaps),
+  with few crossings. Each node is proved (green), ready (everything it
+  uses is proved, so it can be started now; picked out and listed under
+  the graph) or stated (dashed); definitions are settled and never proved.
+  The first version does all three ways of growing: a node may name one
+  of the lesson's `prove` exercises and turns proved only when that is
+  solved (the solved map Lean's verdicts fill); the author may give nodes
+  as proved; and the learner may mark a ready node proved to explore the
+  order (never one tied to an exercise), and clear the marks. Selecting a
+  node (click or keyboard) shows what it states (or its exercise's
+  `says`), why it is in its state, what it uses and is used by, and what
+  a proved node still rests on. Refused with a message the author can
+  act on: a circle (named node by node), an arrow to an unknown node, a
+  duplicate id, a second node nothing uses (one theorem only, so it is
+  alone at the top), a definition nothing uses, a definition resting on a lemma, a node both given and
+  tied to an exercise, more than 12 nodes or 4 to a layer, a label over
+  16 characters; in a lesson, an exercise that is not the lesson's or not
+  a proof. Pure logic in `web/shared/blueprint.ts` with tests; two Gallery
+  examples (Euclid's proof, and "Loops and invariants" as a blueprint
+  tied to its exercises). Removed from Level 8's `new_widgets`, so no
+  level lists a widget still to build. Seen in the real app's Gallery at
+  1280 px and 390 px (no page overflow), by keyboard, with no console
+  errors; the tied example's nodes turned green with solved exercises
+  supplied in the browser only (nothing written).
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-11 beads in 2 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+10 beads in 2 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1672,9 +1699,8 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.4.1` | Widget: blueprint-graph | 2 |  |
 | `lii-0lv.4.2` | How Mathlib is built (`lean-8-mathlib`) | 2 |  |
-| `lii-0lv.4.3` | Blueprints (`lean-8-blueprints`) | 2 | `.4.1` |
+| `lii-0lv.4.3` | Blueprints (`lean-8-blueprints`) | 2 |  |
 | `lii-0lv.4.4` | Reading a statement you cannot yet prove (`lean-8-reading-statements`) | 2 |  |
 | `lii-0lv.4.5` | Automation and AI provers (`lean-8-automation`) | 2 |  |
 | `lii-0lv.4.6` | What a formal proof establishes (`logic-8-trust`) | 2 |  |
