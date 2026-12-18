@@ -56,10 +56,15 @@ test("a broken graph is refused with a message the author can act on", () => {
   assert.match(refused({ nodes: ["a: a"], proved: ["a"], exercises: ["a: ex"] }), /in `proved` and in `exercises`/);
   assert.match(refused({ nodes: ["a: a"], definitions: ["a"], proved: ["a"] }), /a is a definition.*cannot be in `proved`/);
   assert.match(refused({ nodes: ["d: d", "l: l"], definitions: ["d"], uses: ["d -> l"] }), /the definition d uses l, which is not a definition/);
+  assert.match(refused({ nodes: ["a: a", "b: b"], uses: ["b -> a"], proved: ["a", "a"] }), /`proved`: a is given twice/);
+  assert.match(refused({ nodes: ["a: a", "b: b"], uses: ["b -> a"], definitions: ["a", "a"] }), /`definitions`: a is given twice/);
+  assert.match(refused({ nodes: ["a: a", "b: b"] }), /a, b are each used by nothing, and a blueprint is for one theorem/);
+  assert.match(refused({ nodes: ["d: d", "a: a"], definitions: ["d"] }), /the definition d is used by nothing/);
+  assert.match(refused({ nodes: ["d: d"], definitions: ["d"] }), /the definition d is used by nothing/);
   const many = Array.from({ length: MAX_NODES + 1 }, (_, i) => `n${i}: n${i}`);
   assert.match(refused({ nodes: many }), new RegExp(`at most ${MAX_NODES} fit`));
   const wide = Array.from({ length: MAX_PER_ROW + 1 }, (_, i) => `n${i}: n${i}`);
-  assert.match(refused({ nodes: wide }), new RegExp(`sit in one layer, and at most ${MAX_PER_ROW} fit side by side`));
+  assert.match(refused({ nodes: ["top: top", ...wide], uses: wide.map((_, i) => `top -> n${i}`) }), new RegExp(`sit in one layer, and at most ${MAX_PER_ROW} fit side by side`));
 });
 
 test("states: proved, ready when everything used is settled, stated otherwise; definitions settle", () => {

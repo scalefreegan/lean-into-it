@@ -1665,7 +1665,8 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `says`), why it is in its state, what it uses and is used by, and what
   a proved node still rests on. Refused with a message the author can
   act on: a circle (named node by node), an arrow to an unknown node, a
-  duplicate id, a definition resting on a lemma, a node both given and
+  duplicate id, a second node nothing uses (one theorem only, so it is
+  alone at the top), a definition nothing uses, a definition resting on a lemma, a node both given and
   tied to an exercise, more than 12 nodes or 4 to a layer, a label over
   16 characters; in a lesson, an exercise that is not the lesson's or not
   a proof. Pure logic in `web/shared/blueprint.ts` with tests; two Gallery

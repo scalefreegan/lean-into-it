@@ -16,6 +16,8 @@ const BOX_H = 46;
 const GAP_X = 12;
 const GAP_Y = 42;
 const PAD = 6;
+/** Room at the sides for an arrow routed past the end box of the widest layer. */
+const PAD_X = PAD + GAP_X;
 /** How far apart the ends of two arrows leaving or entering one box sit. */
 const SPREAD = 14;
 
@@ -41,6 +43,7 @@ export function BlueprintGraph({ params, lessonId }: WidgetProps) {
 
   const lessonOf = str(params, "lesson", "") || lessonId || "";
   const lesson = content.lessons.find((l) => l.id === lessonOf);
+  if (!lesson && bp.nodes.some((n) => n.exercise)) return <Notice tone="warn">{`This blueprint cannot be drawn: its nodes name exercises, and there is no lesson "${lessonOf}" to find them in (outside a lesson, give \`lesson\`).`}</Notice>;
   const mine = Object.hasOwn(solved, lessonOf) ? solved[lessonOf] : {};
   const exerciseOf = (i: number) => (bp.nodes[i].exercise ? lesson?.exercises.find((e) => e.id === bp.nodes[i].exercise) : undefined);
   const byLean = (i: number) => !!bp.nodes[i].exercise && Object.hasOwn(mine, bp.nodes[i].exercise);
@@ -51,7 +54,7 @@ export function BlueprintGraph({ params, lessonId }: WidgetProps) {
   const names = (is: number[]) => listed(is.map((i) => bp.nodes[i].label));
 
   // Geometry: each layer centred, every arrow from the bottom of a box to the top of one below.
-  const W = PAD * 2 + bp.width * BOX_W + (bp.width - 1) * GAP_X;
+  const W = PAD_X * 2 + bp.width * BOX_W + (bp.width - 1) * GAP_X;
   const H = PAD * 2 + bp.rows * BOX_H + (bp.rows - 1) * GAP_Y;
   const inRow = (r: number) => bp.row.filter((x) => x === r).length;
   const xOf = (i: number) => W / 2 + (bp.col[i] - (inRow(bp.row[i]) - 1) / 2) * (BOX_W + GAP_X);

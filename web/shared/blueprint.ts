@@ -88,9 +88,12 @@ export function readBlueprint(p: Record<string, unknown>): Blueprint | string {
     }
   }
   for (const key of ["definitions", "proved"] as const) {
+    const seen = new Set<string>();
     for (const id of texts(p, key)) {
       const wrong = known(key, id);
       if (wrong) return wrong;
+      if (seen.has(id)) return `\`${key}\`: ${id} is given twice`;
+      seen.add(id);
       const n = nodes[index.get(id)!];
       if (key === "definitions") n.definition = true;
       else n.given = true;
@@ -105,6 +108,12 @@ export function readBlueprint(p: Record<string, unknown>): Blueprint | string {
 
   const cycle = findCycle(uses);
   if (cycle) return `\`uses\` goes round in a circle: ${[...cycle, cycle[0]].map((i) => nodes[i].id).join(" → ")}. A proof cannot rest on itself`;
+
+  // One theorem, which everything else is under: a second node nothing uses is most often a forgotten arrow.
+  const unused = nodes.flatMap((_, i) => (uses.some((us) => us.includes(i)) ? [] : [i]));
+  const idle = unused.find((i) => nodes[i].definition);
+  if (idle !== undefined) return `the definition ${nodes[idle].id} is used by nothing: give it an arrow from what uses it, or leave it out`;
+  if (unused.length > 1) return `${unused.map((i) => nodes[i].id).join(", ")} are each used by nothing, and a blueprint is for one theorem: give the arrows that join them, or leave out what it does not need`;
 
   // Height: 0 for what uses nothing, else one more than the highest thing used.
   const height: number[] = nodes.map(() => -1);
@@ -204,7 +213,7 @@ export function openBelow(bp: Blueprint, proved: ReadonlySet<string>, i: number)
   return [...seen].filter((j) => !bp.nodes[j].definition && !proved.has(bp.nodes[j].id)).sort((a, b) => bp.row[a] - bp.row[b] || bp.col[a] - bp.col[b]);
 }
 
-/** The nodes nothing uses, definitions aside: the theorems the blueprint is for. */
+/** The node nothing uses: the theorem the blueprint is for (readBlueprint allows only one). */
 export function finals(bp: Blueprint): number[] {
   return bp.nodes.flatMap((n, i) => (!n.definition && usedBy(bp, i).length === 0 ? [i] : []));
 }

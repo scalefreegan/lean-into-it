@@ -648,7 +648,7 @@ caption: "A loop, one pass at a time: the invariant holds before the first pass,
 
 ### `blueprint-graph`
 
-A blueprint: a long proof cut into lemmas, each with an arrow to the lemmas and definitions it uses, drawn in layers so every arrow points down and the theorem is at the top. Each node is proved (green), ready (everything it uses is proved, so it can be started now) or stated (waiting on something below it). A node may name one of the lesson's `prove` exercises, and turns proved when the learner solves it, so the lesson grows its own blueprint; the author may give other nodes as proved; and the learner may mark a ready node proved to explore the order the work can go in (never one tied to an exercise: Lean decides those). Selecting a node shows what it states, what it uses, what uses it, and what a proved node still rests on. At most 12 nodes, 4 to a layer.
+A blueprint: a long proof cut into lemmas, each with an arrow to the lemmas and definitions it uses, drawn in layers so every arrow points down. One node, the theorem, is used by nothing, and sits at the top; every other node is something it rests on. Each node is proved (green), ready (everything it uses is proved, so it can be started now) or stated (waiting on something below it). A node may name one of the lesson's `prove` exercises, and turns proved when the learner solves it, so the lesson grows its own blueprint; the author may give other nodes as proved; and the learner may mark a ready node proved to explore the order the work can go in (never one tied to an exercise: Lean decides those). Selecting a node shows what it states, what it uses, what uses it, and what a proved node still rests on. At most 12 nodes, 4 to a layer.
 
 | Parameter | Value | |
 |---|---|---|
