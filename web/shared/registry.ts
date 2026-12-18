@@ -11,6 +11,7 @@ import { readSteps } from "./paired.ts";
 import { parseTerm, unboundedNear } from "./limits.ts";
 import { readArrows } from "./arrows.ts";
 import { readSetDiagram } from "./setdiagram.ts";
+import { MAX_LABEL, MAX_NODES as MAX_BLUEPRINT, MAX_PER_ROW, readBlueprint } from "./blueprint.ts";
 import { evaluate as evalExpr, parseExpr } from "./expr.ts";
 import { MAX_NODES, readStepper } from "./stepper.ts";
 
@@ -104,7 +105,7 @@ export const WIDGET_KEYS = ["type"] as const;
  *  not reuse these names. */
 export const EXERCISE_KEYS = ["id", "kind", "title", "concept"] as const;
 
-export type WidgetType = "proof-state" | "move-list" | "plot" | "number-line" | "square-of-sum" | "truth-table" | "induction-dominoes" | "informal-formal" | "epsilon-delta" | "secant-tangent" | "riemann-sum" | "sequence-limit" | "set-diagram" | "function-arrows" | "program-stepper";
+export type WidgetType = "proof-state" | "move-list" | "plot" | "number-line" | "square-of-sum" | "truth-table" | "induction-dominoes" | "informal-formal" | "epsilon-delta" | "secant-tangent" | "riemann-sum" | "sequence-limit" | "set-diagram" | "function-arrows" | "program-stepper" | "blueprint-graph";
 
 /** At most this many curves on one plot: each has its own line style. */
 export const MAX_CURVES = 4;
@@ -457,6 +458,45 @@ export const WIDGETS: Record<WidgetType, WidgetSpec> = {
     check: (p) => {
       const s = readStepper(p);
       return typeof s === "string" ? [s] : [];
+    },
+  },
+  "blueprint-graph": {
+    doc: `A blueprint: a long proof cut into lemmas, each with an arrow to the lemmas and definitions it uses, drawn in layers so every arrow points down and the theorem is at the top. Each node is proved (green), ready (everything it uses is proved, so it can be started now) or stated (waiting on something below it). A node may name one of the lesson's \`prove\` exercises, and turns proved when the learner solves it, so the lesson grows its own blueprint; the author may give other nodes as proved; and the learner may mark a ready node proved to explore the order the work can go in (never one tied to an exercise: Lean decides those). Selecting a node shows what it states, what it uses, what uses it, and what a proved node still rests on. At most ${MAX_BLUEPRINT} nodes, ${MAX_PER_ROW} to a layer.`,
+    params: {
+      nodes: { type: "string[]", required: true, doc: `Each node as \`"id: label"\`: an id (lowercase letters, digits and hyphens) and a label of at most ${MAX_LABEL} characters, as in \`"main: no largest prime"\`. The order given is kept where arrows allow.` },
+      uses: { type: "string[]", doc: "The arrows, each from a node to one it uses: `\"main -> big-factor\"`. No circles: a proof cannot rest on itself." },
+      says: { type: "string[]", doc: "What a node states, one line each, shown when it is selected: `\"main: For every n there is a prime bigger than n.\"`. A node tied to an exercise shows the exercise's `says` when it has none here." },
+      definitions: { type: "string[]", doc: "The nodes that are definitions: written down, never proved, and settled for whatever uses them. A definition uses only definitions." },
+      exercises: { type: "string[]", doc: "Nodes tied to the lesson's `prove` exercises, as `\"node-id: exercise-id\"`: each is proved when its exercise is solved, and only then." },
+      proved: { type: "string[]", doc: "Nodes the picture starts with as proved, by id. Not one tied to an exercise." },
+      mark: { type: "boolean", doc: "The learner can mark a ready node proved, or unmark one they marked. Default true." },
+      lesson: { type: "string", doc: "Gallery and Lab only: the lesson the `exercises` are in. In a lesson they are always the lesson's own, and the loader refuses this." },
+      caption: { type: "string", doc: "One line shown under the graph." },
+    },
+    examples: [
+      {
+        nodes: ["prime: prime", "factor: a prime factor", "divides: k divides n!", "big: a big prime", "main: no largest prime"],
+        definitions: ["prime"],
+        uses: ["factor -> prime", "big -> prime", "big -> divides", "main -> factor", "main -> big"],
+        says: ["prime: A prime is a number p ≥ 2 whose only divisors are 1 and p.", "factor: Every n ≥ 2 has a prime factor.", "divides: Every k with 1 ≤ k ≤ n divides n!.", "big: Every prime factor of n! + 1 is bigger than n.", "main: For every n there is a prime bigger than n."],
+        proved: ["divides"],
+        caption: "Euclid's proof as a blueprint. Mark a ready lemma proved and watch what can be started next.",
+      },
+      {
+        lesson: "programs-7-loops",
+        nodes: ["sum-to: sumTo", "fold: loop is a fold", "pass: one pass", "inv: the invariant", "spec: what it computes"],
+        definitions: ["sum-to"],
+        uses: ["fold -> sum-to", "spec -> sum-to", "spec -> fold", "spec -> inv", "inv -> pass"],
+        exercises: ["fold: sum-fold", "pass: sum-pass", "inv: sum-inv", "spec: sum-spec"],
+        mark: false,
+        caption: "The lesson Loops and invariants as a blueprint: each lemma turns green when its exercise there is solved.",
+      },
+    ],
+    check: (p) => {
+      if (!Array.isArray(p.nodes)) return [];
+      const read = readBlueprint(p);
+      if (typeof read === "string") return [read];
+      return p.lesson !== undefined && !Array.isArray(p.exercises) ? ["`lesson` says where the `exercises` are, so it goes only with them"] : [];
     },
   },
   "square-of-sum": {

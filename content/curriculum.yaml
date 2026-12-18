@@ -350,5 +350,3 @@ levels:
         summary: The kernel, the three axioms, and the places a mistake can still hide, in the statement or the definitions.
         concepts: [trust-and-axioms]
         widgets: []
-    new_widgets:
-      - { id: blueprint-graph, does: "A dependency graph of lemmas, each coloured stated, proved or open, that grows as pieces are proved." }
