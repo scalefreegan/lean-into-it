@@ -243,9 +243,8 @@ levels:
   - id: 7
     title: Verified programs
     ladder: 4
-    status: outline
     summary: Specifications, invariants, and proofs that sorting and searching code is correct.
-    moves: [unfold, split, simp_all]
+    moves: [unfold, split, split_ifs, simp_all]
     concepts:
       - { id: specification-limits, title: "What a specification says and what it leaves out", needs: [full-specification] }
       - { id: sorted-permutation, title: "Sorting, specified: sorted, and a permutation of the input", needs: [specification, list-induction] }

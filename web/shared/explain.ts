@@ -224,6 +224,22 @@ export function explain(message: string, context?: string): string | null {
   if (/^`?simp`? made no progress/.test(first)) {
     return "simp found nothing in its library of facts that makes this goal simpler.";
   }
+  // Level 7's moves (Lean v4.36.0).
+  if (/^`?simp_all`? made no progress/.test(first)) {
+    return "simp_all found nothing to simplify, in the facts or in the goal: no fact rewrites another, and its library of facts has nothing here either.";
+  }
+  if (/^Tactic `split` failed: Could not split an `if` or `match` expression in the goal/.test(first)) {
+    return "split takes apart an if or a match in the goal, one goal for each branch, and found none it can split. If it sits inside a definition, unfold the definition first. An if under a ∀ cannot be split until its variable is introduced (intro it first), and one inside a fun cannot be split at all.";
+  }
+  if ((m = /^Tactic `split` failed: Could not split an `if` or `match` expression in the type `[\s\S]*` of `([^`]+)`/.exec(message))) {
+    return `split at ${m[1]} takes apart an if or a match in ${m[1]}, and found none it can split there.`;
+  }
+  if ((m = /^Tactic `unfold` failed to unfold `([^`]+)` in\n([\s\S]*)/.exec(message))) {
+    const name = m[1].split(".").pop()!;
+    return new RegExp(`(^|[^\\w.'])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w'])`, "u").test(m[2])
+      ? `${m[1]} is there, but unfold could not open it: it has no definition Lean can unfold. A partial def, a theorem or a constructor has none.`
+      : `unfold replaces a name by its definition, and ${m[1]} does not appear where you asked (the goal, or the fact after at). Check the name, and whether it is still there.`;
+  }
   if (/^Tactic `induction` failed: major premise type is not an inductive type/.test(first)) {
     return "Induction is done on a natural number or on a list. What was picked is neither.";
   }

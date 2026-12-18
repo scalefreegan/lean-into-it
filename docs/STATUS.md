@@ -45,15 +45,15 @@ Landed in the first PR, the foundation slice:
   "The whole of rev" (`lii-dvy.10`) proves `app` associative, the two
   statements that specify reverse (one element, the reverse of a join),
   reversing twice as a consequence, and that any function meeting the two
-  is `rev`. The program stepper came later (below); no lesson of the
-  track uses it yet.
+  is `rev`. The program stepper came later (below); Level 7's lessons
+  use it.
 - Level 3 written (`lii-dvy.5`): "The real numbers", "Identities",
   "Solving equations", "Inequalities", "Chains", "Absolute value and
   distance", "Functions, increasing and bounded", and on the Lean track
   "Which numbers?"; 45 exercises. Board moves `ring`, `linarith`,
   `nlinarith`, `positivity`, `field_simp` and `gcongr`; `have`, `calc`
   with inequalities and `rw … at` are typed. A `ring` that does not finish
-  is reported as a refused move (Lean only remarks on it). The graphs and number lines came later (see below). Levels 4 and 5 were written later (below); Levels 6 on are outlined.
+  is reported as a refused move (Lean only remarks on it). The graphs and number lines came later (see below). Levels 4 and 5 were written later (below); Levels 6 and 7 were written after them, and Level 8 is outlined.
 - The registry (`lii-53v.1`): `web/shared/registry.ts` is the one list of
   widgets and exercise kinds, with the parameters each takes. The loader
   checks every exercise and every ` ```widget ` block in a lesson against
@@ -398,7 +398,7 @@ Landed in the first PR, the foundation slice:
   `Function.cantor_surjective`, and every proof has `theorems: [Set.ext_iff]`:
   an empty `theorems` list set no limit at all, and is now refused (`lii-dvy.12.15`).
   While it was being written the level was an outline, so nothing could open
-  it (`lii-dvy.12.11`, which still holds for Levels 7 and 8). It opened with
+  it (`lii-dvy.12.11`, which still holds for Level 8). It opened with
   its moves (`lii-dvy.12.10`): `show`, `change`, `rintro`, `ext`, `funext`
   and `refine`, each with a sentence and a Lab example Lean accepts. `show`
   and `change` joined the list because "Sets are predicates" teaches them
@@ -1450,8 +1450,8 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   Gallery example: the sum loop with its invariant. Checked in the
   Gallery at desktop width and 390 px, with no console errors.
 - "What a specification leaves out" (`lii-0lv.3.4`,
-  `programs-7-specifications`), the first Level 7 lesson (the level stays
-  an outline until `lii-0lv.3.12`). `Sorted` is the lesson's own
+  `programs-7-specifications`), the first Level 7 lesson (the level stayed
+  an outline until `lii-0lv.3.12`, below). `Sorted` is the lesson's own
   three-case definition (the next lesson uses Mathlib's). `emptySort`,
   which returns `[]`, is proved sorted for every input, and an
   `informal-formal` sets that two-line proof beside its sentence.
@@ -1619,12 +1619,43 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   check:content: 7 solutions, 3 wrong options, no problems, no Listen
   gaps.
 
+- Level 7 opened (`lii-0lv.3.12`): `content/curriculum.yaml` drops its
+  `status: outline`, so it opens when enough of Level 6 is mastered, its
+  proofs count towards mastery and review, and placement covers it. Its
+  moves are `unfold`, `split`, `simp_all` as planned, and `split_ifs`,
+  which "Sorted, and the same elements" teaches and "Insertion sort,
+  proved" uses again (from the PR's review). Each has a sentence and a Lab
+  example Lean accepts (`web/shared/lab.ts`); the editor offers and
+  colours them, and `fun_induction` too. That one is not a level move:
+  "Binary search" teaches it and no later lesson uses it; the loops
+  lesson needed no tactic of its own (`lii-0lv.3.2`'s decision). Opening
+  the level loosens no earlier exercise: a board's moves are those of its
+  own level and the ones before, and Level 7's proofs are typed. PRD,
+  README and CONTENT.md say Levels 0 to 7 are written and no longer say
+  no lesson uses the program stepper; the PRD's Level 7 paragraph says
+  what was written (loops by a fold and an induction). Tests that used
+  Level 7 as their outline now use Level 8 (`blueprints`); when Level 8
+  opens they need a fixture. Plain words for each move's commonest
+  failure, from the pinned Lean's messages: `simp_all` with nothing to
+  simplify; `split` with no `if` it can split (inside a definition:
+  unfold it; under a `∀`: intro first; in a `fun`: not at all), and
+  `split at h`; `unfold` of a name not there, and of one that is there
+  with no definition to open (a `partial def` such as "Why it stops"'s
+  `collatz`). check:content `--gaps` lists no Level 7 concept without an
+  exercise and no Level 7 move without a use. Seen in the real app: the
+  Path shows Level 7 written and locked behind Level 6, the Moves page and
+  the Lab list the new moves, and each Lab example runs with no error; all
+  48 typed Level 7 proofs were solved again in the opened level through the
+  app (attempts not recorded), and the reading exercises each in their own
+  lesson's PR. Placement asks Level 7 its quickest exercises (one-line
+  `decide`, `rfl`, `omega` or `simp`, and a fill), none slow to type.
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-12 beads in 3 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+11 beads in 2 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1637,12 +1668,6 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
 | `lii-g7l` | Lesson prose: links to outside sources (then link `programs-7-what-verified-means`'s sources) | 3 | |
 
-### Level 7: Verified programs (epic `lii-0lv.3`)
-
-| Bead | Title | P | Needs |
-|---|---|---|---|
-| `lii-0lv.3.12` | Level 7 moves (unfold, split, simp_all), and the level opened | 2 |  |
-
 ### Level 8: How large formalisations are built (epic `lii-0lv.4`)
 
 | Bead | Title | P | Needs |
@@ -1653,4 +1678,4 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-0lv.4.4` | Reading a statement you cannot yet prove (`lean-8-reading-statements`) | 2 |  |
 | `lii-0lv.4.5` | Automation and AI provers (`lean-8-automation`) | 2 |  |
 | `lii-0lv.4.6` | What a formal proof establishes (`logic-8-trust`) | 2 |  |
-| `lii-0lv.4.7` | Level 8 moves (apply?, aesop), and the level opened | 2 | the lessons above, `.3.12` |
+| `lii-0lv.4.7` | Level 8 moves (apply?, aesop), and the level opened | 2 | the lessons above |

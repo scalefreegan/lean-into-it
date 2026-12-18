@@ -14,7 +14,7 @@ const GOOD = {
   claimed: [{ text: "A team announced a proof.", sources: [1] }],
   verified: [{ text: "The main theorem was checked.", system: "Lean 4 with Mathlib", sources: [2] }],
   verifiedNote: "",
-  concepts: [{ id: "induction", why: "The proof is by induction." }, { id: "sorted-permutation", why: "It is about sorting." }, { id: "not-a-concept", why: "x" }, { id: "induction", why: "again" }],
+  concepts: [{ id: "induction", why: "The proof is by induction." }, { id: "blueprints", why: "It was built from a blueprint." }, { id: "not-a-concept", why: "x" }, { id: "induction", why: "again" }],
   open: [{ text: "Experts dispute the bound.", sources: [1, 2] }],
   unconfirmed: ["The date of the announcement."],
   sources: [
@@ -50,8 +50,8 @@ test("a good map keeps its four parts, its sources, and links concepts to lesson
   const induction = map.concepts.find((c) => c.concept === "induction")!;
   assert.equal(induction.kind, "lesson");
   assert.ok(induction.kind === "lesson" && content.lessons.some((l) => l.id === induction.lessonId && l.concepts.includes("induction")));
-  const sorting = map.concepts.find((c) => c.concept === "sorted-permutation")!;
-  assert.deepEqual(sorting.kind === "outline" && [sorting.level, sorting.title], [7, "Sorting, specified: sorted, and a permutation of the input"]);
+  const blueprints = map.concepts.find((c) => c.concept === "blueprints")!;
+  assert.deepEqual(blueprints.kind === "outline" && [blueprints.level, blueprints.title], [8, "Blueprints: a paper proof as a dependency graph of lemmas"]);
   assert.equal(map.concepts.length, 2, "an unknown concept is dropped, a repeated one kept once");
 });
 
@@ -97,7 +97,7 @@ test("the path's concepts: those lessons teach, linked to the first lesson, then
   const ids = all.map((c) => c.id);
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(all.find((c) => c.id === "implication")?.where.kind, "lesson");
-  assert.deepEqual(all.find((c) => c.id === "sorted-permutation")?.where, { kind: "outline", level: 7 });
+  assert.deepEqual(all.find((c) => c.id === "blueprints")?.where, { kind: "outline", level: 8 });
 });
 
 test("a system that names none is no system; with nothing verified, the note is fixed, never the Tutor's words", () => {
