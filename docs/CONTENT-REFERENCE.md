@@ -646,6 +646,47 @@ caption: "A loop, one pass at a time: the invariant holds before the first pass,
 ```
 ````
 
+### `blueprint-graph`
+
+A blueprint: a long proof cut into lemmas, each with an arrow to the lemmas and definitions it uses, drawn in layers so every arrow points down. One node, the theorem, is used by nothing, and sits at the top; every other node is something it rests on. Each node is proved (green), ready (everything it uses is proved, so it can be started now) or stated (waiting on something below it). A node may name one of the lesson's `prove` exercises, and turns proved when the learner solves it, so the lesson grows its own blueprint; the author may give other nodes as proved; and the learner may mark a ready node proved to explore the order the work can go in (never one tied to an exercise: Lean decides those). A mark is drawn as marked, not as proved, and unmarking a node takes down the marks on what rests on it. Selecting a node shows what it states, what it uses, what uses it, and what a proved node still rests on. At most 12 nodes, 4 to a layer.
+
+| Parameter | Value | |
+|---|---|---|
+| `nodes` (required) | a list of text: `[a, b]` | Each node as `"id: label"`: an id (lowercase letters, digits and hyphens) and a label of at most 16 characters, as in `"main: no largest prime"`. The order given is kept where arrows allow. |
+| `uses` | a list of text: `[a, b]` | The arrows, each from a node to one it uses: `"main -> big-factor"`. No circles: a proof cannot rest on itself. |
+| `says` | a list of text: `[a, b]` | What a node states, one line each, shown when it is selected: `"main: For every n there is a prime bigger than n."`. A node tied to an exercise shows the exercise's `says` when it has none here. |
+| `definitions` | a list of text: `[a, b]` | The nodes that are definitions: written down, never proved, and settled for whatever uses them. A definition uses only definitions. |
+| `exercises` | a list of text: `[a, b]` | Nodes tied to the lesson's `prove` exercises, as `"node-id: exercise-id"`: each is proved when its exercise is solved, and only then. |
+| `proved` | a list of text: `[a, b]` | Nodes the picture starts with as proved, by id. Not one tied to an exercise. |
+| `mark` | `true` or `false` | The learner can mark a ready node proved, or unmark one they marked. Default true. |
+| `lesson` | one line of text | Gallery and Lab only: the lesson the `exercises` are in. In a lesson they are always the lesson's own, and the loader refuses this. |
+| `caption` | one line of text | One line shown under the graph. |
+
+````
+```widget
+type: blueprint-graph
+nodes: ["prime: prime", "factor: a prime factor", "divides: k divides n!", "big: a big prime", "main: no largest prime"]
+definitions: [prime]
+uses: ["factor -> prime", "big -> prime", "big -> divides", "main -> factor", "main -> big"]
+says: ["prime: A prime is a number p ≥ 2 whose only divisors are 1 and p.", "factor: Every n ≥ 2 has a prime factor.", "divides: Every k with 1 ≤ k ≤ n divides n!.", "big: Every prime factor of n! + 1 is bigger than n.", "main: For every n there is a prime bigger than n."]
+proved: [divides]
+caption: Euclid's proof as a blueprint. Mark a ready lemma proved and watch what can be started next.
+```
+````
+
+````
+```widget
+type: blueprint-graph
+lesson: programs-7-loops
+nodes: ["sum-to: sumTo", "fold: loop is a fold", "pass: one pass", "inv: the invariant", "spec: what it computes"]
+definitions: [sum-to]
+uses: ["fold -> sum-to", "spec -> sum-to", "spec -> fold", "spec -> inv", "inv -> pass"]
+exercises: ["fold: sum-fold", "pass: sum-pass", "inv: sum-inv", "spec: sum-spec"]
+mark: false
+caption: "The lesson Loops and invariants as a blueprint: each lemma turns green when its exercise there is solved."
+```
+````
+
 ### `square-of-sum`
 
 A square of side a + b cut into a square of side a, a square of side b and two a-by-b rectangles, with sliders for a and b: the picture behind (a + b)² = a² + 2ab + b².

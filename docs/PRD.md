@@ -219,7 +219,7 @@ moves below the same as the file's.
   how it grows; blueprints and dependency graphs; reading a statement you
   cannot yet prove; what automation and AI provers do and what the kernel
   still checks. `logic`: what a formal proof does and does not establish.
-  New widget: a blueprint graph.
+  Its widget: the blueprint graph (`blueprint-graph`, built).
   Moves: `apply?`, `aesop`.
 
 ## Exercises

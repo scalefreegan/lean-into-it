@@ -188,6 +188,26 @@ test("the Gallery's paired proofs name real exercises, and lines their solutions
   }
 });
 
+const BLUEPRINT = (extra: string) => `\`\`\`widget\ntype: blueprint-graph\nnodes: ["a: first", "b: second"]\nuses: ["b -> a"]\n${extra}\n\`\`\``;
+
+test("a blueprint loads when the exercises its nodes name are the lesson's proofs", () => {
+  const content = loadContent(fixture({ "curriculum.yaml": CURRICULUM, "lessons/logic/a.md": LESSON.replace("Closing prose.", BLUEPRINT('exercises: ["a: first", "b: second"]')) }));
+  assert.deepEqual(content.problems, []);
+  assert.ok(content.lessons[0].blocks.some((b) => b.type === "widget" && b.widget === "blueprint-graph"));
+});
+
+test("the Gallery's blueprints name real proof exercises", async () => {
+  const { WIDGETS } = await import("../shared/registry.ts");
+  const content = loadContent();
+  for (const ex of WIDGETS["blueprint-graph"].examples) {
+    for (const tie of Array.isArray(ex.exercises) ? ex.exercises : []) {
+      const id = String(tie).split(":")[1].trim();
+      const exercise = content.lessons.find((l) => l.id === ex.lesson)?.exercises.find((e) => e.id === id);
+      assert.ok(exercise && exercise.kind === "prove", `${String(ex.lesson)}/${id}`);
+    }
+  }
+});
+
 const broken: [string, (lesson: string) => string, RegExp][] = [
   ["a fill-the-gap proof with no gap", (l) => l.replace("---\n\nOpening", `${FILL.replace("exact <gap>", "exact hP")}---\n\nOpening`), /exercise "gap": `proof` must contain <gap> exactly once/],
   ["options that leave the solution out", (l) => l.replace("---\n\nOpening", `${FILL.replace("[hP, P]", "[P, Q]")}---\n\nOpening`), /exercise "gap": `options` must include the `solution`/],
@@ -230,6 +250,10 @@ const broken: [string, (lesson: string) => string, RegExp][] = [
   ["a duplicate exercise id", (l) => l.replace("id: second\n    title", "id: first\n    title"), /used twice|not in the frontmatter/],
   ["a block naming no exercise", (l) => l.replace("```exercise\nid: second", "```exercise\nid: nope"), /names "nope"/],
   ["no frontmatter", () => "Just prose.\n", /no frontmatter/],
+  ["a blueprint node tied to an exercise not in the lesson", (l) => l.replace("Closing prose.", BLUEPRINT('exercises: ["a: nope"]')), /widget block 1 \(blueprint-graph\): `exercises`: there is no exercise "nope"/],
+  ["a blueprint node tied to an exercise that is not a proof", (l) => l.replace("---\n\nOpening", `${FILL}---\n\nOpening`).replace("Closing prose.", BLUEPRINT('exercises: ["a: gap"]')), /widget block 1 \(blueprint-graph\): `exercises`: exercise "gap" is a fill; a node is proved by a proof/],
+  ["a blueprint in a lesson naming a lesson", (l) => l.replace("Closing prose.", BLUEPRINT('exercises: ["a: first"]\nlesson: elsewhere')), /widget block 1 \(blueprint-graph\): `lesson` is for the Gallery/],
+  ["a blueprint going round in a circle", (l) => l.replace("Closing prose.", BLUEPRINT("").replace('["b -> a"]', '["b -> a", "a -> b"]')), /widget block 1 \(blueprint-graph\): .*goes round in a circle: (a → b → a|b → a → b)/],
   ["a pairing with an exercise not in the lesson", (l) => l.replace("Closing prose.", PAIR("nope", '"1: Suppose P."')), /widget block 1 \(informal-formal\): there is no exercise "nope"/],
   ["a pairing naming a line past the solution", (l) => l.replace("Closing prose.", PAIR("first", '"1: Suppose P.", "2-3: Then P."')), /names line 3, but the solution has 2 lines/],
   ["a pairing step with no line numbers", (l) => l.replace("Closing prose.", PAIR("first", '"Suppose P."')), /must be the line numbers, a colon, then the sentence/],

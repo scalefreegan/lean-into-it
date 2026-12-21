@@ -1,4 +1,5 @@
 import type { WidgetType } from "../../shared/registry.ts";
+import { BlueprintGraph } from "./BlueprintGraph.tsx";
 import { FunctionArrows } from "./FunctionArrows.tsx";
 import { MoveList } from "./MoveList.tsx";
 import { NumberLine } from "./NumberLine.tsx";
@@ -32,4 +33,5 @@ export const WIDGET_COMPONENTS: Record<WidgetType, Widget> = {
   "set-diagram": SetDiagram,
   "function-arrows": FunctionArrows,
   "program-stepper": ProgramStepper,
+  "blueprint-graph": BlueprintGraph,
 };
