@@ -1691,8 +1691,10 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `given`; `dvd_factorial` forbidden); and the theorem, assembled from
   the lemmas by name. Mathlib proves that one under many names, so it has
   a `theorems` allow-list (`Nat.factorial_pos` and what `omega` reports):
-  eight library routes to it were tried and are refused, while the
-  arithmetic may be done by `omega`, `linarith` or `simp`.
+  with a forbid pattern over every theorem with "rime" in its name:
+  nine library routes to it were tried and are refused (one through ℤ,
+  found in review), while the arithmetic may be done by `omega` or
+  `linarith`.
   `blueprint-graph` is used twice: a lettered graph to read, with marks,
   and Euclid's blueprint, each node turning green as its exercise is
   solved. Two `flaw`

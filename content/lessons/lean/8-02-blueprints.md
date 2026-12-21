@@ -98,8 +98,8 @@ exercises:
         have hle : p ≤ n := not_lt.mp h
         have h1 : p = 1 := dvd_both p n.factorial (dvd_fact p n hp.pos hle) hdvd
         exact hp.ne_one h1
-    theorems: [Nat.factorial_pos, "Nat.succ_*", "Nat.le_*", "Nat.lt_*", "Lean.Omega.*", "Int.*", "Mathlib.Tactic.*", "Mathlib.Meta.*", "Linarith.*", "Nat.cast_*", "Nat.inst*", "Nat.Simproc.*", "StarOrderedRing.*", "ge_iff_le*", neg_neg_of_pos, le_of_not_gt, lt_of_not_ge, not_lt, not_le, le_of_le_of_eq, of_decide_eq_true]
-    forbid: [aesop, grind, exact?, apply?, hint, rw?]
+    theorems: [Nat.factorial_pos, "Nat.succ_*", "Nat.le_*", "Nat.lt_*", "Lean.Omega.*", "Int.*", "Mathlib.Tactic.*", "Mathlib.Meta.*", "Linarith.*", "Nat.add_*", "Nat.cast_*", "Nat.inst*", "Nat.Simproc.*", "StarOrderedRing.*", "ge_iff_le*", neg_neg_of_pos, le_of_not_gt, lt_of_not_ge, not_lt, not_le, le_of_le_of_eq, of_decide_eq_true]
+    forbid: ["*rime*", aesop, grind, exact?, apply?, hint, rw?]
     solution: |
       have h2 : 2 ≤ n.factorial + 1 := by
         have := Nat.factorial_pos n
@@ -234,7 +234,7 @@ Nat.dvd_factorial : 0 < m → m ≤ n → m ∣ n.factorial
 id: dvd-fact
 ```
 
-**A big prime.** Now a node that uses the two below it. They are given to this exercise by the names `dvd_both`{say: dvd both} and `dvd_fact`{say: dvd fact}, as you proved them.
+**A big prime.** Now a node that uses the two below it. They are given to this exercise by the names `dvd_both`{say: dvd both} and `dvd_fact`{say: dvd fact}. Mathlib's own name for the second is switched off here: use the node.
 
 Suppose p is not bigger than n: start with `by_contra h`. Then p ≤ n, which is `not_lt.mp h`{say: not l t dot m p of h}. A prime is positive (`hp.pos`{say: h p dot pos}), so `dvd_fact` says p divides n!. With `hdvd`{say: h dvd}, `dvd_both` says p = 1. And a prime is not 1: `hp.ne_one`{say: h p dot n e one} is a proof of p ≠ 1, so `exact hp.ne_one h1` closes the goal once `h1` is your proof that p = 1.
 
@@ -254,11 +254,11 @@ The last proof never mentions dividing, or a contradiction: those are inside the
 
 ## Real blueprints
 
-This lesson's picture is a small copy of a real tool, Patrick Massot's software for writing blueprints, first made in 2020 for the first project below. Its key has the states you have just used: a proof "ready to be formalized; all prerequisites are done", a proof that is formalised, and a node that is in Mathlib. (Source: the repository `leanblueprint`{say: lean blueprint} under PatrickMassot on GitHub, and the key beside a project's graph.)
+This lesson's picture is a small copy of a real tool, Patrick Massot's software for writing blueprints, first made in 2020 for the first project below. Its key has states like the ones you have just used: a proof "ready to be formalized; all prerequisites are done", a proof that is formalised, and a mark for a node that is in Mathlib. (Source: the repository `leanblueprint`{say: lean blueprint} under PatrickMassot on GitHub, and the key beside the graph of the third project below.)
 
 Three projects organised this way, each described from its own pages:
 
-- **Sphere eversion.** The project "formalizes the proof of a theorem implying the existence of sphere eversions", ways of turning a sphere inside out. It was carried out by Patrick Massot, Floris van Doorn and Oliver Nash, and its main theorem was completed on 12 November 2022. (Source: the repository `sphere-eversion`{say: sphere eversion} under leanprover-community on GitHub.)
+- **Sphere eversion.** The project "formalizes the proof of a theorem implying the existence of sphere eversions". It was carried out by Patrick Massot, Floris van Doorn and Oliver Nash, and the proof of its main theorem was completed on 12 November 2022. (Source: the repository `sphere-eversion`{say: sphere eversion} under leanprover-community on GitHub.)
 - **The Liquid Tensor Experiment.** On 5 December 2020 Peter Scholze set a challenge: formalise the proof of one theorem of his with Dustin Clausen. The project, led by Johan Commelin, was completed on 14 July 2022. Its authors call the blueprint "a visual guide to where progress was needed". (Sources: Scholze's post "Liquid tensor experiment" on the Xena project's blog; "Completion of the Liquid Tensor Experiment" on the Lean community blog; the repository `lean-liquid`{say: lean liquid} under leanprover-community on GitHub.)
 - **The Polynomial Freiman–Ruzsa conjecture.** After Terence Tao and three co-authors released a proof of this conjecture of Katalin Marton, Tao, with Yaël Dillies and Bhavik Mehta, started "a collaborative project to formalize this argument" in Lean 4, organised with the same tool. (Sources: Tao's post "Formalizing the proof of PFR in Lean4 using Blueprint: a short tour", on his blog, 18 November 2023; the repository `pfr`{say: P F R} under teorth on GitHub.)
 
