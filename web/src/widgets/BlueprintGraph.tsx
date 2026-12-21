@@ -154,8 +154,7 @@ export function BlueprintGraph({ params, lessonId }: WidgetProps) {
               <g
                 key={n.id}
                 data-node={n.id}
-                data-state={state[i]}
-                data-marked={marks.has(n.id) || undefined}
+                data-state={marks.has(n.id) ? "marked" : state[i]}
                 role="button"
                 tabIndex={0}
                 aria-pressed={pick === i}
@@ -205,7 +204,8 @@ export function BlueprintGraph({ params, lessonId }: WidgetProps) {
     const n = bp.nodes[i];
     const exercise = exerciseOf(i);
     const says = n.says || exercise?.says || "";
-    const below = openBelow(bp, proved, i);
+    // What is only marked below a node proved for sure is still open: a mark proves nothing.
+    const below = marks.has(n.id) ? [] : openBelow(bp, sure, i);
     const waiting = bp.uses[i].filter((j) => state[j] === "ready" || state[j] === "stated");
     const users = usedBy(bp, i);
     const why =
