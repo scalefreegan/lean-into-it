@@ -1660,7 +1660,11 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   of the lesson's `prove` exercises and turns proved only when that is
   solved (the solved map Lean's verdicts fill); the author may give nodes
   as proved; and the learner may mark a ready node proved to explore the
-  order (never one tied to an exercise), and clear the marks. Selecting a
+  order (never one tied to an exercise), and clear the marks. A mark is
+  drawn and named as marked, not proved (green outline, no fill; the
+  summary counts marks apart and turns green only when nothing is
+  marked), and stands only while everything under it is settled, so
+  unmarking a lemma takes down the marks above it. Selecting a
   node (click or keyboard) shows what it states (or its exercise's
   `says`), why it is in its state, what it uses and is used by, and what
   a proved node still rests on. Refused with a message the author can

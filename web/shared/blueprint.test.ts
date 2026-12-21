@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { finals, MAX_NODES, MAX_PER_ROW, openBelow, readBlueprint, states, usedBy, type Blueprint } from "./blueprint.ts";
+import { finals, MAX_NODES, MAX_PER_ROW, openBelow, readBlueprint, standingMarks, states, usedBy, type Blueprint } from "./blueprint.ts";
 import { checkParams, WIDGETS } from "./registry.ts";
 
 const read = (p: Record<string, unknown>): Blueprint => {
@@ -77,6 +77,18 @@ test("states: proved, ready when everything used is settled, stated otherwise; d
   assert.equal(of(["main"]).main, "proved");
   assert.deepEqual(ids(bp, openBelow(bp, new Set(["main"]), bp.nodes.findIndex((n) => n.id === "main"))), ["factor", "big", "divides"]);
   assert.deepEqual(openBelow(bp, new Set(["factor", "big", "divides", "main"]), bp.nodes.findIndex((n) => n.id === "main")), []);
+});
+
+test("a mark stands only on what is settled below it: unmarking a lemma takes down the marks above", () => {
+  const bp = read(EUCLID);
+  const stand = (sure: string[], marked: string[]) => [...standingMarks(bp, new Set(sure), new Set(marked))].sort();
+  assert.deepEqual(stand(["divides"], ["factor", "big", "main"]), ["big", "factor", "main"]);
+  // factor unmarked: main rested on it, so main's mark goes too; big's stands.
+  assert.deepEqual(stand(["divides"], ["big", "main"]), ["big"]);
+  // big rests on divides, which nothing settles: its mark does not stand, nor main's above it.
+  assert.deepEqual(stand([], ["factor", "big", "main"]), ["factor"]);
+  // A mark on a definition, or on a node already proved for sure, is no mark.
+  assert.deepEqual(stand(["divides", "factor"], ["prime", "factor"]), []);
 });
 
 test("neighbours, and the theorem is what nothing uses", () => {

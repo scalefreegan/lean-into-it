@@ -251,6 +251,7 @@ const broken: [string, (lesson: string) => string, RegExp][] = [
   ["a block naming no exercise", (l) => l.replace("```exercise\nid: second", "```exercise\nid: nope"), /names "nope"/],
   ["no frontmatter", () => "Just prose.\n", /no frontmatter/],
   ["a blueprint node tied to an exercise not in the lesson", (l) => l.replace("Closing prose.", BLUEPRINT('exercises: ["a: nope"]')), /widget block 1 \(blueprint-graph\): `exercises`: there is no exercise "nope"/],
+  ["a blueprint node tied to an exercise that is not a proof", (l) => l.replace("---\n\nOpening", `${FILL}---\n\nOpening`).replace("Closing prose.", BLUEPRINT('exercises: ["a: gap"]')), /widget block 1 \(blueprint-graph\): `exercises`: exercise "gap" is a fill; a node is proved by a proof/],
   ["a blueprint in a lesson naming a lesson", (l) => l.replace("Closing prose.", BLUEPRINT('exercises: ["a: first"]\nlesson: elsewhere')), /widget block 1 \(blueprint-graph\): `lesson` is for the Gallery/],
   ["a blueprint going round in a circle", (l) => l.replace("Closing prose.", BLUEPRINT("").replace('["b -> a"]', '["b -> a", "a -> b"]')), /widget block 1 \(blueprint-graph\): .*goes round in a circle: (a → b → a|b → a → b)/],
   ["a pairing with an exercise not in the lesson", (l) => l.replace("Closing prose.", PAIR("nope", '"1: Suppose P."')), /widget block 1 \(informal-formal\): there is no exercise "nope"/],

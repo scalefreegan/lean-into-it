@@ -193,6 +193,22 @@ export function states(bp: Blueprint, proved: ReadonlySet<string>): NodeState[] 
   return bp.nodes.map((n, i) => (n.definition ? "definition" : proved.has(n.id) ? "proved" : bp.uses[i].every(settled) ? "ready" : "stated"));
 }
 
+/** The learner's marks that stand: a mark stands on a node when everything it
+ *  uses is a definition, proved for sure (by an exercise or the author), or
+ *  itself under a standing mark. So a node is only ever marked while ready,
+ *  and unmarking a lemma takes down the marks on what rests on it. */
+export function standingMarks(bp: Blueprint, sure: ReadonlySet<string>, marked: ReadonlySet<string>): Set<string> {
+  const stand = new Set<string>();
+  const settled = (j: number) => bp.nodes[j].definition || sure.has(bp.nodes[j].id) || stand.has(bp.nodes[j].id);
+  // From the bottom layer up: what a node uses is always in a layer below it.
+  const upward = bp.nodes.map((_, i) => i).sort((a, b) => bp.row[b] - bp.row[a]);
+  for (const i of upward) {
+    const n = bp.nodes[i];
+    if (marked.has(n.id) && !n.definition && !sure.has(n.id) && bp.uses[i].every(settled)) stand.add(n.id);
+  }
+  return stand;
+}
+
 /** The nodes that use node i. */
 export function usedBy(bp: Blueprint, i: number): number[] {
   return bp.uses.flatMap((us, k) => (us.includes(i) ? [k] : []));

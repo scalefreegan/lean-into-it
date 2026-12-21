@@ -1,5 +1,5 @@
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
-import { finals, openBelow, readBlueprint, states, usedBy, type NodeState } from "../../shared/blueprint.ts";
+import { finals, openBelow, readBlueprint, standingMarks, states, usedBy, type NodeState } from "../../shared/blueprint.ts";
 import { useApp } from "../state.tsx";
 import { Button, cx, Notice } from "../ui.tsx";
 import { bool, str } from "./params.ts";
@@ -9,7 +9,8 @@ import type { WidgetProps } from "./types.ts";
 // it uses (web/shared/blueprint.ts). A node tied to an exercise is proved
 // when the learner has solved it (the app's solved map, which only Lean's
 // verdict fills); others are given as proved by the author or marked by the
-// learner, and the widget says which.
+// learner. A mark is drawn and named as a mark, never as proved: it counts
+// for what is ready above it, and for nothing else.
 
 const BOX_W = 108;
 const BOX_H = 46;
@@ -18,8 +19,8 @@ const GAP_Y = 42;
 const PAD = 6;
 /** Room at the sides for an arrow routed past the end box of the widest layer. */
 const PAD_X = PAD + GAP_X;
-/** How far apart the ends of two arrows leaving or entering one box sit. */
-const SPREAD = 14;
+/** How far apart the ends of n arrows leaving or entering one box sit: never past the box's corners. */
+const spread = (n: number) => Math.min(14, (BOX_W - 16) / Math.max(1, n - 1));
 
 const LOOK: Record<NodeState, string> = {
   proved: "fill-good-soft stroke-good",
@@ -27,6 +28,8 @@ const LOOK: Record<NodeState, string> = {
   stated: "fill-panel stroke-line-strong",
   definition: "fill-raised stroke-line-strong",
 };
+/** A node the learner marked: the outline of proved without its fill. */
+const MARKED_LOOK = "fill-panel stroke-good";
 const TAG: Record<NodeState, string> = { proved: "✓ proved", ready: "ready", stated: "stated", definition: "definition" };
 
 const listed = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
@@ -48,7 +51,9 @@ export function BlueprintGraph({ params, lessonId }: WidgetProps) {
   const exerciseOf = (i: number) => (bp.nodes[i].exercise ? lesson?.exercises.find((e) => e.id === bp.nodes[i].exercise) : undefined);
   const byLean = (i: number) => !!bp.nodes[i].exercise && Object.hasOwn(mine, bp.nodes[i].exercise);
   const markable = (i: number) => canMark && !bp.nodes[i].definition && !bp.nodes[i].exercise && !bp.nodes[i].given;
-  const proved = new Set(bp.nodes.filter((n, i) => n.given || byLean(i) || (markable(i) && marked.has(n.id))).map((n) => n.id));
+  const sure = new Set(bp.nodes.filter((n, i) => n.given || byLean(i)).map((n) => n.id));
+  const marks = standingMarks(bp, sure, new Set(bp.nodes.filter((n, i) => markable(i) && marked.has(n.id)).map((n) => n.id)));
+  const proved = new Set([...sure, ...marks]);
   const state = states(bp, proved);
   const top = new Set(finals(bp));
   const names = (is: number[]) => listed(is.map((i) => bp.nodes[i].label));
@@ -61,11 +66,11 @@ export function BlueprintGraph({ params, lessonId }: WidgetProps) {
   const yOf = (i: number) => PAD + bp.row[i] * (BOX_H + GAP_Y);
   const xIn = (i: number, j: number) => {
     const from = usedBy(bp, j).sort((a, b) => xOf(a) - xOf(b));
-    return xOf(j) + (from.indexOf(i) - (from.length - 1) / 2) * SPREAD;
+    return xOf(j) + (from.indexOf(i) - (from.length - 1) / 2) * spread(from.length);
   };
   const xOut = (i: number, j: number) => {
     const to = [...bp.uses[i]].sort((a, b) => xOf(a) - xOf(b));
-    return xOf(i) + (to.indexOf(j) - (to.length - 1) / 2) * SPREAD;
+    return xOf(i) + (to.indexOf(j) - (to.length - 1) / 2) * spread(to.length);
   };
   const topOf = (r: number) => PAD + r * (BOX_H + GAP_Y);
   /** Where an arrow crosses layer r without running through a box: the gap
@@ -97,13 +102,21 @@ export function BlueprintGraph({ params, lessonId }: WidgetProps) {
     setMarked((old) => {
       const next = new Set(old);
       if (!next.delete(bp.nodes[i].id)) next.add(bp.nodes[i].id);
-      return next;
+      // Kept to the marks that stand, so a mark taken down with the lemma under it does not come back with it.
+      return standingMarks(bp, sure, next);
     });
 
   const lemmas = bp.nodes.flatMap((n, i) => (n.definition ? [] : [i]));
   const done = lemmas.filter((i) => state[i] === "proved");
   const ready = lemmas.filter((i) => state[i] === "ready");
   const complete = done.length === lemmas.length;
+  const tagOf = (i: number) => (marks.has(bp.nodes[i].id) ? "✓ marked" : TAG[state[i]]);
+  const nameOf = (i: number) => (marks.has(bp.nodes[i].id) ? "marked proved by you" : state[i] === "definition" ? "a definition" : state[i]);
+  const summary = marks.size
+    ? `${complete ? `All ${lemmas.length} proved or marked` : `${done.length - marks.size} of ${lemmas.length} proved`}, ${marks.size} marked by you: a mark tries out the order, and proves nothing.`
+    : complete
+      ? `All ${lemmas.length} proved: the theorem rests on nothing left open.`
+      : `${done.length} of ${lemmas.length} proved.`;
 
   return (
     <figure data-widget="blueprint-graph" className="max-w-2xl rounded-2xl border border-line-strong bg-panel p-4 shadow-sm sm:p-5">
@@ -142,10 +155,11 @@ export function BlueprintGraph({ params, lessonId }: WidgetProps) {
                 key={n.id}
                 data-node={n.id}
                 data-state={state[i]}
+                data-marked={marks.has(n.id) || undefined}
                 role="button"
                 tabIndex={0}
                 aria-pressed={pick === i}
-                aria-label={`${n.label}${top.has(i) ? ", the theorem" : ""}: ${state[i] === "definition" ? "a definition" : state[i]}`}
+                aria-label={`${n.label}${top.has(i) ? ", the theorem" : ""}: ${nameOf(i)}`}
                 onClick={select}
                 onKeyDown={(e: KeyboardEvent) => {
                   if (e.key !== "Enter" && e.key !== " ") return;
@@ -157,12 +171,12 @@ export function BlueprintGraph({ params, lessonId }: WidgetProps) {
               >
                 <rect x={x - 4} y={y - 4} width={BOX_W + 8} height={BOX_H + 8} rx={12} fill="none" strokeWidth={2} className="stroke-accent" opacity={0} />
                 {pick === i && <rect x={x - 4} y={y - 4} width={BOX_W + 8} height={BOX_H + 8} rx={12} fill="none" strokeWidth={2} className="stroke-fg" />}
-                <rect x={x} y={y} width={BOX_W} height={BOX_H} rx={8} strokeWidth={top.has(i) ? 2.5 : 1.5} strokeDasharray={state[i] === "stated" ? "5 3" : undefined} className={LOOK[state[i]]} />
+                <rect x={x} y={y} width={BOX_W} height={BOX_H} rx={8} strokeWidth={top.has(i) ? 2.5 : 1.5} strokeDasharray={state[i] === "stated" ? "5 3" : undefined} className={marks.has(n.id) ? MARKED_LOOK : LOOK[state[i]]} />
                 <text x={xOf(i)} y={y + 19} textAnchor="middle" className={cx("fill-fg text-[12px]", top.has(i) && "font-semibold")} pointerEvents="none">
                   {n.label}
                 </text>
                 <text x={xOf(i)} y={y + 36} textAnchor="middle" className={cx("text-[10px]", state[i] === "proved" ? "fill-good" : state[i] === "ready" ? "fill-accent" : "fill-fg-3")} pointerEvents="none">
-                  {top.has(i) ? `theorem · ${TAG[state[i]]}` : TAG[state[i]]}
+                  {top.has(i) ? `theorem · ${tagOf(i)}` : tagOf(i)}
                 </text>
               </g>
             );
@@ -170,12 +184,13 @@ export function BlueprintGraph({ params, lessonId }: WidgetProps) {
         </svg>
       </div>
       <div aria-live="polite" className="mt-3 flex flex-col gap-1 text-sm">
-        <p data-summary className={complete ? "font-semibold text-good" : "text-fg-2"}>
-          {complete ? `All ${lemmas.length} proved: the theorem rests on nothing left open.` : `${done.length} of ${lemmas.length} proved.${ready.length ? ` Ready to start now: ${names(ready)}.` : ""}`}
+        <p data-summary className={complete && !marks.size ? "font-semibold text-good" : "text-fg-2"}>
+          {summary}
+          {ready.length > 0 && ` Ready to start now: ${names(ready)}.`}
         </p>
       </div>
       {pick !== null ? selected(pick) : <p className="mt-2 text-sm text-fg-3">Select a node to see what it states and what it uses.</p>}
-      {marked.size > 0 && (
+      {marks.size > 0 && (
         <div className="mt-3">
           <Button onClick={() => setMarked(new Set())}>Clear my marks</Button>
         </div>
@@ -200,8 +215,8 @@ export function BlueprintGraph({ params, lessonId }: WidgetProps) {
           ? `Proved: “${exercise?.title ?? n.exercise}” is solved, and Lean accepted it.`
           : n.given
             ? "Proved: given as proved in this picture."
-            : proved.has(n.id)
-              ? "Marked proved by you."
+            : marks.has(n.id)
+              ? "Marked proved by you, to see what it opens up. Nothing has checked it."
               : n.exercise
                 ? `${state[i] === "ready" ? "Ready" : "Stated"}: proved when “${exercise?.title ?? n.exercise}”${lessonId ? " in this lesson" : lesson ? ` in the lesson ${lesson.title}` : ""} is solved.`
                 : state[i] === "ready"
@@ -217,9 +232,9 @@ export function BlueprintGraph({ params, lessonId }: WidgetProps) {
         <p className="mt-1 text-fg-2">{why}</p>
         {state[i] === "proved" && below.length > 0 && <p className="mt-1 text-fg-2">{`Its own proof is done, but it rests on ${names(below)}, not proved yet.`}</p>}
         <p className="mt-1 text-fg-3">{bp.uses[i].length ? `Uses ${names(bp.uses[i])}.` : "Uses nothing in this picture."} {users.length ? `Used by ${names(users)}.` : state[i] === "definition" ? "" : "Nothing here uses it."}</p>
-        {markable(i) && (proved.has(n.id) || state[i] === "ready") && (
+        {markable(i) && (marks.has(n.id) || state[i] === "ready") && (
           <div className="mt-2">
-            <Button onClick={() => toggleMark(i)}>{proved.has(n.id) ? "Unmark it" : "Mark it proved"}</Button>
+            <Button onClick={() => toggleMark(i)}>{marks.has(n.id) ? "Unmark it" : "Mark it proved"}</Button>
           </div>
         )}
       </div>
