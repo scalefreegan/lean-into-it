@@ -56,6 +56,18 @@ test("the Tutor is told the rung the learner is on: the moves on their board, or
   assert.match(contextNote(at(3), locate(content, at(3))), /typed proof, with the moves to hand/);
 });
 
+test("the Tutor is told what a forbid list switches off without naming it", () => {
+  const ctx = sanitizeContext({ page: "lesson", lessonId: lesson.id, exerciseId: exercise.id });
+  const where = locate(content, ctx);
+  const off = (forbid: string[]) => /Not allowed in the answer: (.*), and any name/.exec(contextNote(ctx, { ...where, exercise: { ...exercise, forbid } }))?.[1].split(", ");
+  assert.deepEqual(off(["tauto"]), ["tauto"]);
+  const list = off(["omega", "lia", "+cutsat"])!;
+  assert.ok(list.includes("valid"), list.join());
+  assert.equal(list.filter((t) => t === "lia").length, 1, "said once");
+  assert.ok(!list.includes("cutsat"), "one let through is not called forbidden");
+  assert.equal(off([]), undefined);
+});
+
 test("the prompt names the lesson file and the exercise from content/, never from the page", () => {
   const ctx = sanitizeContext({ page: "lesson", lessonId: lesson.id, exerciseId: exercise.id, body: "intro h", goals: "⊢ Q", error: "type mismatch" });
   const note = contextNote(ctx, locate(content, ctx));
