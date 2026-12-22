@@ -137,7 +137,7 @@ This is how automation is mostly used: you make the move that needs thought, and
 
 Suppose each value of f is less than the next. Then f(n) is at least n: f(0) is at least 0, and each step up adds at least 1. Try `aesop` on it first, or `exact?`. Neither finds a proof.
 
-What is missing is one decision, to use induction on n. After that, each case is arithmetic for `omega`. In the second case, where the number is called k, first give `omega` the fact it needs, `have hk := h k`{say: have h k, colon equals, h of k}.
+What is missing is one decision, to use induction on n. After that, each case is arithmetic for `omega`. In the second case, if you called the number k, first give `omega` the fact it needs, `have hk := h k`{say: have h k, colon equals, h of k}.
 
 ```exercise
 id: needs-an-idea
@@ -159,11 +159,11 @@ Here are four proposals for one goal. Only one is a proof. Decide which before y
 id: be-the-checker
 ```
 
-`omega` failed there on a true statement. It uses "a divides b" only when a is a particular number, such as 3.
+This app works the same way. The Tutor is an AI, and its last hint for a proof is the exact next line. Before you see that line, the app gives it to Lean. If Lean refuses it, the Tutor gets one more try, and a line that Lean refuses is never shown to you as the hint. That makes the hint a step Lean allows. The goal is proved only when Lean accepts the whole proof.
 
-This app works the same way. The Tutor is an AI, and its last hint for a proof is the exact next line. Before you see that line, the app gives it to Lean. If Lean refuses it, the Tutor gets one more try, and a line that Lean refuses is never shown to you as the hint. That makes the hint a step Lean allows. The proof is proved only when it is finished.
+One of the four proposals, `omega`, failed although the statement is true. It uses "a divides b" only when a is a particular number, such as 3. A refused proposal, like a failed search, says nothing against the goal.
 
-That is why a found proof can be trusted. Lean checks a proof the same way whoever wrote it: you, `aesop` or an AI. You need not trust the finder, only the checker. What trusting the checker involves is the subject of *What a formal proof establishes*, the next lesson.
+And an accepted one can be trusted. Lean checks a proof the same way whoever wrote it: you, `aesop` or an AI. You need not trust the finder, only the checker. What trusting the checker involves is the subject of *What a formal proof establishes*, the next lesson.
 
 ## What does not change
 
