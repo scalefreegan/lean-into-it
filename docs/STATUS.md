@@ -1798,12 +1798,19 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   with `omega` and `grind`. Two rarer ways round found so far are left
   (`lii-by2`).
 
+- Every concept a lesson teaches now has an exercise (`lii-52b`). In
+  "Reading a goal, and proofs as things" the seven exercises that write a
+  term counted for `goal-state`; they count for `proofs-as-terms` now, and
+  four new ones ask what Lean prints after a move: a new fact, two goals,
+  the first of two goals closed, and none left.
+  `check:content -- --gaps` lists no concept without an exercise.
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-10 beads, all small. "Needs" lists beads that must land first. Every level is
+9 beads, all small. "Needs" lists beads that must land first. Every level is
 written.
 
 ### Small fixes, found while Levels 5 to 8 were written
@@ -1816,7 +1823,6 @@ written.
 | `lii-ta5` | "Which numbers?": "in every kind of number" is too strong for x / 0 | 3 | |
 | `lii-by2` | Two more ways round a forbid list: `decreasing_with` runs `simp`, index notation runs `omega` | 3 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
-| `lii-52b` | Level 1: no exercise tests `proofs-as-terms` | 3 | |
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
 | `lii-0lv.4.8` | The proof map ticks a line `apply?` left unproved | 3 | |
 | `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |

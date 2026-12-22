@@ -7,8 +7,63 @@ order: 1
 concepts: [goal-state, proofs-as-terms]
 summary: How to read what Lean prints, line by line, and the idea underneath it all, that a proof is a thing you can build, name and hand over like a number.
 exercises:
+  - id: after-intro
+    kind: predict
+    title: What will Lean print?
+    concept: goal-state
+    says: The first step of a proof that if P then R.
+    statement: "(P Q R : Prop) (hPQ : P → Q) (hQR : Q → R) : P → R"
+    move: intro hP
+    options:
+      - "P Q R : Prop\nhPQ : P → Q\nhQR : Q → R\nhP : P\n⊢ R"
+      - "P Q R : Prop\nhPQ : P → Q\nhQR : Q → R\nhP : P → R\n⊢ R"
+      - "P Q R : Prop\nhPQ : P → Q\nhQR : Q → R\nhP : P\n⊢ P → R"
+      - "P Q R : Prop\nhPQ : P → Q\nhQR : Q → R\n⊢ P"
+    solution: "P Q R : Prop\nhPQ : P → Q\nhQR : Q → R\nhP : P\n⊢ R"
+  - id: two-blocks
+    kind: predict
+    title: One goal or two
+    concept: goal-state
+    says: The first step of a proof of P and Q.
+    statement: "(P Q : Prop) (hP : P) (hPQ : P → Q) : P ∧ Q"
+    move: constructor
+    options:
+      - "P Q : Prop\nhP : P\nhPQ : P → Q\n⊢ Q"
+      - "case left\nP Q : Prop\nhP : P\nhPQ : P → Q\n⊢ P\n\ncase right\nP Q : Prop\nhP : P\nhPQ : P → Q\n⊢ Q"
+      - "case left\nP Q : Prop\nhP : P\n⊢ P\n\ncase right\nP Q : Prop\nhPQ : P → Q\n⊢ Q"
+    solution: "case left\nP Q : Prop\nhP : P\nhPQ : P → Q\n⊢ P\n\ncase right\nP Q : Prop\nhP : P\nhPQ : P → Q\n⊢ Q"
+  - id: first-goal
+    kind: predict
+    title: Which goal does it work on?
+    concept: goal-state
+    says: The same proof of P and Q, one line further on.
+    statement: "(P Q : Prop) (hP : P) (hPQ : P → Q) : P ∧ Q"
+    before: constructor
+    move: exact hP
+    options:
+      - no goals
+      - "case right\nP Q : Prop\nhP : P\nhPQ : P → Q\n⊢ Q"
+      - "case left\nP Q : Prop\nhP : P\nhPQ : P → Q\n⊢ P"
+    solution: "case right\nP Q : Prop\nhP : P\nhPQ : P → Q\n⊢ Q"
+  - id: nothing-left
+    kind: predict
+    title: What is left?
+    concept: goal-state
+    says: The last line of a proof of P and Q.
+    statement: "(P Q : Prop) (hP : P) (hQ : Q) : P ∧ Q"
+    before: |
+      constructor
+      exact hP
+    move: exact hQ
+    options:
+      - "P Q : Prop\nhP : P\nhQ : Q\n⊢ P ∧ Q"
+      - no goals
+      - "case left\nP Q : Prop\nhP : P\nhQ : Q\n⊢ P"
+      - "case right\nP Q : Prop\nhP : P\nhQ : Q\n⊢ Q"
+    solution: no goals
   - id: feed-it
     title: Give a function its input
+    concept: proofs-as-terms
     mode: typed
     says: Suppose P is true, and suppose that if P then Q. Then Q is true.
     statement: "(P Q : Prop) (hP : P) (hPQ : P → Q) : Q"
@@ -17,6 +72,7 @@ exercises:
       exact hPQ hP
   - id: one-case
     title: Give a for-all its case
+    concept: proofs-as-terms
     mode: typed
     says: Suppose f(x) is at least 0 for every real number x. Then f(2) is at least 0.
     statement: "(f : ℝ → ℝ) (hf : ∀ x, f x ≥ 0) : f 2 ≥ 0"
@@ -25,6 +81,7 @@ exercises:
       exact hf 2
   - id: a-pair
     title: Build a pair
+    concept: proofs-as-terms
     mode: typed
     says: Suppose P is true and Q is true. Then P and Q.
     statement: "(P Q : Prop) (hP : P) (hQ : Q) : P ∧ Q"
@@ -33,6 +90,7 @@ exercises:
       exact ⟨hP, hQ⟩
   - id: second-part
     title: Take the second part
+    concept: proofs-as-terms
     mode: typed
     says: Suppose P and Q. Then Q.
     statement: "(P Q : Prop) (h : P ∧ Q) : Q"
@@ -41,6 +99,7 @@ exercises:
       exact h.2
   - id: swap
     title: Both together
+    concept: proofs-as-terms
     mode: typed
     says: Suppose P and Q. Then Q and P.
     statement: "(P Q : Prop) (h : P ∧ Q) : Q ∧ P"
@@ -49,6 +108,7 @@ exercises:
       exact ⟨h.2, h.1⟩
   - id: write-a-function
     title: Write a function
+    concept: proofs-as-terms
     mode: typed
     says: If P, then P.
     statement: "(P : Prop) : P → P"
@@ -57,6 +117,7 @@ exercises:
       exact fun hP => hP
   - id: chain
     title: A chain, in one line
+    concept: proofs-as-terms
     mode: typed
     says: Suppose that if P then Q, and that if Q then R. Then if P then R.
     statement: "(P Q R : Prop) (hPQ : P → Q) (hQR : Q → R) : P → R"
@@ -95,7 +156,25 @@ state: |
   ⊢ P → R
 ```
 
+A move changes this text, and you can say how before Lean does. You know `intro` from the board; here is what it is about to do to those four lines.
+
+```exercise
+id: after-intro
+```
+
 When there is more than one goal, Lean prints one such block for each, and each has its own facts above its own `⊢`. A label may come first, such as `case inl` after you split an or. Your next line always works on the first goal. When there are none left, the proof is done.
+
+```exercise
+id: two-blocks
+```
+
+```exercise
+id: first-goal
+```
+
+```exercise
+id: nothing-left
+```
 
 ## The colon means the same thing every time
 
@@ -110,7 +189,7 @@ The first says x is a natural number. The second, read the same way, says: **hP 
 
 Lean calls the right-hand side of the colon a **type**, and the thing on the left a **term** of that type. This is the idea called *propositions as types*, and it has a practical consequence: proofs are things. You can name them, pass them to functions, and put them in pairs, and each way of proving from the logic lessons turns out to be an ordinary way of building things.
 
-In this lesson the moves you know are switched off. Every proof is a single line, `exact` followed by the thing itself, built by hand.
+In the exercises from here on, the moves you know are switched off. Every proof is a single line, `exact` followed by the thing itself, built by hand.
 
 ## An if-then is a function
 
