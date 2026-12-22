@@ -728,9 +728,10 @@ const SEARCH_EVERYTHING = ["try?", "∎"];
  * and the ones Lean keeps for termination and array bounds, which any proof
  * may call. `membership`, `closedness` and `compactness` are `grind` given
  * one extra set of facts; `sym => …`, `grobner` and `vcgen` run it or its
- * parts. Each brings its own family too (`get_elem_tactic_extensible`). `grind` does what `omega` does and far
- * more, so a list that forbids `omega` names it itself. Read off the pinned
- * Lean and Mathlib; `lean.test.ts` checks each there.
+ * parts. Each brings its own family too (`get_elem_tactic_extensible`).
+ * `grind` does what `omega` does and far more, so a list that forbids `omega`
+ * names it itself. Read off the pinned Lean and Mathlib; `lean.test.ts`
+ * checks each there.
  */
 const STAND_INS: Record<string, string[]> = {
   omega: ["lia", "cutsat", "fin_omega", "valid", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"],
