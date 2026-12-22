@@ -1730,6 +1730,20 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   2026-12-22; addresses are written out in the prose, not links
   (`lii-g7l`).
 
+- "Reading a statement you cannot yet prove" (`lii-0lv.4.4`,
+  `lean-8-reading-statements`): a statement is its hypotheses, its
+  conclusion and its definitions. Mathlib's `FermatLastTheorem` followed
+  down its three definitions and shown by `rfl` to be the full statement;
+  `informal-formal` on a proof whose sentences say what each hypothesis is
+  for; then five ways a statement says something other than its title, each
+  with an exercise Lean settles: hypotheses that cannot all hold (the learner
+  proves Fermat's Last Theorem from an even prime above 2), division on ℕ
+  (a `truefalse`), one N for every ε, a "prime" that admits 1, and a
+  `twin_primes` whose second prime can always be 2. A `flaw` and a `read`
+  set a title against a statement. How two real projects help their readers
+  check the statement is quoted from their own pages, read on 2026-12-22.
+  9 exercises.
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
@@ -1746,14 +1760,14 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-198` | push_neg is deprecated: the Famous Proof still uses it, and lessons forbid it but not push | 3 | |
 | `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
+| `lii-ta5` | "Which numbers?": "in every kind of number" is too strong for x / 0 | 3 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
-| `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib` and `lean-8-blueprints`) | 3 | |
+| `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints` and `lean-8-reading-statements`) | 3 | |
 
 ### Level 8: How large formalisations are built (epic `lii-0lv.4`)
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.4.4` | Reading a statement you cannot yet prove (`lean-8-reading-statements`) | 2 |  |
 | `lii-0lv.4.5` | Automation and AI provers (`lean-8-automation`) | 2 |  |
 | `lii-0lv.4.6` | What a formal proof establishes (`logic-8-trust`) | 2 |  |
 | `lii-0lv.4.7` | Level 8 moves (apply?, aesop), and the level opened | 2 | the lessons above |
