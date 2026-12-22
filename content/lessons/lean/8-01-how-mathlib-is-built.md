@@ -57,7 +57,7 @@ exercises:
     mode: typed
     says: If d divides a and d divides b, then d divides their greatest common divisor.
     statement: "(d a b : ℕ) (h1 : d ∣ a) (h2 : d ∣ b) : d ∣ Nat.gcd a b"
-    theorems: ["*dvd_gcd*"]
+    theorems: ["*dvd_gcd*", eq_self, of_eq_true, eq_true, and_self, congr]
     solution: |
       exact Nat.dvd_gcd h1 h2
   - id: find-the-rewrite
@@ -65,7 +65,7 @@ exercises:
     mode: typed
     says: The distance from a to b, times c, is the distance from b to a, times c.
     statement: "(a b c : ℝ) : |a - b| * c = |b - a| * c"
-    theorems: [abs_sub_comm]
+    theorems: [abs_sub_comm, eq_self, of_eq_true]
     solution: |
       rw [abs_sub_comm]
   - id: getting-in
@@ -108,7 +108,7 @@ id: guess-it
 
 ## Stated once, as generally as it is true
 
-Your lemma about 1/a was used on real numbers, but its statement never mentions them. Library lemmas are written for every type where they hold. Here is one as Mathlib states it:
+Your lemma about 1/a was used on real numbers, but its statement never mentions them. As a rule, a library lemma is stated for every type where its proof works. Here is one as Mathlib states it:
 
 ```lean say: L E anti sim. For any type alpha with a partial order, and any a and b in alpha: if a is at most b and b is at most a, then a equals b.
 example {α : Type*} [PartialOrder α] {a b : α} : a ≤ b → b ≤ a → a = b := le_antisymm
@@ -116,7 +116,7 @@ example {α : Type*} [PartialOrder α] {a b : α} : a ≤ b → b ≤ a → a = 
 
 The brackets say what it is about:
 
-- `{α : Type*}`{say: alpha, a type, in curly brackets}: any type at all. Curly brackets mark an **implicit** input. You never write it, because Lean works it out from the rest.
+- `{α : Type*}`{say: alpha, a type, in curly brackets}: any type at all. Curly brackets mark an **implicit** input. You normally leave it out, because Lean works it out from the rest.
 - `[PartialOrder α]`{say: partial order alpha, in square brackets}: the type must have an ≤ that is a **partial order**. That means three laws: a ≤ a; a ≤ b and b ≤ c give a ≤ c; and the antisymmetric law above. Lean looks up the proof that your type has this. `PartialOrder` is a **type class**, a structure that many types share.
 - `{a b : α}`{say: a and b in alpha, in curly brackets}: any two things of that type.
 
@@ -132,13 +132,13 @@ Sets have a partial order too: for sets, ≤ means ⊆. So the lemma you would u
 id: same-lemma-for-sets
 ```
 
-This is what keeps the library usable. One lemma about partial orders serves numbers, sets and every other partial order. You will still meet special versions beside the general ones, often with a type's name in front, such as `Nat.le_antisymm`{say: nat l e anti sim}.
+This is what keeps the library usable. One lemma about partial orders serves numbers, sets and every other partial order. You will still meet special versions beside the general ones, often with a type's name in front, such as `Nat.le_antisymm`{say: nat l e anti sim}. Some of those come with Lean itself.
 
 ## Where things live
 
 Mathlib is a tree of files, sorted by area: `Order`, `Algebra`, `NumberTheory`{say: number theory}, `Topology`, `Analysis` and more. The path tells you the subject. The lemma that a divisor of b and c divides b − c, `dvd_sub`{say: dvd sub}, is in `Mathlib/Algebra/Ring/Divisibility/Basic.lean`{say: the folders Algebra, Ring, Divisibility, in the file Basic}.
 
-A file can use only the files it **imports**, and imports never run in a circle. So general facts sit underneath, and special ones are built on them: a file about real numbers can use what is known of every partial order, and not the other way round.
+A file can use only the files it **imports**, directly or through other files, and imports never run in a circle. So general facts sit underneath, and special ones are built on them: a file about real numbers can use what is known of every partial order, and not the other way round.
 
 When you have found one lemma, look at its neighbours. The variants you need are often in the same file.
 
@@ -150,13 +150,13 @@ When you have found one lemma, look at its neighbours. The variants you need are
 - `apply?` does the same, and when nothing finishes it, lists lemmas that would leave you something smaller or different to prove. The list can be long, and much of it beside the point.
 - `rw?`{say: rewrite, question mark} lists equations and equivalences that could rewrite the goal.
 
-Each prints a line to put in its place. Try `exact?` here, then replace it with what it found.
+Each prints one or more lines you could put in its place. Try `exact?` here, then replace it with what it found.
 
 ```exercise
 id: look-it-up
 ```
 
-The name is one you could have built: a `dvd`, about a `gcd`. Now try `rw?`{say: rewrite, question mark}.
+The name is one you could have built: a `dvd`, about a `gcd`. On the next goal `exact?` runs out of time: no single lemma is the whole answer. A rewrite with one is enough, so try `rw?`{say: rewrite, question mark}.
 
 ```exercise
 id: find-the-rewrite
@@ -170,7 +170,7 @@ id: find-the-rewrite
 - **Loogle** searches by the shape of a statement. You can give it a constant (`Real.sin`{say: real sine}), a piece of a name in quotes, or a pattern with blanks, such as `_ * (_ ^ _)`{say: something times, something to the power of something}: `loogle.lean-lang.org`{say: loogle dot lean lang dot org}.
 - **LeanSearch** takes a sentence in ordinary words: `leansearch.net`{say: lean search dot net}.
 
-The documentation follows a newer Mathlib than this app's, and the other two may as well, so now and then a name they give will not be here. `#check` settles it.
+The documentation follows a newer Mathlib than this app's, and the other two may also be newer, so now and then a name they give will not be here. `#check` settles it.
 
 ## How a lemma gets in
 
@@ -196,4 +196,4 @@ id: getting-in
 - `exact?`, `apply?` and `rw?`{say: rewrite, question mark} search from a goal, `#check` from a name, and the documentation, Loogle and LeanSearch from outside.
 - A new lemma is checked by Lean and reviewed by people.
 
-A library supplies the lemmas everyone needs. A long proof needs hundreds more of its own, and the next lesson, *Blueprints*, is about how those are organised.
+A library supplies the lemmas everyone needs. A long proof needs many more of its own, and the next lesson, *Blueprints*, is about how those are organised.
