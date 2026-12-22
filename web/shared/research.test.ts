@@ -5,7 +5,9 @@ import { jsonBlock, NOTHING_VERIFIED, pathConcepts, readMap, safeUrl, settleLink
 
 // A research map as the Tutor writes it, held to the rules (research.ts).
 
-const content = loadContent();
+// Every level is written, so level 8 stands in for an outline, its lessons written ahead.
+const written = loadContent();
+const content = { ...written, levels: written.levels.map((l) => (l.id === 8 ? { ...l, status: "outline" as const } : l)) };
 const fence = (o: unknown) => `Here is the map.\n\n\`\`\`json\n${JSON.stringify(o, null, 2)}\n\`\`\`\n`;
 
 const GOOD = {

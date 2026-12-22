@@ -73,11 +73,15 @@ test("the prompt keeps claimed apart from verified, asks for sources it opened, 
   assert.match(RESEARCH_PROMPT, /FORMALLY VERIFIED/);
   assert.match(RESEARCH_PROMPT, /page you opened in this turn/);
   assert.match(RESEARCH_PROMPT, /```json/);
-  const p = researchPrompt("What about X?", loadContent(), new Date("2026-11-21T12:00:00Z"));
+  // Every level is written, so level 8 stands in for an outline.
+  const written = loadContent();
+  const content = { ...written, levels: written.levels.map((l) => (l.id === 8 ? { ...l, status: "outline" as const } : l)) };
+  const p = researchPrompt("What about X?", content, new Date("2026-11-21T12:00:00Z"));
   assert.match(p, /^Today is 2026-11-21\./);
   assert.match(p, /What about X\?/);
   assert.match(p, /- implication: /);
   assert.match(p, /- blueprints: .*\(outlined, level 8, not yet written\)/);
+  assert.doesNotMatch(researchPrompt("What about X?", written, new Date("2026-11-21T12:00:00Z")), /outlined, level/);
 });
 
 test("a map is made, its links checked, saved with its date, listed, reopened and deleted", async (t) => {

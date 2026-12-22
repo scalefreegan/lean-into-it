@@ -53,7 +53,7 @@ Landed in the first PR, the foundation slice:
   "Which numbers?"; 45 exercises. Board moves `ring`, `linarith`,
   `nlinarith`, `positivity`, `field_simp` and `gcongr`; `have`, `calc`
   with inequalities and `rw … at` are typed. A `ring` that does not finish
-  is reported as a refused move (Lean only remarks on it). The graphs and number lines came later (see below). Levels 4 and 5 were written later (below); Levels 6 and 7 were written after them, and Level 8 is outlined.
+  is reported as a refused move (Lean only remarks on it). The graphs and number lines came later (see below). Levels 4 and 5 were written later (below); Levels 6 to 8 were written after them.
 - The registry (`lii-53v.1`): `web/shared/registry.ts` is the one list of
   widgets and exercise kinds, with the parameters each takes. The loader
   checks every exercise and every ` ```widget ` block in a lesson against
@@ -398,7 +398,7 @@ Landed in the first PR, the foundation slice:
   `Function.cantor_surjective`, and every proof has `theorems: [Set.ext_iff]`:
   an empty `theorems` list set no limit at all, and is now refused (`lii-dvy.12.15`).
   While it was being written the level was an outline, so nothing could open
-  it (`lii-dvy.12.11`, which still holds for Level 8). It opened with
+  it (`lii-dvy.12.11`). It opened with
   its moves (`lii-dvy.12.10`): `show`, `change`, `rintro`, `ext`, `funext`
   and `refine`, each with a sentence and a Lab example Lean accepts. `show`
   and `change` joined the list because "Sets are predicates" teaches them
@@ -1682,8 +1682,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   supplied in the browser only (nothing written).
 
 - "Blueprints" (`lii-0lv.4.3`, `lean-8-blueprints`), the first Level 8
-  lesson written (the level is still an outline, so it shows as written
-  ahead). A long proof cut into definitions and lemmas with what each
+  lesson written (the level stayed an outline until `lii-0lv.4.7`, below). A long proof cut into definitions and lemmas with what each
   uses. Euclid's "no largest prime" is cut into a definition, a lemma
   Mathlib already has (given as proved), and four typed proofs: a number
   dividing a and a + 1 is 1; every k from 1 to n divides n!; a prime
@@ -1718,7 +1717,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   and 390 px with no page overflow and no console errors.
 
 - "How Mathlib is built" (`lii-0lv.4.2`, `lean-8-mathlib`), the first
-  lesson of Level 8 in order (the level is still an outline). Names
+  lesson of Level 8 in order. Names
   (conclusion, then "of" and the hypotheses in order), generality (reading
   the brackets of `le_antisymm`, then using it on sets), where files live,
   the searches (`exact?`, `apply?`, `rw?`, `#check`; the documentation,
@@ -1770,16 +1769,34 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   whose hypothesis is Goldbach's conjecture. Sources read on 2026-12-22.
   6 exercises.
 
+- Level 8 opened (`lii-0lv.4.7`), so Levels 0 to 8 are written and no level
+  is an outline: it opens when enough of Level 7 is mastered. Its moves are
+  `apply?` and `aesop`, as planned, each with a sentence and a Lab example
+  Lean accepts. The `status: outline` feature stays for a level added
+  later; the tests that used Level 8 as their outline now make one. Plain
+  words for `aesop` making no progress. An `apply?` that finishes nothing
+  proposes hundreds of lines and reports no error, and a typed proof said
+  "Lean suggests" of the first, whatever it was: it now prefers a line that
+  finishes the goal, and says so when there is none. `--gaps` no longer
+  lists a search (`exact?`, `apply?`) as a move without a use: a finished
+  solution holds the line it found instead. One gap remains, from Level 1:
+  no exercise tests `proofs-as-terms` (`lii-52b`). PRD, README and
+  CONTENT.md say Levels 0 to 8 are written. Seen in the real app: the Path
+  shows Level 8 written and locked behind Level 7, the Moves page and the
+  Lab list both moves, and each Lab example runs with no error. Every Level
+  8 exercise was solved again in its lesson (the lock lifted in the browser
+  only; attempts not recorded). Placement asks Level 8 five questions, each
+  with a one-line answer.
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-8 beads in 2 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
-2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
-planned in `content/curriculum.yaml`; the levels open in order.
+10 beads, all small. "Needs" lists beads that must land first. Every level is
+written.
 
-### Level 5: Sequences and limits (epic `lii-0lv.1`)
+### Small fixes, found while Levels 5 to 8 were written
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
@@ -1789,10 +1806,7 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-ta5` | "Which numbers?": "in every kind of number" is too strong for x / 0 | 3 | |
 | `lii-5wv` | `lia` and `cutsat` get past exercises that switch `omega` off | 3 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
+| `lii-52b` | Level 1: no exercise tests `proofs-as-terms` | 3 | |
+| `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
+| `lii-0lv.4.8` | The proof map ticks a line `apply?` left unproved | 3 | |
 | `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |
-
-### Level 8: How large formalisations are built (epic `lii-0lv.4`)
-
-| Bead | Title | P | Needs |
-|---|---|---|---|
-| `lii-0lv.4.7` | Level 8 moves (apply?, aesop), and the level opened | 2 | the lessons above |

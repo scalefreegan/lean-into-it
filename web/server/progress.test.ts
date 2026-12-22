@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { creditsFor, ensureLearner, levelOpensFor, recordAttempt } from "../../scripts/db/progress.ts";
 import { placementLevels } from "../shared/placement.ts";
 import { freshDb } from "../../scripts/tests/testdb.mjs";
-import { loadContent } from "./loader.ts";
+import { contentDir, loadContent } from "./loader.ts";
 import { setDb } from "./db.ts";
 import { handleProgress, progressReply } from "./progress.ts";
 import type { ProgressReply } from "../shared/wire.ts";
@@ -80,14 +83,12 @@ test("/api/progress: the first level is open and the next locked; Open anyway op
   });
   const content = loadContent();
   const written = content.levels.filter((l) => l.status !== "outline" && content.lessons.some((x) => x.level === l.id)).map((l) => l.id);
-  const outline = content.levels.find((l) => l.status === "outline")!;
   const fresh = (await call("GET", "/")).reply.levels;
   assert.equal(fresh.find((s) => s.level === written[0])!.state, "open");
   assert.equal(fresh.find((s) => s.level === written[1])!.state, "locked");
   assert.ok(fresh.find((s) => s.level === written[1])!.need > 0);
 
   assert.equal((await call("POST", "/open", { level: 99 })).status, 400);
-  assert.equal((await call("POST", "/open", { level: outline.id })).status, 400, "an outline has nothing to open");
   assert.equal((await call("POST", "/open", { level: "1" })).status, 400);
   assert.equal((await call("GET", "/open")).status, 405);
   assert.equal((await call("GET", "/nope")).status, 404);
@@ -98,6 +99,33 @@ test("/api/progress: the first level is open and the next locked; Open anyway op
   assert.equal(opened.reply.levels.find((s) => s.level === written[2])!.why, "anyway");
   const learner = await ensureLearner(db);
   assert.deepEqual((await levelOpensFor(db, learner)).map((r) => [r.level, r.how]), [[written[2], "anyway"]]);
+});
+
+test("/api/progress/open refuses a level that is an outline, lessons and all", async (t) => {
+  // Every level is written, so this one is the real content with its last level made an outline.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lii-outline-"));
+  fs.cpSync(contentDir(), dir, { recursive: true });
+  const file = path.join(dir, "curriculum.yaml");
+  const last = loadContent().levels.at(-1)!;
+  const yaml = fs.readFileSync(file, "utf8");
+  const outlined = yaml.replace(`  - id: ${last.id}\n`, `  - id: ${last.id}\n    status: outline\n`);
+  assert.notEqual(outlined, yaml);
+  fs.writeFileSync(file, outlined);
+  const before = process.env.LEAN_INTO_IT_CONTENT_DIR;
+  process.env.LEAN_INTO_IT_CONTENT_DIR = dir;
+  const { db, close } = await freshDb();
+  setDb(db);
+  t.after(async () => {
+    if (before === undefined) delete process.env.LEAN_INTO_IT_CONTENT_DIR;
+    else process.env.LEAN_INTO_IT_CONTENT_DIR = before;
+    setDb(null);
+    await close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  assert.equal(loadContent().levels.at(-1)!.status, "outline");
+  assert.ok(loadContent().lessons.some((l) => l.level === last.id));
+  assert.equal((await call("POST", "/open", { level: last.id })).status, 400, "an outline has nothing to open");
+  assert.deepEqual(await levelOpensFor(db, await ensureLearner(db)), []);
 });
 
 test("/api/progress records a level when it is earned, so it stays open", async (t) => {

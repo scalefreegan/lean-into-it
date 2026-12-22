@@ -28,7 +28,7 @@ one request made mid-interview; all answers below are final for v1):
 | Hint style | **Hint ladder.** Three rungs climbed only on request: a nudge about the idea, then the name of the move or lemma, then the exact line with an explanation. Using the last rung marks the exercise as **assisted**, so it comes back in review |
 | Visuals | All four as the app's main widgets: **live proof map**, **function and limit explorers**, **informal beside formal**, **program stepper**. Smaller ones (truth tables, number lines, induction dominoes) come along regardless |
 | Progress | **Mastery + spaced review**, the Fret Not model: mastery per concept and per tactic from exercise results, due items resurface in a short Review session at growing intervals, levels unlock as mastery builds, and a placement check lets the learner skip what they already know |
-| v1 curriculum | **Levels 0–3 fully written, 4–8 outlined** (see Curriculum); Levels 4 to 7 written since, so now 0–7 written, 8 outlined |
+| v1 curriculum | **Levels 0–3 fully written, 4–8 outlined** (see Curriculum); Levels 4 to 8 written since, so now 0–8 written |
 | Programs | **Functional first, loops later.** v1 proves things about small recursive functions written in Lean (numbers, lists, trees): state a specification as a theorem, test it, then prove it, and see how a test differs from a proof. Imperative code with loop invariants came later, in Level 7 |
 | Proof craft | **Woven in, plus a Famous Proofs gallery.** Every lesson shows how a mathematician would say the argument beside the Lean; short proof-craft lessons cover habits such as trying examples, working backwards and hunting counterexamples; the Lab has a gallery of classic proofs, each as informal beside formal with its proof map |
 | Exercises | All four kinds: **Prove it**, **Fill the gap**, **Predict and read**, **True or false**. All graded by Lean or by fixed answers |
@@ -116,7 +116,7 @@ one request made mid-interview; all answers below are final for v1):
 Each level lists its concepts by track and the moves it introduces. A move,
 once introduced, stays in the palette.
 
-Fully written (Levels 0–3 for v1; Levels 4 to 7 after it, from their outlines):
+Fully written (Levels 0–3 for v1; Levels 4 to 8 after it, from their outlines):
 
 - **Level 0 — What a proof is.**
   `logic`: claims, and the difference between evidence and proof (checking
@@ -202,25 +202,26 @@ Fully written (Levels 0–3 for v1; Levels 4 to 7 after it, from their outlines)
   what "verified" does and does not promise. Widget: the program stepper, in
   six of the eight lessons. Proofs are typed.
   Moves: `unfold`, `split`, `split_ifs`, `simp_all`.
+- **Level 8 — How large formalisations are built.** `lean`: how Mathlib is
+  built, named and searched; blueprints and dependency graphs; reading a
+  statement you cannot yet prove, and five ways one says something other
+  than its title; what automation and AI provers do, and what Lean still
+  checks. `logic`: what a formal proof does and does not establish: the
+  kernel, the three standard axioms, and where a mistake can still hide.
+  Widget: the blueprint graph. Proofs are typed.
+  Moves: `apply?`, `aesop`.
 
 Proof-craft lessons run through Levels 0–3: try small examples first; guess
 the pattern, then the statement; work backwards from the goal; look for a
 counterexample before trying to prove; split into cases; strengthen the
 induction hypothesis; state a lemma and reuse it; what "clearly" hides.
 
-Outlined only, for the Tutor and me to fill in. `content/curriculum.yaml`
-holds each outlined level's plan: its concepts and what each builds on,
-the lessons to write (each with the id it will have, its track, concepts
-and widgets), and the widgets still to build. The Path shows the plan; the
-Tutor writes a planned lesson on request. A test keeps the titles and
-moves below the same as the file's.
-
-- **Level 8 — How large formalisations are built.** `lean`: Mathlib and
-  how it grows; blueprints and dependency graphs; reading a statement you
-  cannot yet prove; what automation and AI provers do and what the kernel
-  still checks. `logic`: what a formal proof does and does not establish.
-  Its widget: the blueprint graph (`blueprint-graph`, built).
-  Moves: `apply?`, `aesop`.
+No level is only an outline now. A level added later starts as one:
+`content/curriculum.yaml` holds its plan (its concepts and what each builds
+on, the lessons to write, each with the id it will have, its track, concepts
+and widgets, and the widgets still to build), the Path shows the plan, and
+the Tutor writes a planned lesson on request. It gets an entry here too: a
+test keeps each level's title and moves the same as the file's.
 
 ## Exercises
 
@@ -341,7 +342,6 @@ that appear in prose have a pronunciation table.
 - Logins, several learners, a kids mode.
 - Loops other than `for` over a list (`while`, `repeat`): Level 7 proves
   only `for` loops; verifying code in other languages or with other tools.
-- Level 8 as written lessons.
 - Hosting Lean anywhere but this Mac.
 - Reading Lean code aloud token by token.
 

@@ -482,7 +482,9 @@ export function coverage(content: Content): Coverage {
       .filter((l) => l.level <= level.id)
       .flatMap((l) => l.exercises.map((e) => withoutComments(`${e.proof}\n${e.solution}`)))
       .join("\n");
-    const moves = level.moves.filter((m) => !uses(text, m));
+    // A search (`exact?`, `apply?`) gives way to the line it finds, so no finished
+    // solution holds one: that is not a gap.
+    const moves = level.moves.filter((m) => !m.endsWith("?") && !uses(text, m));
     if (moves.length && level.status !== "outline") unexercised.push({ level: level.id, moves });
   }
   const empty = content.levels.filter((l) => !content.lessons.some((x) => x.level === l.id)).map((l) => l.id);

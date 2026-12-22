@@ -99,7 +99,7 @@ if (flags.has("--gaps")) {
   const list = (title: string, items: string[]) => console.log(items.length ? `${title}\n${items.map((i) => `  - ${i}`).join("\n")}` : `${title} none`);
   console.log("\nGaps (a list to write from; never a failure)");
   list("Concepts a lesson lists that no exercise tests:", gaps.untested.map((g) => `${g.concept} (${g.lesson})`));
-  list("Moves a level says it introduces that no exercise up to that level uses:", gaps.unexercised.map((g) => `level ${g.level}: ${g.moves.join(", ")}`));
+  list("Moves a level says it introduces that no exercise up to that level uses (searches such as `exact?` aside):", gaps.unexercised.map((g) => `level ${g.level}: ${g.moves.join(", ")}`));
   list("Levels with no lesson yet:", gaps.empty.map(String));
   list("Topics still to be written:", gaps.topics.map((t) => `level ${t.level}: ${t.topic}`));
   list("Lessons planned and not yet written:", gaps.planned.map((p) => `level ${p.level}: ${p.id} (${p.title})`));
