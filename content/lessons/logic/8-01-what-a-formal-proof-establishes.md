@@ -70,14 +70,14 @@ This course began with a gap. Forty cases in a row are evidence, and evidence is
 
 Behind every proof is the **kernel**, the small program you met in *What Lean checks*. A tactic does not have to be right. `omega`, `aesop` and `linarith` are large programs, and they may have mistakes in them. But each has to produce a complete proof in full detail, and the kernel checks that proof against the rules of Lean's logic. If a tactic produces a wrong one, the kernel refuses it.
 
-> You do not have to trust the tactics, or whoever used them. You have to trust the kernel, and the axioms it is given.
+> A mistake in a tactic cannot make a false proof pass the kernel. What you have to trust is the kernel, and the axioms it is given.
 
 ## The three axioms
 
 An **axiom** is a statement accepted without proof. Lean's logic has three standard ones:
 
 - **`propext`**{say: prop ext}: if two statements each follow from the other, they are equal. This is what lets you rewrite with an "if and only if".
-- **`Quot.sound`**{say: quot sound}: when you make a new type by treating related things as one, the related things become equal in it. It is behind the classes of *Equivalence relations*, in Level 4.
+- **`Quot.sound`**{say: quot sound}: when you make a new type by treating related things as one, the related things become equal in it. In Level 4 you cut a set into classes of related things. This axiom is for the next step, a new type with one member for each class. Lean also uses it to prove that two functions with the same values are equal.
 - **`Classical.choice`**{say: classical choice}: from the fact that a type has a member, you may take one, with no rule for which. Lean's proof that every P is true or false uses it, and so do most proofs by contradiction with `by_contra`.
 
 The first is short enough to use by hand. `propext h` is a proof that P = Q, when `h` proves P ↔ Q.
@@ -102,10 +102,10 @@ id: four-reports
 
 ## What this app asks
 
-You have been held to this since Level 0. For each of your proofs, Lean has to accept it with no error and no `sorry`. After that the app asks two more things:
+You have been held to this since Level 0. For each of your proofs, Lean has to accept it with no error and no `sorry`. After that, two more checks matter here:
 
 - The axiom report must arrive, and must list nothing beyond the three. (`judge`{say: judge}, in the file `web/shared/proof.ts`{say: proof dot t s}.)
-- Everything your proof added is sent through the kernel a second time, in case something got in without being checked. This is called a **replay**. (The file `lean/LeanIntoIt/Replay.lean`{say: replay dot lean}.)
+- Everything your proof added is sent through the kernel again. This is called a **replay**. A program written to deceive can try to add a theorem without showing it to the kernel, and this is there to catch it. (The file `lean/LeanIntoIt/Replay.lean`{say: replay dot lean}.)
 
 The exercises where you read and choose are different. In most of them the right answer was written by the author, and Lean cannot vouch for it.
 
@@ -151,9 +151,9 @@ id: what-was-proved
 id: not-the-compiler
 ```
 
-**In the kernel itself.** It is a program, and programs have bugs. For that reason other people have written checkers of their own that can check the same proofs, such as `nanoda`{say: nanoda}. A mistake would then have to get past each of them.
+**In the kernel itself.** It is a program, and programs have bugs. For that reason other people have written checkers of their own that can check the same proofs, such as `nanoda`{say: nanoda}. A mistake in a proof that is checked by several of them would have to get past each one. This app uses only Lean's own kernel.
 
-(Sources: "Validating a Lean Proof" and "Axioms", two chapters of the Lean language reference; the repository `nanoda_lib`{say: nanoda lib} under ammkrn on GitHub.)
+(Sources: "Validating a Lean Proof" and "Axioms", two parts of the Lean language reference; the repository `nanoda_lib`{say: nanoda lib} under ammkrn on GitHub.)
 
 ## What it does not tell you
 
