@@ -1681,12 +1681,48 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   errors; the tied example's nodes turned green with solved exercises
   supplied in the browser only (nothing written).
 
+- "Blueprints" (`lii-0lv.4.3`, `lean-8-blueprints`), the first Level 8
+  lesson written (the level is still an outline, so it shows as written
+  ahead). A long proof cut into definitions and lemmas with what each
+  uses. Euclid's "no largest prime" is cut into a definition, a lemma
+  Mathlib already has (given as proved), and four typed proofs: a number
+  dividing a and a + 1 is 1; every k from 1 to n divides n!; a prime
+  factor of n! + 1 is bigger than n (from the two before, carried in its
+  `given`; `dvd_factorial` forbidden); and the theorem, assembled from
+  the lemmas by name. Mathlib proves that one under many names, so it has
+  a `theorems` allow-list (`Nat.factorial_pos` and what `omega` reports):
+  with a forbid pattern over every theorem with "rime" in its name:
+  nine library routes to it were tried and are refused (one through ℤ,
+  found in review), while the arithmetic may be done by `omega` or
+  `linarith`.
+  `blueprint-graph` is used twice: a lettered graph to read, with marks,
+  and Euclid's blueprint, each node turning green as its exercise is
+  solved. Two `flaw`
+  exercises on the lettered graph, each saying the graph in its own
+  words so it stands alone in Review (which node is ready; what the
+  theorem rests on all the way down) and a `read` of the theorem with its lemmas
+  as hypotheses. A stated node is shown as a statement with a `sorry`
+  under it, in a `text` fence; that Lean warns, and that the axiom
+  report of anything above it lists `sorryAx`, was checked in the pinned
+  Lean. A section on real blueprints (Patrick Massot's tool and its key;
+  sphere eversion; the Liquid Tensor Experiment; the Polynomial
+  Freiman–Ruzsa project), each fact quoted from the project's own pages,
+  read on 2026-12-21 and named in words (no links in lesson prose yet:
+  `lii-g7l`). 7 exercises; check:content: 7 solutions, 2 wrong options,
+  1 snippet, 3 library names, no problems, no Listen gaps. Seen in the
+  real app with Level 8 opened in the browser only (the page's replies
+  rewritten, and checks sent without `record`, so no attempt or level
+  open was written): every section and both widgets render, and
+  each exercise was solved by hand (Lean accepted the four proofs and
+  refused `omega`, a `sorry`, and the shortcuts tried), at 1280 px
+  and 390 px with no page overflow and no console errors.
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-10 beads in 2 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+9 beads in 2 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1697,14 +1733,13 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-198` | push_neg is deprecated: the Famous Proof still uses it, and lessons forbid it but not push | 3 | |
 | `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
-| `lii-g7l` | Lesson prose: links to outside sources (then link `programs-7-what-verified-means`'s sources) | 3 | |
+| `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means` and `lean-8-blueprints`) | 3 | |
 
 ### Level 8: How large formalisations are built (epic `lii-0lv.4`)
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
 | `lii-0lv.4.2` | How Mathlib is built (`lean-8-mathlib`) | 2 |  |
-| `lii-0lv.4.3` | Blueprints (`lean-8-blueprints`) | 2 |  |
 | `lii-0lv.4.4` | Reading a statement you cannot yet prove (`lean-8-reading-statements`) | 2 |  |
 | `lii-0lv.4.5` | Automation and AI provers (`lean-8-automation`) | 2 |  |
 | `lii-0lv.4.6` | What a formal proof establishes (`logic-8-trust`) | 2 |  |
