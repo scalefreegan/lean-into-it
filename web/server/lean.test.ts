@@ -490,14 +490,26 @@ test("a forbidden tactic is refused even where Lean accepts the proof", { skip }
 
 test("each stand-in for omega and grind really does its work, and is refused where that one is", { skip }, async () => {
   const base = { ...exercise("typed"), statement: "(a b : ℕ) (h : 2 * a + 1 = 2 * b) : False" };
+  // These two prove less, or need a block: a goal each can do.
+  const own: Record<string, { statement: string; body: string }> = {
+    sym: { statement: "(a b : ℕ) (h : a ≤ b) : a < b + 1", body: "sym => finish" },
+    grobner: { statement: "(a b : ℕ) : a + b = b + a", body: "grobner" },
+  };
   for (const word of ["omega", "grind"]) {
     assert.ok(standInsFor(word).length > 0);
     for (const t of standInsFor(word)) {
-      const lifted = await checkExercise(leanServer(), { ...base, forbid: [] }, t);
+      const { statement, body } = own[t] ?? { statement: base.statement, body: t };
+      const lifted = await checkExercise(leanServer(), { ...base, statement, forbid: [] }, body);
       assert.equal(lifted.solved, true, `${t}: ${lifted.error?.message}`);
-      const banned = await checkExercise(leanServer(), { ...base, forbid: [word] }, t);
+      const banned = await checkExercise(leanServer(), { ...base, statement, forbid: [word] }, body);
       assert.deepEqual([banned.solved, banned.forbidden], [false, [t]]);
     }
+  }
+  // `∎` runs `try?`, so it is off wherever anything is.
+  for (const body of ["∎", "exact by∎"]) {
+    assert.equal((await checkExercise(leanServer(), { ...base, forbid: [] }, body)).solved, true, body);
+    const banned = await checkExercise(leanServer(), { ...base, forbid: ["tauto"] }, body);
+    assert.deepEqual([banned.solved, banned.forbidden], [false, ["∎"]]);
   }
 });
 

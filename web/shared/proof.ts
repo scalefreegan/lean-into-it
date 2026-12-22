@@ -716,8 +716,9 @@ const USES_SORRY = /declaration uses .?sorry/;
 const UNSOLVED = /^unsolved goals/;
 
 /** `try?` runs whatever closes the goal, the forbidden tactics and theorems
- *  among them, so a list that forbids anything forbids it too. */
-const SEARCHES_EVERYTHING = "try?";
+ *  among them, so a list that forbids anything forbids it too, and `∎`,
+ *  which Lean reads as `try?`. */
+const SEARCH_EVERYTHING = ["try?", "∎"];
 
 /**
  * Tactics that do a forbidden one's work under a name its family does not
@@ -726,14 +727,14 @@ const SEARCHES_EVERYTHING = "try?";
  * (`bv_omega` too, but escapesIn refuses every `bv_…`), Mathlib's `valid`,
  * and the ones Lean keeps for termination and array bounds, which any proof
  * may call. `membership`, `closedness` and `compactness` are `grind` given
- * one extra set of facts. Each brings its own family too
- * (`get_elem_tactic_extensible`). `grind` does what `omega` does and far
+ * one extra set of facts; `sym => …`, `grobner` and `vcgen` run it or its
+ * parts. Each brings its own family too (`get_elem_tactic_extensible`). `grind` does what `omega` does and far
  * more, so a list that forbids `omega` names it itself. Read off the pinned
  * Lean and Mathlib; `lean.test.ts` checks each there.
  */
 const STAND_INS: Record<string, string[]> = {
   omega: ["lia", "cutsat", "fin_omega", "valid", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"],
-  grind: ["membership", "closedness", "compactness"],
+  grind: ["membership", "closedness", "compactness", "sym", "grobner", "vcgen"],
 };
 
 /** The tactics switched off along with `word`, which a forbid list need not name. */
@@ -760,7 +761,7 @@ export function forbiddenIn(body: string, forbidden: string[]): string[] {
   const allowed = new Set(forbidden.filter((w) => w.startsWith("+")).map((w) => w.slice(1)));
   // A pattern (`*jective*`) is held to what the proof uses only (refusedUses), not to its text.
   const named = forbidden.filter((w) => !w.startsWith("+") && !isPattern(w));
-  // A list that forbids anything, a pattern alone included, forbids `try?`, which would run what is forbidden.
+  // A list that forbids anything, a pattern alone included, forbids `try?` and `∎`, which would run what is forbidden.
   if (!forbidden.some((w) => !w.startsWith("+"))) return [];
   // Only the notes are skipped (`withoutNotes`), not what `lex` takes for a comment: Lean reads `<--` as
   // `<-` then `-`, and a forbidden tactic after it ran (tenth review of lii-0lv.3.14). A body with a
@@ -768,7 +769,7 @@ export function forbiddenIn(body: string, forbidden: string[]): string[] {
   // `_root_.Not.imp` is `Not.imp` named from the top: the prefix is not part of the name.
   const code = withoutNotes(bodyLines(body).join("\n")).replace(/_root_\./g, "       ");
   const found = new Set<string>();
-  for (const word of new Set([...named, ...named.flatMap(standInsFor), SEARCHES_EVERYTHING])) {
+  for (const word of new Set([...named, ...named.flatMap(standInsFor), ...SEARCH_EVERYTHING])) {
     for (const m of code.matchAll(forbidPattern(word))) {
       if (!allowed.has(m[1])) found.add(m[1] + (m[2] ?? ""));
     }
@@ -782,6 +783,12 @@ const FORBID_PATTERNS = new Map<string, RegExp>();
 function forbidPattern(word: string): RegExp {
   let re = FORBID_PATTERNS.get(word);
   if (re) return re;
+  // A symbol (`∎`) is no part of a name, so it counts wherever it stands: `by∎` runs it.
+  if (!/[\p{L}\p{N}_]/u.test(word)) {
+    re = new RegExp(`(${escapeRegExp(word)})()`, "gu");
+    FORBID_PATTERNS.set(word, re);
+    return re;
+  }
   const family = /[\p{L}\p{N}_']$/u.test(word) ? "[0-9₀-₉]*(?:_[\\p{L}\\p{N}_']*|'+)?" : "";
   // Lean's names may hold letters and digits from any script (`hα`, `x₁`).
   // A name with no dot in it is also found after a dot: forbidding `zero_add`

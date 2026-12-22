@@ -1791,10 +1791,11 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
 - Switching `omega` off now switches off what does its work under another
   name (`lii-5wv`): `lia`, `cutsat`, `fin_omega`, `valid`, and
   helpers Lean keeps for termination and array bounds. Switching `grind`
-  off takes `membership`, `closedness` and `compactness` with it. The rule
+  off takes `membership`, `closedness`, `compactness`, `sym`, `grobner` and
+  `vcgen` with it, and `∎`, which is `try?`, is off wherever anything is. The rule
   is in `forbiddenIn`, so the 27 exercises that forbid `omega`, and any
   written later, need not list them; the Tutor is told of them too. Two
-  rarer ways round are left (`lii-by2`).
+  rarer ways round found so far are left (`lii-by2`).
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

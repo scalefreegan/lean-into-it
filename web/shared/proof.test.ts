@@ -157,7 +157,7 @@ test("forbidding omega or grind forbids the tactics that do its work under anoth
     assert.deepEqual(forbiddenIn(`intro h\n  ${t}`, ["omega"]), [t]);
     assert.deepEqual(forbiddenIn(t, ["simp"]), [], `${t} is left alone where omega is`);
   }
-  for (const t of ["membership", "closedness", "compactness?"]) {
+  for (const t of ["membership", "closedness", "compactness?", "sym", "grobner", "vcgen"]) {
     assert.deepEqual(forbiddenIn(t, ["grind"]), [t]);
     assert.deepEqual(forbiddenIn(t, ["omega"]), []);
   }
@@ -176,6 +176,11 @@ test("try? is switched off wherever anything is: it would run the forbidden thin
   assert.deepEqual(forbiddenIn("try simp at h\nexact h", ["tauto"]), []);
   assert.deepEqual(forbiddenIn("try?", []), []);
   assert.equal(judge([], "try?", ["tauto"]).solved, false);
+  // `∎` is `try?` to Lean, and a symbol needs no space around it.
+  for (const body of ["∎", "exact by∎", "skip;∎"]) assert.deepEqual(forbiddenIn(body, ["simp"]), ["∎"], body);
+  assert.deepEqual(forbiddenIn("∎", ["*jective*"]), ["∎"]);
+  assert.deepEqual(forbiddenIn("∎", []), []);
+  assert.deepEqual(forbiddenIn("exact h.symm", ["grind"]), [], "`sym` is not `symm`");
 });
 
 test("comments and strings are told apart the way Lean tells them", () => {
