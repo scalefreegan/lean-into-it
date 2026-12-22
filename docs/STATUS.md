@@ -1780,15 +1780,20 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   finishes the goal, and says so when there is none. `--gaps` no longer
   lists a search (`exact?`, `apply?`) as a move without a use: a finished
   solution holds the line it found instead. One gap remains, from Level 1:
-  no exercise tests `proofs-as-terms`. PRD, README and CONTENT.md say
-  Levels 0 to 8 are written.
+  no exercise tests `proofs-as-terms` (`lii-52b`). PRD, README and
+  CONTENT.md say Levels 0 to 8 are written. Seen in the real app: the Path
+  shows Level 8 written and locked behind Level 7, the Moves page and the
+  Lab list both moves, and each Lab example runs with no error. Every Level
+  8 exercise was solved again in its lesson (the lock lifted in the browser
+  only; attempts not recorded). Placement asks Level 8 five questions, each
+  with a one-line answer.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-7 beads, all small. "Needs" lists beads that must land first. Every level is
+9 beads, all small. "Needs" lists beads that must land first. Every level is
 written.
 
 ### Small fixes, found while Levels 5 to 8 were written
@@ -1801,4 +1806,6 @@ written.
 | `lii-ta5` | "Which numbers?": "in every kind of number" is too strong for x / 0 | 3 | |
 | `lii-5wv` | `lia` and `cutsat` get past exercises that switch `omega` off | 3 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
+| `lii-52b` | Level 1: no exercise tests `proofs-as-terms` | 3 | |
+| `lii-0lv.4.8` | The proof map ticks a line `apply?` left unproved | 3 | |
 | `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |

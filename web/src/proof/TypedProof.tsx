@@ -130,7 +130,7 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
   // open ("unsolved goals"). Beside the real error it would read "every line
   // is fine so far", so it is shown only when nothing else is wrong.
   const errors = (reply?.diagnostics ?? []).filter((d) => d.severity === "error" && d.line !== null && !(reply?.error && /^unsolved goals/.test(d.message)));
-  // What `exact?` or `apply?` found, where the exercise allows searching: a line that
+  // What `exact?`, `apply?` or `rw?` found, where the exercise allows searching: a line that
   // finishes the goal if there is one, or else the first that leaves goals to prove.
   const proposed = live.checking || exercise.forbid.includes("exact?") ? [] : (reply?.diagnostics ?? []).flatMap((d) => {
     const line = d.severity === "info" ? suggestion(d.message) : null;
@@ -225,7 +225,7 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
         <div className="border-t border-line px-4 py-3 sm:px-5" data-suggestion>
           {found.partial ? (
             <Notice tone="warn">
-              The search found no line that finishes this goal. The first line it suggests is <code className="font-mono">{found.line}</code>, which leaves something to prove at each <code className="font-mono">?_</code>, and may lead nowhere.
+              The search found no line that finishes this goal. The first line it suggests is <code className="font-mono">{found.line}</code>, which leaves something still to prove, and may lead nowhere.
             </Notice>
           ) : (
             <Notice tone="good">
@@ -247,7 +247,7 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
             <Refusal key={i} plain={`Line ${(d.line as number) + 1}: ${explain(d.message, around(exercise.statement, goals)) ?? d.message.split("\n")[0]}`} raw={d.message} />
           ))}
           {verdict && !verdict.solved && errors.length === 0 && reply.forbidden.length === 0 && !reply.refusal && (
-            <Notice tone="warn">{empty ? "Nothing to check yet." : leftOver ? `Not finished. ${leftOver}` : "Not finished: every line is fine, but there is still something left to show. The panel says what."}</Notice>
+            <Notice tone="warn">{empty ? "Nothing to check yet." : found?.partial ? "Not finished: the search left the goal unproved." : leftOver ? `Not finished. ${leftOver}` : "Not finished: every line is fine, but there is still something left to show. The panel says what."}</Notice>
           )}
         </div>
       )}

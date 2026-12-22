@@ -116,6 +116,9 @@ test("a line apply? proposes that leaves goals is told from one that finishes", 
   assert.equal(suggestion(partial), "refine Nat.lt_add_right 1 ?_");
   assert.equal(leavesGoals(partial), true);
   assert.equal(leavesGoals("Try this:\n  [apply] exact Order.lt_add_one_iff.mpr h"), false);
+  // The same Lean's rw?: what is left after the dashes, or that nothing is.
+  assert.equal(leavesGoals("Try this:\n  [apply] rw [Nat.left_distrib]\n  -- a * b + a * c = a * c + a * b"), true);
+  assert.equal(leavesGoals("Try this:\n  [apply] rw [Nat.add_comm]\n  -- no goals"), false);
 });
 
 test("a rewrite pattern with a gap in it, and omega with nothing to go on", () => {

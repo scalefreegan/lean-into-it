@@ -697,7 +697,7 @@ given to Lean. Read a lesson from elsewhere before checking it.
 | `--no-lean` | Structure only. Fast; nothing is checked against Lean. |
 | `--lean` | Fail where Lean is not installed. Without it the Lean pass is skipped there, with a line saying nothing was checked. |
 | `--lesson <id>` | The Lean pass for that lesson only. May be repeated. |
-| `--gaps` | Also list concepts no exercise tests, moves a level introduces that no exercise uses, levels with no lesson, topics still to write, and formulas Listen mode is not sure how to say (see "Spoken forms"). Never a failure. |
+| `--gaps` | Also list concepts no exercise tests, moves a level introduces that no exercise uses (searches such as `exact?` aside), levels with no lesson, topics still to write, and formulas Listen mode is not sure how to say (see "Spoken forms"). Never a failure. |
 
 `npm test` checks the same solutions and more (that each board solution is
 what the board's clicks write); `check:content` is the quicker one to run

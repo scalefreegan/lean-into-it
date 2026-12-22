@@ -240,7 +240,7 @@ export function explain(message: string, context?: string): string | null {
       ? `${m[1]} is there, but unfold could not open it: it has no definition Lean can unfold. A partial def, a theorem or a constructor has none.`
       : `unfold replaces a name by its definition, and ${m[1]} does not appear where you asked (the goal, or the fact after at). Check the name, and whether it is still there.`;
   }
-  // Level 8's (Lean v4.36.0). `apply?` does not fail: see suggestion below.
+  // Level 8's (Lean v4.36.0). `apply?` that finishes nothing usually reports no error: see leavesGoals below.
   if (/^Tactic `aesop` failed, made no progress/.test(first)) {
     return "aesop found nothing to do: none of its rules fits the goal or the facts as they stand. That does not show the goal is false. Take a step yourself (intro, a case split, induction, a library fact) and call it again on what is left.";
   }
@@ -327,7 +327,9 @@ export function suggestion(message: string): string | null {
  *       [apply] refine Nat.lt_add_right 1 ?_
  *       -- Remaining subgoals:
  *       -- ⊢ a < b
+ *
+ * `rw?` writes what is left as `-- b + c = c + b`, or `-- no goals`.
  */
 export function leavesGoals(message: string): boolean {
-  return /^\s*-- Remaining subgoals:/m.test(message);
+  return /^\s*-- (?!no goals\s*$)/m.test(message);
 }
