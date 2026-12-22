@@ -1752,7 +1752,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   AI system or result is named. The learner proves an equation of sets with
   `aesop`, sees it stop on a true inclusion (`proof-state` before and
   after) that one `intro` puts within its reach, and proves by induction a
-  goal no search finds. A `flaw` on what a tactic's failure shows, and a
+  goal neither `aesop` nor `exact?` finds. A `flaw` on what a tactic's failure shows, and a
   `fill` with four proposed proofs, one an invented theorem name, of which
   Lean accepts one. 6 exercises.
 
@@ -1761,7 +1761,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-8 beads in 2 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+9 beads in 2 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1773,8 +1773,9 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
 | `lii-ta5` | "Which numbers?": "in every kind of number" is too strong for x / 0 | 3 | |
+| `lii-5wv` | `lia` and `cutsat` get past exercises that switch `omega` off | 3 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
-| `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints` and `lean-8-reading-statements`) | 3 | |
+| `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements` and `lean-8-automation`) | 3 | |
 
 ### Level 8: How large formalisations are built (epic `lii-0lv.4`)
 

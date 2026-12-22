@@ -12,7 +12,7 @@ exercises:
     mode: typed
     says: If a is at most b, then a is less than b + 1.
     statement: "(a b : ℕ) (h : a ≤ b) : a < b + 1"
-    forbid: [omega, simp, simp_all, linarith, nlinarith, aesop, grind, tauto, decide, norm_num, simpa, hint, rw?, positivity, bound, norm_num1]
+    forbid: [omega, lia, cutsat, simp, simp_all, linarith, nlinarith, aesop, grind, tauto, decide, norm_num, simpa, hint, rw?, positivity, bound, norm_num1]
     solution: |
       exact Order.lt_add_one_iff.mpr h
   - id: distribute
@@ -49,7 +49,7 @@ exercises:
       - "decide proved that 97 is prime. It worked the claim out, and found it true."
       - "ring failed to prove x · x = y · y, where a hypothesis says x = y. That does not make it false: ring does not use hypotheses."
       - "aesop failed on a goal about sets. It searches among very many proofs, so the goal has no proof."
-      - "apply? printed a line, and Lean accepted that line in its place. So the goal is proved."
+      - "apply? printed a line. With that line in its place, Lean reports no error and no goals left. So the goal is proved."
     flaw: 3
     why: |
       A search that fails has shown only that it found nothing with the rules it had. You have just seen aesop stop on a true statement about sets that one step from you put within its reach.
@@ -74,7 +74,7 @@ Much of a large formalisation is routine: small true facts that somebody has to 
 
 You have used tactics that finish a goal on their own since Level 0. They work in two ways.
 
-**Deciding.** `decide` works a claim out and learns whether it is true. It needs a claim that can be worked out, such as "97 is prime". `ring` is close to this: it writes both sides of an equation in one standard form and compares them. It uses the laws of arithmetic and none of your hypotheses.
+**Deciding.** `decide` works a claim out and learns whether it is true. It needs a claim small enough to be worked out, such as "97 is prime". `ring` is close to this: it writes both sides of an equation in one standard form and compares them. It uses the laws of arithmetic and none of your hypotheses.
 
 **Searching.** `exact?`, `apply?` and `aesop` look for a proof. If they find one, the goal is proved. If they do not, you have learned only that they did not find one.
 
@@ -84,7 +84,7 @@ Many tactics are in between. `omega` follows a fixed method for arithmetic with 
 
 ## Searching the library: apply?
 
-`apply?` tries the library's theorems one after another, looking for those whose conclusion fits your goal. If your facts supply everything such a theorem needs, it prints the finished line. If not, it prints lines that leave you something to prove.
+You met `apply?` in *How Mathlib is built*. It tries the library's theorems one after another, looking for those whose conclusion fits your goal. If your facts supply everything such a theorem needs, it prints the finished line. If not, it prints lines that leave you something to prove.
 
 Type `apply?` here. Then put the line it finds in its place, so that the proof says what it rests on and does not search again each time it is checked.
 
@@ -125,7 +125,7 @@ state: |
 caption: The half about C is done. The half about B is left, though it is true.
 ```
 
-What is left is true, and easy for you. It did not take the step you would take first: let x be a member of A ∩ C. Take that step with `intro x hx`{say: intro x h x}, and then call `aesop`.
+"Exhaustive" means that `aesop` ran out of its own rules, not that there is no proof. What is left is true, and easy for you. It did not take the step you would take first: let x be a member of A ∩ C. Take that step with `intro x hx`{say: intro x h x}, and then call `aesop`.
 
 ```exercise
 id: one-step-first
@@ -137,7 +137,7 @@ This is how automation is mostly used: you make the move that needs thought, and
 
 Suppose each value of f is less than the next. Then f(n) is at least n: f(0) is at least 0, and each step up adds at least 1. Try `aesop` on it first, or `exact?`. Neither finds a proof.
 
-What is missing is one decision, to use induction on n. After that, each case is arithmetic for `omega`. In the second case, first give `omega` the fact it needs, `have hk := h k`{say: have h k, colon equals, h of k}.
+What is missing is one decision, to use induction on n. After that, each case is arithmetic for `omega`. In the second case, where the number is called k, first give `omega` the fact it needs, `have hk := h k`{say: have h k, colon equals, h of k}.
 
 ```exercise
 id: needs-an-idea
@@ -159,9 +159,11 @@ Here are four proposals for one goal. Only one is a proof. Decide which before y
 id: be-the-checker
 ```
 
-This app works the same way. The Tutor is an AI, and its last hint for a proof is the exact next line. Before you see that line, the app gives it to Lean. If Lean refuses it, the Tutor gets one more try, and a line that Lean refuses is never shown to you as the hint.
+`omega` failed there on a true statement. It uses "a divides b" only when a is a particular number, such as 3.
 
-That is why a found proof can be trusted. Lean checks a proof the same way whoever wrote it: you, `aesop` or an AI. You need not trust the finder, only the checker.
+This app works the same way. The Tutor is an AI, and its last hint for a proof is the exact next line. Before you see that line, the app gives it to Lean. If Lean refuses it, the Tutor gets one more try, and a line that Lean refuses is never shown to you as the hint. That makes the hint a step Lean allows. The proof is proved only when it is finished.
+
+That is why a found proof can be trusted. Lean checks a proof the same way whoever wrote it: you, `aesop` or an AI. You need not trust the finder, only the checker. What trusting the checker involves is the subject of *What a formal proof establishes*, the next lesson.
 
 ## What does not change
 
