@@ -247,7 +247,7 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
             <Refusal key={i} plain={`Line ${(d.line as number) + 1}: ${explain(d.message, around(exercise.statement, goals)) ?? d.message.split("\n")[0]}`} raw={d.message} />
           ))}
           {verdict && !verdict.solved && errors.length === 0 && reply.forbidden.length === 0 && !reply.refusal && (
-            <Notice tone="warn">{empty ? "Nothing to check yet." : found?.partial ? "Not finished: the search left the goal unproved." : leftOver ? `Not finished. ${leftOver}` : "Not finished: every line is fine, but there is still something left to show. The panel says what."}</Notice>
+            <Notice tone="warn">{empty ? "Nothing to check yet." : leftOver ? `Not finished. ${leftOver}` : proposed.some((p) => p.partial) ? "Not finished: the search left the goal unproved." : "Not finished: every line is fine, but there is still something left to show. The panel says what."}</Notice>
           )}
         </div>
       )}
