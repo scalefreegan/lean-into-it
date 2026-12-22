@@ -1744,12 +1744,24 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   check the statement is quoted from their own pages, read on 2026-12-22.
   9 exercises.
 
+- "Automation and AI provers" (`lii-0lv.4.5`, `lean-8-automation`):
+  deciding against searching (`omega`, by its own documentation "not yet a
+  full decision procedure", is said to be in between), `apply?` over the
+  library, `aesop` by rules, and an AI prover as something that proposes
+  while Lean checks, with the Tutor's checked last hint as the example. No
+  AI system or result is named. The learner proves an equation of sets with
+  `aesop`, sees it stop on a true inclusion (`proof-state` before and
+  after) that one `intro` puts within its reach, and proves by induction a
+  goal no search finds. A `flaw` on what a tactic's failure shows, and a
+  `fill` with four proposed proofs, one an invented theorem name, of which
+  Lean accepts one. 6 exercises.
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-9 beads in 2 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+8 beads in 2 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1768,6 +1780,5 @@ planned in `content/curriculum.yaml`; the levels open in order.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.4.5` | Automation and AI provers (`lean-8-automation`) | 2 |  |
 | `lii-0lv.4.6` | What a formal proof establishes (`logic-8-trust`) | 2 |  |
 | `lii-0lv.4.7` | Level 8 moves (apply?, aesop), and the level opened | 2 | the lessons above |
