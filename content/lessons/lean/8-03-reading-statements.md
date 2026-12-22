@@ -68,7 +68,7 @@ exercises:
     title: A headline and a definition
     says: "Suppose a headline says that Goldbach's conjecture is proved: every even number above 2 is a sum of two primes. The Lean theorem says that every even number above 2 is p + q, where OnlyDivisors p and OnlyDivisors q hold, and OnlyDivisors p means that every d dividing p is 1 or p. One step of this defence of the headline is wrong."
     steps:
-      - "Lean accepted the proof, with no sorry in it, so the theorem holds as it is written."
+      - "Lean accepted the proof, with no sorry in it and no axioms but its three standard ones, so the theorem holds as it is written."
       - "The theorem does not use Mathlib's definition of prime, so what it says depends on what OnlyDivisors means."
       - "Every d that divides a prime p is 1 or p, and this is true of no other number, so OnlyDivisors means prime."
       - "If OnlyDivisors did mean prime, the theorem would say what the headline says."
@@ -89,7 +89,7 @@ exercises:
   - id: twin-proof
     title: Prove twin_primes
     mode: typed
-    says: For every n there are a prime p bigger than n and a prime q that is at most p + 2.
+    says: The statement you have just read, whatever its name promises.
     statement: "(n : ℕ) : ∃ p q : ℕ, n < p ∧ p.Prime ∧ q.Prime ∧ q ≤ p + 2"
     solution: |
       obtain ⟨p, hle, hp⟩ := Nat.exists_infinite_primes (n + 1)
@@ -121,11 +121,17 @@ A definition is only a name for what it stands for. So the short statement and t
 id: what-it-unfolds-to
 ```
 
-The hypotheses matter as much as the equation. Leave out "not zero", and a = 0, b = 1, c = 1 makes the claim false, whatever n is.
+The hypotheses matter as much as the equation. Leave out "not zero", and a = 0, b = 1, c = 1 makes the claim false for every n from 3 up.
 
 ## What a hypothesis is for
 
-In a good statement every hypothesis does some work. Here is a small one, with a proof whose sentences say where each is used.
+In a good statement every hypothesis does some work. Here is a small one with three. Factor first: get (x − y)(x + y) = 0 with `have` and `linarith`. Then `mul_eq_zero.mp`{say: mul eq zero, dot m p} says that one of the factors is 0, `rcases` splits the two cases, and `linarith` closes each.
+
+```exercise
+id: every-hypothesis
+```
+
+Now read the proof in words. Each sentence says which hypothesis it uses.
 
 ```widget
 type: informal-formal
@@ -135,14 +141,10 @@ steps:
   - "2: A product is 0 only when one of its factors is."
   - "3: If x − y = 0, then x = y."
   - "4: If x + y = 0, then both are 0, because neither is negative. This is what hx and hy are for."
-caption: Without hx and hy the claim is false. Take x = 1 and y = −1.
+caption: Both are needed. Without hy, x = 1 and y = −1 breaks the claim. Without hx, x = −1 and y = 1 does.
 ```
 
-```exercise
-id: every-hypothesis
-```
-
-If you cannot say what a hypothesis is for, look harder at it. It may be harmless, or it may be why the theorem is easy. The rest of this lesson is five ways for a statement to say less than its title. Lean accepts them all.
+If you cannot say what a hypothesis is for, look harder at it. It may be harmless, or it may be why the theorem is easy. The rest of this lesson is five ways for a statement to say something other than its title. Lean will not warn you about any of them.
 
 ## One: hypotheses that never hold
 
@@ -158,7 +160,7 @@ Fermat's Last Theorem is no nearer. To test a set of hypotheses, look for one ex
 
 ## Two: arithmetic that is not what it looks
 
-*Which numbers?*, in Level 3, showed that on ℕ subtraction stops at 0 and division rounds down. In every kind of number, `x / 0`{say: x over 0} is 0. And in Mathlib `deriv f a`{say: deriv f a} is 0 where f has no derivative. Each is a choice Lean's authors had to make, and each can change what a statement says. So check the type of every number near a minus sign or a division.
+*Which numbers?*, in Level 3, showed that on ℕ subtraction stops at 0 and division rounds down. On ℕ, ℤ, ℚ and ℝ, `x / 0`{say: x over 0} is 0. And in Mathlib `deriv f a`{say: deriv f a} is 0 where f has no derivative. Each is a choice made by the authors of Lean or of Mathlib, and each can change what a statement says. So check the type of every number near a minus sign or a division.
 
 ```exercise
 id: twice-the-average
@@ -202,7 +204,7 @@ id: goldbach-headline
 
 ## Five: a conclusion weaker than its name
 
-Whether there are infinitely many **twin primes**, primes two apart such as 11 and 13, is a famous question. Read this statement, and take no notice of what it is called.
+Whether there are infinitely many **twin primes**, primes two apart such as 11 and 13, is a famous unsolved question. Read this statement, and take no notice of what it is called.
 
 ```exercise
 id: twin-title
