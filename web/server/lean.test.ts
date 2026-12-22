@@ -14,7 +14,7 @@ import { goalsText, sameGoals, unsolvedGoals, type Goal } from "../shared/goals.
 import { LAB_FIRST_LINE, labSource, TACTIC_EXAMPLES } from "../shared/lab.ts";
 import { EXERCISES } from "../shared/registry.ts";
 import { misfit, moveLine, obtainLine, obtainMisfit, readLine } from "../shared/moves.ts";
-import { assemble, axiomsOf, bracketOf, commandInBody, commandsOf, commandsSource, judge, leftBrackets, replayOf, toBody } from "../shared/proof.ts";
+import { assemble, axiomsOf, bracketOf, commandInBody, commandsOf, commandsSource, judge, leftBrackets, replayOf, standInsFor, toBody } from "../shared/proof.ts";
 import { buildMap, type ProofMap } from "../shared/proofmap.ts";
 import { checkExercise, gapPlaces, handleCheck, handleGallery, handleLean, handlePlayground, leanError } from "./check.ts";
 import { checkSolution, checkWithLean } from "./contentcheck.ts";
@@ -486,6 +486,19 @@ test("a forbidden tactic is refused even where Lean accepts the proof", { skip }
   // The guard is what refused it: the same proof passes with the ban lifted.
   const lifted = await checkExercise(leanServer(), { ...typed, forbid: [] }, "tauto");
   assert.equal(lifted.solved, true);
+});
+
+test("each stand-in for omega and grind really does its work, and is refused where that one is", { skip }, async () => {
+  const base = { ...exercise("typed"), statement: "(a b : ℕ) (h : 2 * a + 1 = 2 * b) : False" };
+  for (const word of ["omega", "grind"]) {
+    assert.ok(standInsFor(word).length > 0);
+    for (const t of standInsFor(word)) {
+      const lifted = await checkExercise(leanServer(), { ...base, forbid: [] }, t);
+      assert.equal(lifted.solved, true, `${t}: ${lifted.error?.message}`);
+      const banned = await checkExercise(leanServer(), { ...base, forbid: [word] }, t);
+      assert.deepEqual([banned.solved, banned.forbidden], [false, [t]]);
+    }
+  }
 });
 
 test("a lemma is refused by what the proof really uses: through a rewrite, against theorems and a forbid list", { skip }, async () => {

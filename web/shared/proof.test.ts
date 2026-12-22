@@ -152,6 +152,22 @@ test("a forbidden name forbids its family: the name followed by _… or by prime
   assert.equal(judge([], "simp_intro", ["simp"]).solved, false);
 });
 
+test("forbidding omega or grind forbids the tactics that do its work under another name", () => {
+  for (const t of ["lia", "cutsat", "fin_omega", "valid", "decreasing_tactic", "decreasing_trivial_pre_omega", "get_elem_tactic_extensible"]) {
+    assert.deepEqual(forbiddenIn(`intro h\n  ${t}`, ["omega"]), [t]);
+    assert.deepEqual(forbiddenIn(t, ["simp"]), [], `${t} is left alone where omega is`);
+  }
+  for (const t of ["membership", "closedness", "compactness?"]) {
+    assert.deepEqual(forbiddenIn(t, ["grind"]), [t]);
+    assert.deepEqual(forbiddenIn(t, ["omega"]), []);
+  }
+  assert.deepEqual(forbiddenIn("lia", ["omega", "lia"]), ["lia"], "a list that names it as well says it once");
+  assert.deepEqual(forbiddenIn("lia\ncutsat", ["omega", "+lia"]), ["cutsat"], "+ lets one through");
+  assert.deepEqual(forbiddenIn("omega", ["lia"]), [], "it does not run the other way");
+  assert.deepEqual(forbiddenIn("exact hlia", ["omega"]), []);
+  assert.equal(judge([], "lia", ["omega"]).solved, false);
+});
+
 test("try? is switched off wherever anything is: it would run the forbidden things itself", () => {
   assert.deepEqual(forbiddenIn("try?", ["simp"]), ["try?"]);
   assert.deepEqual(forbiddenIn("intro h\n  try?", ["two_mul_le_add_sq"]), ["try?"]);

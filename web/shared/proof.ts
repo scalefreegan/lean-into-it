@@ -720,6 +720,28 @@ const UNSOLVED = /^unsolved goals/;
 const SEARCHES_EVERYTHING = "try?";
 
 /**
+ * Tactics that do a forbidden one's work under a name its family does not
+ * cover. `lia` (once `cutsat`) decides the same arithmetic as `omega`; the
+ * others listed there run `omega` itself: `fin_omega` after a rewrite
+ * (`bv_omega` too, but escapesIn refuses every `bv_…`), Mathlib's `valid`,
+ * and the ones Lean keeps for termination and array bounds, which any proof
+ * may call. `membership`, `closedness` and `compactness` are `grind` given
+ * one extra set of facts. Each brings its own family too
+ * (`get_elem_tactic_extensible`). `grind` does what `omega` does and far
+ * more, so a list that forbids `omega` names it itself. Read off the pinned
+ * Lean and Mathlib; `lean.test.ts` checks each there.
+ */
+const STAND_INS: Record<string, string[]> = {
+  omega: ["lia", "cutsat", "fin_omega", "valid", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"],
+  grind: ["membership", "closedness", "compactness"],
+};
+
+/** The tactics switched off along with `word`, which a forbid list need not name. */
+export function standInsFor(word: string): string[] {
+  return Object.hasOwn(STAND_INS, word) ? STAND_INS[word] : [];
+}
+
+/**
  * The forbidden names a body uses, comments removed, each as it is written
  * there. A forbidden name also forbids its family: the names that are it
  * followed by digits, by `_…` or by primes. Forbidding `simp` forbids
@@ -728,6 +750,7 @@ const SEARCHES_EVERYTHING = "try?";
  * `inf_compl_eq_bot'`. Tactics and lemmas come in such families (a variant,
  * the iff form, the primed form), and a list that had to name every member
  * was never finished. A name ending in `?` or `!` stands for itself only.
+ * Forbidding `omega` or `grind` also forbids its stand-ins (`standInsFor`).
  *
  * An entry starting with `+` is not forbidden but let through: a member of a
  * forbidden family that the exercise means to allow (`+abs_sub_le_iff` beside
@@ -745,7 +768,7 @@ export function forbiddenIn(body: string, forbidden: string[]): string[] {
   // `_root_.Not.imp` is `Not.imp` named from the top: the prefix is not part of the name.
   const code = withoutNotes(bodyLines(body).join("\n")).replace(/_root_\./g, "       ");
   const found = new Set<string>();
-  for (const word of named.includes(SEARCHES_EVERYTHING) ? named : [...named, SEARCHES_EVERYTHING]) {
+  for (const word of new Set([...named, ...named.flatMap(standInsFor), SEARCHES_EVERYTHING])) {
     for (const m of code.matchAll(forbidPattern(word))) {
       if (!allowed.has(m[1])) found.add(m[1] + (m[2] ?? ""));
     }

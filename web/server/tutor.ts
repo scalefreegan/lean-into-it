@@ -53,6 +53,7 @@ import { isOutline, startOfDay } from "../shared/progress.ts";
 import type { Content, Exercise, Lesson } from "../shared/content.ts";
 import { readLine } from "../shared/moves.ts";
 import { sameGoals } from "../shared/goals.ts";
+import { standInsFor } from "../shared/proof.ts";
 import { leanBlocks, withoutLabels } from "../shared/partner.ts";
 import type { PartnerRequest, TutorContext, TutorHistoryReply, TutorLadderReply, TutorMessage, TutorReply, TutorRequest } from "../shared/wire.ts";
 import { localHost, loopbackHost } from "./origin.ts";
@@ -158,7 +159,8 @@ export function contextNote(ctx: TutorContext, where: Where): string {
     if (where.offered) lines.push(`Moves on offer: ${where.offered.join(", ")}.`);
     const forbid = exercise.forbid.filter((w) => !w.startsWith("+"));
     const allow = exercise.forbid.filter((w) => w.startsWith("+")).map((w) => w.slice(1));
-    if (forbid.length) lines.push(`Not allowed in the answer: ${forbid.join(", ")}, and any name that is one of these followed by digits, _… or primes (so simp rules out simp_all too)${allow.length ? `, except ${allow.join(", ")}` : ""}.`);
+    const off = [...new Set([...forbid, ...forbid.flatMap(standInsFor)])].filter((w) => !allow.includes(w));
+    if (off.length) lines.push(`Not allowed in the answer: ${off.join(", ")}, and any name that is one of these followed by digits, _… or primes (so simp rules out simp_all too)${allow.length ? `, except ${allow.join(", ")}` : ""}.`);
     if (exercise.theorems.length) lines.push(`The proof may use no library theorem except ${exercise.theorems.join(", ")} and basic logic (And.left, Iff.mp and the like); Lean checks what the finished proof refers to, so a hint must not lean on any other lemma.`);
     lines.push(ctx.body?.trim() ? `${exercise.kind === "fill" ? "Their fill so far" : reading ? "Their answer so far" : "Their proof so far"}:\n${fence(ctx.body)}` : "They have written nothing yet.");
     if (ctx.goals?.trim()) lines.push(`Lean's goals now:\n${fence(ctx.goals)}`);

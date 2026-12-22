@@ -1788,6 +1788,14 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   only; attempts not recorded). Placement asks Level 8 five questions, each
   with a one-line answer.
 
+- Switching `omega` off now switches off what does its work under another
+  name (`lii-5wv`): `lia`, `cutsat`, `fin_omega`, `valid`, and
+  helpers Lean keeps for termination and array bounds. Switching `grind`
+  off takes `membership`, `closedness` and `compactness` with it. The rule
+  is in `forbiddenIn`, so the 27 exercises that forbid `omega`, and any
+  written later, need not list them; the Tutor is told of them too. Two
+  rarer ways round are left (`lii-by2`).
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
@@ -1804,7 +1812,7 @@ written.
 | `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
 | `lii-ta5` | "Which numbers?": "in every kind of number" is too strong for x / 0 | 3 | |
-| `lii-5wv` | `lia` and `cutsat` get past exercises that switch `omega` off | 3 | |
+| `lii-by2` | Two more ways round a forbid list: `decreasing_with` runs `simp`, index notation runs `omega` | 3 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
 | `lii-52b` | Level 1: no exercise tests `proofs-as-terms` | 3 | |
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
