@@ -1756,12 +1756,26 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `fill` with four proposed proofs, one an invented theorem name, of which
   Lean accepts one. 6 exercises.
 
+- "What a formal proof establishes" (`lii-0lv.4.6`, `logic-8-trust`), the
+  last lesson in the course's order, so every planned lesson is written.
+  The kernel; the three standard axioms in plain words, with
+  `#print axioms`; what this app asks of a proof beyond that (`judge` in
+  `web/shared/proof.ts`, and the replay); and where a mistake can still
+  hide: an added axiom, a definition, the statement, the compiler
+  (`native_decide`), the kernel itself. The learner uses `propext`, proves
+  2 + 2 = 5 from one false fact (a hypothesis; the `axiom` spelling is
+  shown in a `text` fence), proves every set "bounded" by a definition with
+  its quantifiers the wrong way round, and sees the app refuse
+  `native_decide`. A `flaw` on four axiom reports and a `read` of a theorem
+  whose hypothesis is Goldbach's conjecture. Sources read on 2026-12-22.
+  6 exercises.
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-9 beads in 2 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+8 beads in 2 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1775,11 +1789,10 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-ta5` | "Which numbers?": "in every kind of number" is too strong for x / 0 | 3 | |
 | `lii-5wv` | `lia` and `cutsat` get past exercises that switch `omega` off | 3 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
-| `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements` and `lean-8-automation`) | 3 | |
+| `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |
 
 ### Level 8: How large formalisations are built (epic `lii-0lv.4`)
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.4.6` | What a formal proof establishes (`logic-8-trust`) | 2 |  |
 | `lii-0lv.4.7` | Level 8 moves (apply?, aesop), and the level opened | 2 | the lessons above |
