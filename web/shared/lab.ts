@@ -31,6 +31,8 @@ export const TYPED_ONLY: Record<string, string> = {
   split: "Take apart an if (or a match) in the goal: one goal for each branch, with that branch's condition, or its negation, as a fact.",
   split_ifs: "Take apart every if in the goal at once, one goal for each way the conditions can go, each condition or its negation named as a fact (with h, …).",
   simp_all: "Simplify every fact and the goal together, each with the others, until nothing changes; the goal is closed if that leaves it true.",
+  "apply?": "Ask Lean which library facts have a conclusion that fits the goal: a finished line if one finishes it, or else lines that leave you something to prove.",
+  aesop: "Search for a proof by rules: take apart “and”, “or” and “there is”, use the facts, simplify, and go back when a choice leads nowhere.",
 };
 
 /** One line on what a move does, in plain words; empty when nothing is written for it. */
@@ -222,6 +224,14 @@ export const TACTIC_EXAMPLES: Record<string, TacticExample> = {
   simp_all: {
     lean: "example (a b : ℕ) (h1 : a = 2) (h2 : b = a + 1) : b = 3 := by\n  simp_all",
     watch: "h1 rewrites h2 into b = 3, and that rewrites the goal into 3 = 3. Change simp_all to simp: it uses no facts of yours, and makes no progress.",
+  },
+  "apply?": {
+    lean: "example (a b : ℕ) (h : a ≤ b) : a < b + 1 := by\n  apply?",
+    watch: "Under Messages Lean prints a finished line, starting with exact. Put it in place of apply?, and the proof says what it rests on. Where no one fact finishes the goal, exact? fails, and apply? prints lines with a ?_ for each part still to prove.",
+  },
+  aesop: {
+    lean: "example (P Q R : Prop) (h : P ∧ (Q ∨ R)) : (P ∧ Q) ∨ (P ∧ R) := by\n  aesop",
+    watch: "It takes h apart, looks at the case Q and the case R, and chooses the side of the goal in each. Change the goal to P ∧ Q, which does not follow: aesop stops, and the goal left shows the case it could not do, where only P and R are known.",
   },
 };
 

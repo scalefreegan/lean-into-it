@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { Exercise } from "../../shared/content.ts";
-import { around, explain, suggestion, whatIsLeft } from "../../shared/explain.ts";
+import { around, explain, leavesGoals, suggestion, whatIsLeft } from "../../shared/explain.ts";
 import { stillOpenGoals, type Goal } from "../../shared/goals.ts";
 import { insertLine } from "../../shared/ladder.ts";
 import { MOVES, moveLine, type Move } from "../../shared/moves.ts";
@@ -130,8 +130,13 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
   // open ("unsolved goals"). Beside the real error it would read "every line
   // is fine so far", so it is shown only when nothing else is wrong.
   const errors = (reply?.diagnostics ?? []).filter((d) => d.severity === "error" && d.line !== null && !(reply?.error && /^unsolved goals/.test(d.message)));
-  // What `exact?` found, where the exercise allows searching.
-  const found = live.checking || exercise.forbid.includes("exact?") ? [] : (reply?.diagnostics ?? []).flatMap((d) => (d.severity === "info" ? [suggestion(d.message)] : [])).filter((x): x is string => x !== null);
+  // What `exact?` or `apply?` found, where the exercise allows searching: a line that
+  // finishes the goal if there is one, or else the first that leaves goals to prove.
+  const proposed = live.checking || exercise.forbid.includes("exact?") ? [] : (reply?.diagnostics ?? []).flatMap((d) => {
+    const line = d.severity === "info" ? suggestion(d.message) : null;
+    return line === null ? [] : [{ line, partial: leavesGoals(d.message) }];
+  });
+  const found = proposed.find((p) => !p.partial) ?? proposed[0];
   const verdict = submitted && submitted.body === answer ? submitted.reply : null;
   const goals = reply ? (reply.cursorGoals ?? reply.goals) : null;
   // No goal at this point, yet the proof is unfinished: a case left open
@@ -216,11 +221,17 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
         </div>
       </div>
 
-      {found.length > 0 && (
+      {found && (
         <div className="border-t border-line px-4 py-3 sm:px-5" data-suggestion>
-          <Notice tone="good">
-            Lean searched its library and suggests: <code className="font-mono">{found[0]}</code>. In finished work that line goes in place of the search.
-          </Notice>
+          {found.partial ? (
+            <Notice tone="warn">
+              The search found no line that finishes this goal. The first line it suggests is <code className="font-mono">{found.line}</code>, which leaves something to prove at each <code className="font-mono">?_</code>, and may lead nowhere.
+            </Notice>
+          ) : (
+            <Notice tone="good">
+              Lean searched its library and suggests: <code className="font-mono">{found.line}</code>. In finished work that line goes in place of the search.
+            </Notice>
+          )}
         </div>
       )}
 

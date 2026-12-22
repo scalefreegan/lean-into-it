@@ -1401,6 +1401,9 @@ test("every move's example in the Lab is real: Lean accepts it, and shows the op
   // exact? answers with the fact it found, which is the point of its example.
   const found = await call<PlaygroundReply>(handlePlayground, { source: labSource(TACTIC_EXAMPLES["exact?"].lean) });
   assert.ok(found.reply.diagnostics.some((d) => d.severity === "info" && /Nat\.add_comm/.test(d.message)));
+  // So does apply?, with a line that finishes the goal.
+  const applied = await call<PlaygroundReply>(handlePlayground, { source: labSource(TACTIC_EXAMPLES["apply?"].lean) });
+  assert.ok(applied.reply.diagnostics.some((d) => d.severity === "info" && /exact Order\.lt_add_one_iff/.test(d.message)));
 });
 
 test("a refused body is never handed to Lean", async () => {

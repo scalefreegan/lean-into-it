@@ -63,8 +63,8 @@ containing a colon needs quotes, as above: without them YAML reads it as
 something else and the topic is dropped, with no message.
 
 A level's plan says what is still to write, for the Tutor and the author;
-the outlined level (8) has one, and Levels 4 to 7 keep the plans they were
-written from. A `concept` needs an id, used once
+an outlined level has one (none is outlined now), and Levels 4 to 8 keep the
+plans they were written from. A `concept` needs an id, used once
 in the file, and a title; its `needs` are the concepts it builds on, each
 declared in some level's `concepts` (at that level or an earlier one) or
 listed by a lesson, and never round in a circle. A concept declared for a
@@ -91,7 +91,7 @@ lessons not yet written. A level marked `status: outline` never opens,
 lessons or not. Before that line goes, each of the level's moves needs a
 sentence and a Lab example in `web/shared/lab.ts` (the loader refuses a
 written level without them). docs/PRD.md's Curriculum section says each
-outlined level in prose, and a test keeps its titles and moves the same as
+level in prose, and a test keeps its titles and moves the same as
 this file's.
 
 A level's `ladder` is the rung its proofs default to, from clicking to

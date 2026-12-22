@@ -288,6 +288,9 @@ test("gaps: untested concepts, moves no exercise uses, empty levels, topics and 
     // Level 1 planned `good`, and it is written.
     planned: [{ level: 2, id: "logic-2-later", title: "Later on" }],
   });
+  // A search gives way to the line it finds: no solution holds one, and that is no gap.
+  const searching = { ...content, levels: content.levels.map((l) => (l.id === 1 ? { ...l, moves: [...l.moves, "exact?"] } : l)) };
+  assert.deepEqual(coverage(searching).unexercised, [{ level: 1, moves: ["omega"] }]);
 });
 
 // One Lean for the tests below: each server pays for its own Mathlib. It has

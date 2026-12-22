@@ -310,7 +310,6 @@ levels:
   - id: 8
     title: How large formalisations are built
     ladder: 4
-    status: outline
     summary: How a long research proof becomes thousands of small checked steps.
     moves: [apply?, aesop]
     concepts:

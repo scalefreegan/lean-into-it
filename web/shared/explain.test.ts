@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { suggestion, NOT_SPLITTABLE, UNCHANGED, around, explain, LEFT_FALSE, leftFalse, chainNotStrict, whatIsLeft } from "./explain.ts";
+import { leavesGoals, suggestion, NOT_SPLITTABLE, UNCHANGED, around, explain, LEFT_FALSE, leftFalse, chainNotStrict, whatIsLeft } from "./explain.ts";
 
 // The messages are Lean 4.36's own, copied from a real run.
 
@@ -99,6 +99,8 @@ test("the Level 2 moves' refusals, from Lean's own messages", () => {
   assert.match(explain("Tactic `unfold` failed to unfold `collatz` in\n  collatz 1 = 0") ?? "", /^collatz is there, but unfold could not open it/);
   assert.match(explain("Tactic `split` failed: Could not split an `if` or `match` expression in the goal\n\nHint: Use `set_option trace.split.failure true` to display additional diagnostic information\n\n⊢ ∀ (n : ℕ), (if n = 0 then 1 else n) > 0") ?? "", /under a ∀ cannot be split until its variable is introduced/);
   assert.match(explain("Tactic `split` failed: Could not split an `if` or `match` expression in the type `n + 0 = 1` of `h`\n\nHint: Use `set_option trace.split.failure true` to display additional diagnostic information\n\nn : ℕ\nh : n + 0 = 1\n⊢ True") ?? "", /^split at h takes apart an if or a match in h/);
+  // Level 8's: aesop with no rule that fits (Lean v4.36.0).
+  assert.match(explain("Tactic `aesop` failed, made no progress\nInitial goal:\n  a b : ℕ\n  h : a < b\n  ⊢ a * a < b * b") ?? "", /^aesop found nothing to do.*does not show the goal is false/s);
   assert.match(explain("Tactic `rfl` failed: The left-hand side\n  0 + a\nis not definitionally equal to the right-hand side\n  a\n\na : ℕ\n⊢ 0 + a = a") ?? "", /“0 \+ a” and “a”/);
 });
 
@@ -106,6 +108,14 @@ test("the line exact? proposes is read out of Lean's note", () => {
   assert.equal(suggestion("Try this:\n  [apply] exact Nat.le_trans h1 h2"), "exact Nat.le_trans h1 h2");
   assert.equal(suggestion("Try this: exact h"), "exact h");
   assert.equal(suggestion("unsolved goals"), null);
+});
+
+test("a line apply? proposes that leaves goals is told from one that finishes", () => {
+  // Lean 4.36 + Mathlib, `example (a b : ℕ) : a < b + 1 := by apply?`.
+  const partial = "Try this:\n  [apply] refine Nat.lt_add_right 1 ?_\n  -- Remaining subgoals:\n  -- ⊢ a < b";
+  assert.equal(suggestion(partial), "refine Nat.lt_add_right 1 ?_");
+  assert.equal(leavesGoals(partial), true);
+  assert.equal(leavesGoals("Try this:\n  [apply] exact Order.lt_add_one_iff.mpr h"), false);
 });
 
 test("a rewrite pattern with a gap in it, and omega with nothing to go on", () => {
