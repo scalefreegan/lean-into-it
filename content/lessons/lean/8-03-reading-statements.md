@@ -131,7 +131,7 @@ In a good statement every hypothesis does some work. Here is a small one with th
 id: every-hypothesis
 ```
 
-Now read the proof in words. Each sentence says which hypothesis it uses.
+Now read the proof in words, and look for where each hypothesis is used.
 
 ```widget
 type: informal-formal
