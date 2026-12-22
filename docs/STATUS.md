@@ -1717,12 +1717,25 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   refused `omega`, a `sorry`, and the shortcuts tried), at 1280 px
   and 390 px with no page overflow and no console errors.
 
+- "How Mathlib is built" (`lii-0lv.4.2`, `lean-8-mathlib`), the first
+  lesson of Level 8 in order (the level is still an outline). Names
+  (conclusion, then "of" and the hypotheses in order), generality (reading
+  the brackets of `le_antisymm`, then using it on sets), where files live,
+  the searches (`exact?`, `apply?`, `rw?`, `#check`; the documentation,
+  Loogle and LeanSearch outside), and how a lemma gets in. 7 exercises: a
+  `match` of five names to statements, two proofs held by `theorems` to
+  the one lemma to find, two to look up with a search, a `read` of
+  `le_antisymm`, a `flaw` on proposing a lemma. Every outside address was
+  opened, and the naming, contributing and review guides read, on
+  2026-12-22; addresses are written out in the prose, not links
+  (`lii-g7l`).
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-9 beads in 2 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
+8 beads in 2 areas, mostly under the epic `lii-0lv` (Levels 5 to 8 written), filed
 2026-12-06. "Needs" lists beads that must land first. Each level's lessons are
 planned in `content/curriculum.yaml`; the levels open in order.
 
@@ -1733,13 +1746,12 @@ planned in `content/curriculum.yaml`; the levels open in order.
 | `lii-198` | push_neg is deprecated: the Famous Proof still uses it, and lessons forbid it but not push | 3 | |
 | `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
-| `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means` and `lean-8-blueprints`) | 3 | |
+| `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib` and `lean-8-blueprints`) | 3 | |
 
 ### Level 8: How large formalisations are built (epic `lii-0lv.4`)
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.4.2` | How Mathlib is built (`lean-8-mathlib`) | 2 |  |
 | `lii-0lv.4.4` | Reading a statement you cannot yet prove (`lean-8-reading-statements`) | 2 |  |
 | `lii-0lv.4.5` | Automation and AI provers (`lean-8-automation`) | 2 |  |
 | `lii-0lv.4.6` | What a formal proof establishes (`logic-8-trust`) | 2 |  |
