@@ -195,22 +195,47 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
   // Something was assumed, so the statement is not proved, wherever that line is drawn.
   if (steps.some((s) => s.unproved)) for (const n of nodes) if (n.kind === "goal") blocked.add(n.id);
 
-  /** The moves drawn, the goals each works on, and how far in it starts (past a bullet). */
-  const drawn: { move: MapNode; on: MapNode[]; indent: number }[] = [];
+  /** Every line so far: how far in it starts (past a bullet), and, once drawn,
+   *  its move and the goals that works on. A line that draws nothing is here
+   *  too: `| succ k ih =>` ends the case before it. */
+  const lines: { indent: number; text: string; drawn: { move: MapNode; on: MapNode[] } | null }[] = [];
   const indentOf = (text: string) => /^\s*(?:[·•.]\s+)?/.exec(text)![0].length;
+  /** The moves drawn whose step a line is written inside of, innermost first:
+   *  going up, each line set in less than those below it. A line that goes on
+   *  with the step before it may start no further in than that step does
+   *  (`exact id <|` then `sorry`). It is known by Lean having no goal there, or
+   *  only the goal that comes after the step, or by how the line before it ends. */
+  const around = (step: StepGoals): { move: MapNode; on: MapNode[] }[] => {
+    let indent = indentOf(step.text);
+    let above = lines.length;
+    const found: { move: MapNode; on: MapNode[] }[] = [];
+    const goesOn =
+      !step.before.length ||
+      (step.after.some((g) => g.id === step.before[0].id) && step.after.every((g) => step.before.some((b) => b.id === g.id))) ||
+      /(?::=|<\||[([{⟨,])\s*$/.test((lines.at(-1)?.text ?? "").replace(/--.*$/, ""));
+    if (goesOn) {
+      const near = lines.findLastIndex((l) => l.drawn && l.indent <= indent);
+      above = near >= 0 ? near : lines.findLastIndex((l) => l.drawn);
+      if (above < 0) return found;
+      found.push(lines[above].drawn!);
+      indent = lines[above].indent;
+    }
+    for (const l of lines.slice(0, above).reverse()) {
+      if (l.indent >= indent) continue;
+      indent = l.indent;
+      if (l.drawn) found.push(l.drawn);
+    }
+    return found;
+  };
   for (const step of steps) {
     // The steps this line is inside of (`exact ⟨hP,` then `sorry⟩`, `have h : P :=`
-    // then `sorry`) assumed it too. Lean shows such a line with no goal, a goal
-    // of its own, or the one that comes after, so they are told by the indentation.
-    if (step.unproved) {
-      let indent = indentOf(step.text);
-      for (const d of [...drawn].reverse()) {
-        if (d.indent >= indent) continue;
-        indent = d.indent;
-        delete d.move.state;
-        for (const n of d.on) blocked.add(n.id);
-      }
+    // then `sorry`) assumed it too.
+    if (step.unproved) for (const d of around(step)) {
+      delete d.move.state;
+      for (const n of d.on) blocked.add(n.id);
     }
+    const line: (typeof lines)[number] = { indent: indentOf(step.text), text: step.text, drawn: null };
+    lines.push(line);
     const acted = step.before[0];
     if (!acted?.id) continue;
     let from = goalNode.get(acted.id);
@@ -247,7 +272,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
       continue;
     }
     const move = putMove(step, on.length ? on : [from], acted, !made.length && !step.unproved);
-    drawn.push({ move, on: on.length ? on : [from], indent: indentOf(step.text) });
+    line.drawn = { move, on: on.length ? on : [from] };
     if (step.unproved) for (const n of on.length ? on : [from]) blocked.add(n.id);
     if (opens) heads.push({ step, from, acted, move, inline });
     // New: what Lean marks new, and a fact whose type the line changed

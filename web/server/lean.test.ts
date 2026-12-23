@@ -451,6 +451,10 @@ test("the proof map from Lean's goals around each line: apply then exact, and a 
   assert.deepEqual(states(await mapOf(pq, "exact ⟨hP,\n  sorry⟩")), ["⊢ P ∧ Q worked", "exact ⟨hP, -"]);
   assert.deepEqual(states(await mapOf(pq, "constructor\n· exact id (\n    by sorry)\n· exact hQ")), ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P worked", "right: ⊢ Q done", "exact id ( -", "exact hQ closes"]);
   assert.deepEqual(states(await mapOf(pq, "constructor\n· exact hP\n· have k : Q :=\n    sorry\n  exact k")), ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q worked", "exact hP closes", "have k : Q := -", "⊢ Q done", "exact k closes"]);
+  // Written no further in than its step; and in a case after one that was proved.
+  assert.deepEqual(states(await mapOf(pq, "constructor\n· exact hP\n· exact id <|\n  sorry")), ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q worked", "exact hP closes", "exact id <| -"]);
+  const all = "(P : ℕ → Prop) (h0 : P 0) (hs : ∀ n, P n → P (n + 1)) (n : ℕ) : P n";
+  assert.deepEqual(states(await mapOf(all, "induction n with\n| zero => exact h0\n| succ k ih =>\n  sorry")).filter((s) => /P 0|zero|P \(k|sorry/.test(s)), ["⊢ P 0 done", "| zero => exact h0 closes", "⊢ P (k + 1) worked", "sorry -"]);
   assert.deepEqual(states(await mapOf(pq, "constructor\n· exact sorryAx _ false\n· exact hQ")), ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P worked", "right: ⊢ Q done", "exact sorryAx _ false -", "exact hQ closes"]);
   // A search that did finish the goal, and the word in a comment, are done as before.
   assert.deepEqual(states(await mapOf("(a b : ℕ) : a + b = b + a", "apply?")), ["⊢ a + b = b + a done", "apply? closes"]);

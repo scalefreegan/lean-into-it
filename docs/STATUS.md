@@ -1862,7 +1862,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   so the server marks the line (`assumedLines`, `web/server/check.ts`), and
   its goal, those of the steps it is written inside, and those above them
   stay unfinished. In the Playground and the Lab the green "No goals at this
-  line" is kept for a file Lean accepts whole.
+  line" is kept for a file with no error and no warning of a `sorry`.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

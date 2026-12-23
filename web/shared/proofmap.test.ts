@@ -192,5 +192,15 @@ test("a line that left its goal assumed is not done, wherever it is; the other b
     { line: 3, text: "    sorry", before: [next], after: [next], unproved: true },
     { line: 4, text: "  exact k", before: [next], after: [] },
   ]);
+  // A line that draws nothing still ends the case before it.
+  const zero = g("z", "P 0", []);
+  const succ = g("s", "P (k + 1)", []);
+  const arms = buildMap(start, [
+    { line: 0, text: "induction n with", before: start, after: start },
+    { line: 1, text: "| zero => exact h0", before: [zero], after: [] },
+    { line: 2, text: "| succ k ih =>", before: [succ], after: [succ] },
+    { line: 3, text: "  sorry", before: [succ], after: [], unproved: true },
+  ]);
+  assert.deepEqual([state(arms, "⊢ P 0"), state(arms, "⊢ P (k + 1)"), state(arms, "| zero => exact h0")], ["done", "worked", "closes"]);
   assert.deepEqual([state(later, "left: ⊢ P"), state(later, "right: ⊢ Q"), state(later, "⊢ Q"), state(later, "exact k")], ["done", "worked", "done", "closes"]);
 });
