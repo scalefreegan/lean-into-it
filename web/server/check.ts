@@ -5,9 +5,9 @@
 import { isLadder, onBoard } from "../shared/ladder.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { parseGoals, sameGoals, type Goal } from "../shared/goals.ts";
-import { UNCHANGED } from "../shared/explain.ts";
+import { leavesGoals, suggestion, UNCHANGED } from "../shared/explain.ts";
 import { withRemoved } from "../shared/interactive.ts";
-import { mapGoal, type StepGoals } from "../shared/proofmap.ts";
+import { mapGoal, namesInLine, type StepGoals } from "../shared/proofmap.ts";
 import { assemble, axiomsOf, bracketOf, commandInBody, leftBrackets, commandsOf, commandsSource, replayOf, usesOf, bodyLines, endOfBody, escapesIn, fillBody, fillProblem, gapPosition, judge, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Position, forbiddenIn } from "../shared/proof.ts";
 import type { CheckReply, CheckRequest, GalleryRequest, LeanStatus, PlaygroundReply, PlaygroundRequest } from "../shared/wire.ts";
 import { galleryExercise, type Exercise } from "../shared/content.ts";
@@ -457,7 +457,7 @@ async function checkBody(lean: LeanServer, exercise: Exercise, body: string, wri
     diagnostics,
     forbidden: verdict.forbidden,
     refusal: verdict.refusal,
-    ...(map ? { map: proofMapOf(result, lines, mapFrom, new Set(diagnostics.flatMap((d) => (d.severity === "error" && d.line !== null ? [d.line] : [])))) } : {}),
+    ...(map ? { map: proofMapOf(result, lines, mapFrom, new Set(diagnostics.flatMap((d) => (d.severity === "error" && d.line !== null ? [d.line] : []))), verdict.solved ? NOTHING_ASSUMED : assumedLines(body, diagnostics)) } : {}),
     ...(unchanged ? { unchanged: true as const } : {}),
   };
 }
@@ -474,13 +474,28 @@ function mapLines(body: string): { line: number; start: number; end: number; tex
   });
 }
 
+/** The lines that leave a goal assumed: `written`, those with a `sorry` in
+ *  them (or `admit`, or `stop`, which are the same); `searched`, those whose
+ *  search proposed lines that leave goals: an `apply?` that finds no finished
+ *  line, which puts a `sorry` in its place. Lean's warning ("declaration uses
+ *  `sorry`") points at the statement, never at the line. */
+function assumedLines(body: string, diagnostics: BodyDiagnostic[]): { written: Set<number>; searched: Set<number> } {
+  const written = bareLines(body).flatMap((text, line) => {
+    const names = namesInLine(text);
+    return ["sorry", "admit", "stop"].some((w) => names.has(w)) ? [line] : [];
+  });
+  const searched = diagnostics.flatMap((d) => (d.severity === "info" && d.line !== null && suggestion(d.message) !== null && leavesGoals(d.message) ? [d.line] : []));
+  return { written: new Set(written), searched: new Set(searched) };
+}
+const NOTHING_ASSUMED: ReturnType<typeof assumedLines> = { written: new Set(), searched: new Set() };
+
 /** The proof map's data from a check: the goals at the start, and Lean's
  *  goals around each line. A line with an error is left out (what Lean
  *  reports after it is its recovery, not the line's work), and so is a line
  *  Lean gave no goals for (after an error, the rest of its block). An error
  *  on the head of a block (\`induction n with\` missing a case) leaves the
  *  lines inside it, which Lean did run. */
-function proofMapOf(result: LeanCheck, lines: ReturnType<typeof mapLines>, from: number, errorLines: Set<number>): NonNullable<CheckReply["map"]> {
+function proofMapOf(result: LeanCheck, lines: ReturnType<typeof mapLines>, from: number, errorLines: Set<number>, assumed: ReturnType<typeof assumedLines>): NonNullable<CheckReply["map"]> {
   const steps: StepGoals[] = [];
   lines.forEach((l, i) => {
     const before = result.structured[from + 2 * i];
@@ -491,7 +506,9 @@ function proofMapOf(result: LeanCheck, lines: ReturnType<typeof mapLines>, from:
       if (/(\bwith|\bby|=>|:=)\s*$/.test(l.text.replace(/--.*$/, "").trimEnd())) steps.push({ line: l.line, text: l.text, before: before.map(mapGoal), after: before.map(mapGoal), refused: true });
       return;
     }
-    steps.push({ line: l.line, text: l.text, before: before.map(mapGoal), after: after.map(mapGoal) });
+    // A search that left its goal on the board assumed nothing: the goal is still there to prove.
+    const unproved = assumed.written.has(l.line) || (assumed.searched.has(l.line) && !after.some((g) => g.id === before[0]?.id));
+    steps.push({ line: l.line, text: l.text, before: before.map(mapGoal), after: after.map(mapGoal), ...(unproved ? { unproved: true as const } : {}) });
   });
   const start = lines.length ? result.structured[from] : result.structured[0];
   return { start: (start ?? []).map(mapGoal), steps };

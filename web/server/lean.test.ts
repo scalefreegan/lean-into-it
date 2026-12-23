@@ -440,6 +440,18 @@ test("the proof map from Lean's goals around each line: apply then exact, and a 
   const have = await mapOf("(P Q : Prop) (hP : P) (hPQ : P → Q) : Q", "have hQ : Q := by\n  apply hPQ\n  exact hP\nexact hQ");
   assert.ok(arrowsOf(have).includes("have hQ : Q := by -makes-> hQ : Q"), arrowsOf(have).join("; "));
   assert.ok(have.nodes.filter((n) => n.kind === "goal").every((n) => n.state === "done"));
+
+  // Lean leaves no goal after a search that found no finished line, nor after a
+  // `sorry`: neither is done, and the branch that was proved still is.
+  const states = (m: ProofMap) => m.nodes.filter((n) => n.kind !== "fact").map((n) => `${n.label} ${n.state ?? "-"}`);
+  const idea = "(f : ℕ → ℕ) (h : ∀ n, f n < f (n + 1)) (n : ℕ) (P : Prop) (hP : P) : n ≤ f n ∧ P";
+  assert.deepEqual(states(await mapOf(idea, "constructor\n· apply?\n· exact hP")), ["⊢ n ≤ f n ∧ P worked", "constructor -", "left: ⊢ n ≤ f n worked", "right: ⊢ P done", "apply? -", "exact hP closes"]);
+  const pq = "(P Q : Prop) (hP : P) (hQ : Q) : P ∧ Q";
+  assert.deepEqual(states(await mapOf(pq, "constructor\n· sorry\n· exact hQ")), ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P worked", "right: ⊢ Q done", "sorry -", "exact hQ closes"]);
+  assert.deepEqual(states(await mapOf(pq, "exact ⟨hP,\n  sorry⟩")), ["⊢ P ∧ Q worked", "exact ⟨hP, -"]);
+  // A search that did finish the goal, and the word in a comment, are done as before.
+  assert.deepEqual(states(await mapOf("(a b : ℕ) : a + b = b + a", "apply?")), ["⊢ a + b = b + a done", "apply? closes"]);
+  assert.deepEqual(states(await mapOf(pq, "exact ⟨hP, hQ⟩ -- sorry")), ["⊢ P ∧ Q done", "exact ⟨hP, hQ⟩ -- sorry closes"]);
 });
 
 test("a right move changes the goal; a wrong move is an error on its line", { skip }, async () => {

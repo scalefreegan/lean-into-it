@@ -33,6 +33,10 @@ export interface StepGoals {
   /** Lean refused the line (sent only for the head of a block, whose lines
    *  Lean still ran: \`induction n with\` missing a case). Its goal is never done. */
   refused?: true;
+  /** Lean let the line pass with its goal assumed, not proved: a `sorry`, or an
+   *  `apply?` that found no finished line. No goal is left after it, but the
+   *  goal it worked on is never done. */
+  unproved?: true;
 }
 
 export interface MapNode {
@@ -135,7 +139,8 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
   /** What each goal node led to, to tell done from worked. */
   const children = new Map<string, string[]>();
   const worked = new Set<string>();
-  /** Goals whose block Lean refused: whatever is drawn under them, not done. */
+  /** Goals whose block Lean refused, or that a line left assumed: whatever is
+   *  drawn under them, not done. */
   const blocked = new Set<string>();
   let row = 1;
   /** Lines that open a block (`induction n with`, `have h : P := by`): the
@@ -187,9 +192,21 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
     }
   };
 
+  // Something was assumed, so the statement is not proved, wherever that line is drawn.
+  if (steps.some((s) => s.unproved)) for (const n of nodes) if (n.kind === "goal") blocked.add(n.id);
+
+  /** The last move drawn, and the goals it works on. */
+  let last: { move: MapNode; on: MapNode[] } | null = null;
   for (const step of steps) {
     const acted = step.before[0];
-    if (!acted?.id) continue;
+    if (!acted?.id) {
+      // The rest of a step written over several lines (`exact ⟨hP,` then `sorry⟩`): it is that step that assumed something.
+      if (step.unproved && last) {
+        delete last.move.state;
+        for (const n of last.on) blocked.add(n.id);
+      }
+      continue;
+    }
     let from = goalNode.get(acted.id);
     if (!from) {
       // First seen inside a block: made by the last line before it, no more
@@ -223,7 +240,9 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
       if (step.refused) blocked.add(from.id);
       continue;
     }
-    const move = putMove(step, on.length ? on : [from], acted, !made.length);
+    const move = putMove(step, on.length ? on : [from], acted, !made.length && !step.unproved);
+    last = { move, on: on.length ? on : [from] };
+    if (step.unproved) for (const n of last.on) blocked.add(n.id);
     if (opens) heads.push({ step, from, acted, move, inline });
     // New: what Lean marks new, and a fact whose type the line changed
     // (\`obtain ⟨k, rfl⟩ := hp\` puts \`2 * k\` for \`p\` everywhere), which it

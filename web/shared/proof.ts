@@ -712,7 +712,8 @@ export function ringFailures(diagnostics: Diagnostic[], notes: Diagnostic[], goa
   return diagnostics.map((d): Diagnostic => (failed.has(d) ? { ...d, severity: "error", message: RING_FAILED.exec(d.message)![0] } : d));
 }
 
-const USES_SORRY = /declaration uses .?sorry/;
+/** Lean's warning that something in a declaration is assumed, not proved. */
+export const USES_SORRY = /declaration uses .?sorry/;
 const UNSOLVED = /^unsolved goals/;
 
 /** `try?` runs whatever closes the goal, the forbidden tactics and theorems
