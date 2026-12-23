@@ -192,6 +192,15 @@ test("a line that left its goal assumed is not done, wherever it is; the other b
     { line: 3, text: "    sorry", before: [next], after: [next], unproved: true },
     { line: 4, text: "  exact k", before: [next], after: [] },
   ]);
+  // A step whose first line draws nothing (a bare `calc`) is not the step before it.
+  const bare = buildMap(start, [
+    { line: 0, text: "constructor", before: start, after: [l, r] },
+    { line: 1, text: "· exact hP", before: [l, r], after: [] },
+    { line: 2, text: "· calc", before: [r], after: [r] },
+    { line: 3, text: "    a = b := h1", before: [], after: [] },
+    { line: 4, text: "    _ = c := by sorry", before: [], after: [], unproved: true },
+  ]);
+  assert.deepEqual([state(bare, "exact hP"), state(bare, "left: ⊢ P"), state(bare, "right: ⊢ Q"), state(bare, "⊢ P ∧ Q")], ["closes", "done", "open", "worked"]);
   // A line that draws nothing still ends the case before it.
   const zero = g("z", "P 0", []);
   const succ = g("s", "P (k + 1)", []);

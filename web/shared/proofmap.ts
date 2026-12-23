@@ -195,10 +195,11 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
   // Something was assumed, so the statement is not proved, wherever that line is drawn.
   if (steps.some((s) => s.unproved)) for (const n of nodes) if (n.kind === "goal") blocked.add(n.id);
 
-  /** Every line so far: how far in it starts (past a bullet), and, once drawn,
-   *  its move and the goals that works on. A line that draws nothing is here
+  /** Every line so far: how far in it starts (past a bullet), whether Lean had a
+   *  goal there (the middle of a step often has none), and, once drawn, its move and
+   *  the goals that works on. A line that draws nothing is here
    *  too: `| succ k ih =>` ends the case before it. */
-  const lines: { indent: number; text: string; drawn: { move: MapNode; on: MapNode[] } | null }[] = [];
+  const lines: { indent: number; text: string; goal: boolean; drawn: { move: MapNode; on: MapNode[] } | null }[] = [];
   const indentOf = (text: string) => /^\s*(?:[·•.]\s+)?/.exec(text)![0].length;
   /** The moves drawn whose step a line is written inside of, innermost first:
    *  going up, each line set in less than those below it. A line that goes on
@@ -214,11 +215,14 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
       (step.after.some((g) => g.id === step.before[0].id) && step.after.every((g) => step.before.some((b) => b.id === g.id))) ||
       /(?::=|<\||[([{⟨,])\s*$/.test((lines.at(-1)?.text ?? "").replace(/--.*$/, ""));
     if (goesOn) {
-      const near = lines.findLastIndex((l) => l.drawn && l.indent <= indent);
-      above = near >= 0 ? near : lines.findLastIndex((l) => l.drawn);
+      // The line the step starts on, drawn or not: a bare `calc` draws nothing,
+      // and the line drawn before it belongs to another goal.
+      const near = lines.findLastIndex((l) => l.goal && l.indent <= indent);
+      above = near >= 0 ? near : lines.findLastIndex((l) => l.goal);
       if (above < 0) return found;
-      found.push(lines[above].drawn!);
-      indent = lines[above].indent;
+      const start = lines[above];
+      if (start.drawn) found.push(start.drawn);
+      indent = start.indent;
     }
     for (const l of lines.slice(0, above).reverse()) {
       if (l.indent >= indent) continue;
@@ -234,7 +238,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
       delete d.move.state;
       for (const n of d.on) blocked.add(n.id);
     }
-    const line: (typeof lines)[number] = { indent: indentOf(step.text), text: step.text, drawn: null };
+    const line: (typeof lines)[number] = { indent: indentOf(step.text), text: step.text, goal: step.before.length > 0, drawn: null };
     lines.push(line);
     const acted = step.before[0];
     if (!acted?.id) continue;

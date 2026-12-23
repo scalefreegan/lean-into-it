@@ -1881,5 +1881,7 @@ written.
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
 | `lii-2zt` | The proof map ticks a proof with an error on the second line of a step | 3 | |
+| `lii-3i3` | The proof map draws a finished proof by a bare `calc` line as open | 3 | |
+| `lii-ej3` | The proof map draws a second case over several lines under the first | 3 | |
 | `lii-h63` | Forbidding `aesop`: Lean can still run it unasked, through a library default argument | 3 | |
 | `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |
