@@ -1805,12 +1805,18 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   the first of two goals closed, and none left.
   `check:content -- --gaps` lists no concept without an exercise.
 
+- "Which numbers?" says `x / 0` is 0 in the four kinds it lists (ℕ, ℤ, ℚ
+  and ℝ), no longer "in every kind of number" (`lii-ta5`): in Mathlib's
+  `ENNReal`, `1 / 0` is ⊤. It also says that unmarked numerals with a
+  decimal point among them are `Float`, not natural numbers, and that only
+  some theorems about division ask for a fact ruling out 0.
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-9 beads, all small. "Needs" lists beads that must land first. Every level is
+8 beads, all small. "Needs" lists beads that must land first. Every level is
 written.
 
 ### Small fixes, found while Levels 5 to 8 were written
@@ -1820,7 +1826,6 @@ written.
 | `lii-198` | push_neg is deprecated: the Famous Proof still uses it, and lessons forbid it but not push | 3 | |
 | `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
-| `lii-ta5` | "Which numbers?": "in every kind of number" is too strong for x / 0 | 3 | |
 | `lii-by2` | Two more ways round a forbid list: `decreasing_with` runs `simp`, index notation runs `omega` | 3 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
