@@ -728,14 +728,19 @@ const SEARCH_EVERYTHING = ["try?", "∎"];
  * and the ones Lean keeps for termination and array bounds, which any proof
  * may call. `membership`, `closedness` and `compactness` are `grind` given
  * one extra set of facts; `sym => …`, `grobner` and `vcgen` run it or its
- * parts. Each brings its own family too (`get_elem_tactic_extensible`).
- * `grind` does what `omega` does and far more, so a list that forbids `omega`
- * names it itself. Read off the pinned Lean and Mathlib; `lean.test.ts`
- * checks each there.
+ * parts. Lean's helpers for termination and array bounds run `simp` as well
+ * (`decreasing_with` before the steps it is given). For `ring`, the others
+ * prove many of the same identities. Each brings its own family too
+ * (`get_elem_tactic_extensible`). `grind` does what `omega` does and far
+ * more, so a list that forbids `omega` names it itself, as one that forbids
+ * `simp` names `simpa` and one that forbids `ring` names `linarith`. Read off
+ * the pinned Lean and Mathlib; `lean.test.ts` checks each there.
  */
 const STAND_INS: Record<string, string[]> = {
   omega: ["lia", "cutsat", "fin_omega", "valid", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"],
   grind: ["membership", "closedness", "compactness", "sym", "grobner", "vcgen"],
+  simp: ["decreasing_with", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"],
+  ring: ["module", "match_scalars", "group", "algebra", "field", "noncomm_ring", "linear_combination", "abel", "grobner"],
 };
 
 /** The tactics switched off along with `word`, which a forbid list need not name. */
@@ -752,7 +757,7 @@ export function standInsFor(word: string): string[] {
  * `inf_compl_eq_bot'`. Tactics and lemmas come in such families (a variant,
  * the iff form, the primed form), and a list that had to name every member
  * was never finished. A name ending in `?` or `!` stands for itself only.
- * Forbidding `omega` or `grind` also forbids its stand-ins (`standInsFor`).
+ * Forbidding `omega`, `grind`, `simp` or `ring` also forbids its stand-ins (`standInsFor`).
  *
  * An entry starting with `+` is not forbidden but let through: a member of a
  * forbidden family that the exercise means to allow (`+abs_sub_le_iff` beside
@@ -776,6 +781,39 @@ export function forbiddenIn(body: string, forbidden: string[]): string[] {
     }
   }
   return [...found];
+}
+
+/**
+ * The forbidden tactics Lean ran without the proof naming them, read off the
+ * theorems the finished proof refers to (`usesOf`). `xs[i]` has Lean prove
+ * that `i` is in bounds, and it tries `omega`; some library functions take an
+ * argument Lean fills in by `omega` or `lia`; and a `let rec` that calls
+ * itself has Lean prove the call is on something smaller. The fact so proved
+ * does the exercise's work, or can be taken out and used
+ * (`generalize_proofs`), and no word in the text gives it away. But a proof
+ * by `omega` refers to theorems in `Lean.Omega`, and one by `lia` or `grind`
+ * to theorems in `Nat.ToInt` or `Lean.Grind`, all but the most trivial (a
+ * goal that is one of the facts).
+ *
+ * The report covers the whole term, so an `xs[i]` in the exercise's own
+ * statement whose bound took `omega` leaves the mark in every proof of it:
+ * unless the bound is one of its facts, such a statement gives it itself
+ * (`xs[i]'h`). The content check refuses its solution otherwise.
+ *
+ * `lia` counts only where `grind`, which leaves the same marks, is forbidden
+ * too, and nothing counts where the list lets through (`+`) a tactic that
+ * does the same work.
+ *
+ * Accepted on purpose (lii-by2): `simp` and `trivial`, which `xs[i]` tries
+ * before `omega`. The theorems `simp` leaves behind do not tell it apart from
+ * tactics that are allowed.
+ */
+export function ranUnnamed(uses: string[], forbid: string[]): string[] {
+  if (!forbid.includes("omega") || standInsFor("omega").some((t) => forbid.includes(`+${t}`))) return [];
+  const out: string[] = [];
+  if (uses.some((n) => n.startsWith("Lean.Omega."))) out.push("omega");
+  if (forbid.includes("grind") && uses.some((n) => /^(?:Nat\.ToInt|Lean\.Grind)\./.test(n))) out.push("lia");
+  return out.map((t) => `${t} (which Lean ran for you)`);
 }
 
 const FORBID_PATTERNS = new Map<string, RegExp>();
@@ -895,7 +933,9 @@ export function judge(diagnostics: BodyDiagnostic[], body: string, forbid: strin
   const named = forbiddenIn(written, forbid);
   // A theorem the text already names is reported once, as written.
   const resolved = own ? refusedUses(uses ?? [], forbid, theorems).filter((n) => !named.some((w) => n === w || n.endsWith(`.${w}`))) : [];
-  const forbidden = [...named, ...resolved];
+  // Where the text names something forbidden, that is what ran, or reason enough.
+  const unnamed = own && !named.length ? ranUnnamed(uses ?? [], forbid) : [];
+  const forbidden = [...named, ...resolved, ...unnamed];
   const empty = isBlank(body);
   const escapes = escapesIn(body);
   const clean = !empty && errors.length === 0 && !sorry;
