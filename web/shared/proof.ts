@@ -717,27 +717,31 @@ const UNSOLVED = /^unsolved goals/;
 
 /** `try?` runs whatever closes the goal, the forbidden tactics and theorems
  *  among them, so a list that forbids anything forbids it too, and `∎`,
- *  which Lean reads as `try?`. */
-const SEARCH_EVERYTHING = ["try?", "∎"];
+ *  which Lean reads as `try?`. So does `hint`, which tries every tactic
+ *  registered with it (`aesop`, `tauto`, `bound`, `grind` …). */
+export const SEARCH_EVERYTHING = ["try?", "∎", "hint"];
 
 /**
  * Tactics that do a forbidden one's work under a name its family does not
- * cover. `lia` (once `cutsat`) decides the same arithmetic as `omega`; the
- * others listed there run `omega` itself: `fin_omega` after a rewrite
- * (`bv_omega` too, but escapesIn refuses every `bv_…`), Mathlib's `valid`,
- * and the ones Lean keeps for termination and array bounds, which any proof
- * may call. `membership`, `closedness` and `compactness` are `grind` given
- * one extra set of facts; `sym => …`, `grobner` and `vcgen` run it or its
- * parts. Lean's helpers for termination and array bounds run `simp` as well
- * (`decreasing_with` before the steps it is given). For `ring`, the others
- * prove many of the same identities (`field`'s family takes `field_simp`
- * with it). Each brings its own family too
- * (`get_elem_tactic_extensible`). `grind` does what `omega` does and far
+ * cover. `aesop`'s are Mathlib's names for it with a set of rules added, most
+ * of them with all its usual ones as well; `cfc_cont_tac` is `fun_prop` with
+ * `aesop` proving its side conditions. `lia` (once `cutsat`) decides the same
+ * arithmetic as `omega`; the others listed there run `omega` itself:
+ * `fin_omega` after a rewrite (`bv_omega` too, but escapesIn refuses every
+ * `bv_…`), Mathlib's `valid`, and the ones Lean keeps for termination and
+ * array bounds, which any proof may call. `membership`, `closedness` and
+ * `compactness` are `grind` given one extra set of facts; `sym => …`,
+ * `grobner` and `vcgen` run it or its parts. Lean's helpers for termination
+ * and array bounds run `simp` as well (`decreasing_with` before the steps it
+ * is given). For `ring`, the others prove many of the same identities
+ * (`field`'s family takes `field_simp` with it). Each brings its own family
+ * too (`get_elem_tactic_extensible`). `grind` does what `omega` does and far
  * more, so a list that forbids `omega` names it itself, as one that forbids
  * `simp` names `simpa` and one that forbids `ring` names `linarith`. Read off
  * the pinned Lean and Mathlib; `lean.test.ts` checks each there.
  */
 const STAND_INS: Record<string, string[]> = {
+  aesop: ["bound", "cat_disch", "continuity", "measurability", "cfc_tac", "cfc_zero_tac", "cfc_cont_tac", "finiteness", "arith_mult", "restrict_tac"],
   omega: ["lia", "cutsat", "fin_omega", "valid", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"],
   grind: ["membership", "closedness", "compactness", "sym", "grobner", "vcgen"],
   simp: ["decreasing_with", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"],
@@ -758,7 +762,7 @@ export function standInsFor(word: string): string[] {
  * `inf_compl_eq_bot'`. Tactics and lemmas come in such families (a variant,
  * the iff form, the primed form), and a list that had to name every member
  * was never finished. A name ending in `?` or `!` stands for itself only.
- * Forbidding `omega`, `grind`, `simp` or `ring` also forbids its stand-ins (`standInsFor`).
+ * Forbidding `aesop`, `omega`, `grind`, `simp` or `ring` also forbids its stand-ins (`standInsFor`).
  *
  * An entry starting with `+` is not forbidden but let through: a member of a
  * forbidden family that the exercise means to allow (`+abs_sub_le_iff` beside
@@ -768,7 +772,7 @@ export function forbiddenIn(body: string, forbidden: string[]): string[] {
   const allowed = new Set(forbidden.filter((w) => w.startsWith("+")).map((w) => w.slice(1)));
   // A pattern (`*jective*`) is held to what the proof uses only (refusedUses), not to its text.
   const named = forbidden.filter((w) => !w.startsWith("+") && !isPattern(w));
-  // A list that forbids anything, a pattern alone included, forbids `try?` and `∎`, which would run what is forbidden.
+  // A list that forbids anything, a pattern alone included, forbids `try?`, `∎` and `hint`, which would run what is forbidden.
   if (!forbidden.some((w) => !w.startsWith("+"))) return [];
   // Only the notes are skipped (`withoutNotes`), not what `lex` takes for a comment: Lean reads `<--` as
   // `<-` then `-`, and a forbidden tactic after it ran (tenth review of lii-0lv.3.14). A body with a

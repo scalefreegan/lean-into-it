@@ -152,7 +152,7 @@ test("a forbidden name forbids its family: the name followed by _… or by prime
   assert.equal(judge([], "simp_intro", ["simp"]).solved, false);
 });
 
-test("forbidding omega, grind, simp or ring forbids the tactics that do its work under another name", () => {
+test("forbidding aesop, omega, grind, simp or ring forbids the tactics that do its work under another name", () => {
   for (const t of ["lia", "cutsat", "fin_omega", "valid", "decreasing_tactic", "decreasing_trivial_pre_omega", "get_elem_tactic_extensible"]) {
     assert.deepEqual(forbiddenIn(`intro h\n  ${t}`, ["omega"]), [t]);
     assert.deepEqual(forbiddenIn(t, ["tauto"]), [], `${t} is left alone where omega is`);
@@ -161,6 +161,13 @@ test("forbidding omega, grind, simp or ring forbids the tactics that do its work
     assert.deepEqual(forbiddenIn(t, ["grind"]), [t]);
     assert.deepEqual(forbiddenIn(t, ["omega"]), []);
   }
+  for (const t of ["bound", "cat_disch", "continuity", "continuity?", "measurability!", "cfc_tac", "cfc_zero_tac", "cfc_cont_tac", "finiteness", "arith_mult", "restrict_tac"]) {
+    assert.deepEqual(forbiddenIn(t, ["aesop"]), [t]);
+    assert.deepEqual(forbiddenIn(t, ["simp"]), []);
+  }
+  assert.deepEqual(forbiddenIn("continuity", ["aesop", "+continuity"]), [], "the exercise that teaches it lets it through");
+  assert.deepEqual(forbiddenIn("exact hbound", ["aesop"]), []);
+  assert.deepEqual(forbiddenIn("exact bounded_pos", ["aesop"]), []);
   for (const t of ["decreasing_with done", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"]) assert.deepEqual(forbiddenIn(t, ["simp"]), [t.split(" ")[0]]);
   for (const t of ["module", "match_scalars", "group", "algebra", "field", "noncomm_ring", "linear_combination'", "abel1", "grobner"]) {
     assert.deepEqual(forbiddenIn(t, ["ring"]), [t]);
@@ -205,6 +212,9 @@ test("try? is switched off wherever anything is: it would run the forbidden thin
   // `∎` is `try?` to Lean, and a symbol needs no space around it.
   for (const body of ["∎", "exact by∎", "skip;∎"]) assert.deepEqual(forbiddenIn(body, ["simp"]), ["∎"], body);
   assert.deepEqual(forbiddenIn("∎", ["*jective*"]), ["∎"]);
+  // `hint` tries every tactic registered with it.
+  assert.deepEqual(forbiddenIn("hint", ["tauto"]), ["hint"]);
+  assert.deepEqual(forbiddenIn("hint", []), []);
   assert.deepEqual(forbiddenIn("∎", []), []);
   assert.deepEqual(forbiddenIn("exact h.symm", ["grind"]), [], "`sym` is not `symm`");
 });
