@@ -495,11 +495,12 @@ test("a proof by terms may say h.right and And.intro where the tactics right and
     const reply = await checkExercise(leanServer(), of(id), body);
     assert.deepEqual([reply.solved, reply.forbidden], [true, []], `${id}: ${body}`);
   }
-  // Lean takes the dot for a bullet here, and runs intro.
-  const bullet = "skip;.intro h; exact h";
-  assert.equal((await checkExercise(leanServer(), { ...of("write-a-function"), forbid: [] }, bullet)).solved, true);
-  const banned = await checkExercise(leanServer(), of("write-a-function"), bullet);
-  assert.deepEqual([banned.solved, banned.forbidden], [false, ["intro"]]);
+  // Lean takes the dot for a bullet in each of these, and runs intro.
+  for (const bullet of ["skip;.intro h; exact h", "skip--exact\n.intro h; exact h", "iterate 0x1.intro h; exact h"]) {
+    assert.equal((await checkExercise(leanServer(), { ...of("write-a-function"), forbid: [] }, bullet)).solved, true, bullet);
+    const banned = await checkExercise(leanServer(), of("write-a-function"), bullet);
+    assert.deepEqual([banned.solved, banned.forbidden], [false, ["intro"]], bullet);
+  }
 });
 
 test("each stand-in for aesop, omega, grind, simp, ring and push really does its work, and is refused where that one is", { skip }, async () => {

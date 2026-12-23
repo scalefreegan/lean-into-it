@@ -839,13 +839,18 @@ export function leanRanIt(forbidden: string[]): boolean {
 const FORBID_PATTERNS = new Map<string, RegExp>();
 
 /** Tactics whose names are also the parts of a pair, or the way to build one:
- *  `h.right`, `And.intro hP hQ`. After a dot they are that, not the tactic. */
+ *  `h.right`, `And.intro hP hQ`. After a dot they are that, not the tactic,
+ *  unless the dot may be a bullet (TERM_DOT). */
 const TERMS_AFTER_A_DOT = ["intro", "left", "right"];
 
 /** A dot that is part of a term: straight after a name or a closing bracket,
  *  in `|>.right`, or in `exact .intro hP hQ`. Any other may be a bullet, which
- *  runs the tactic after it (`skip;.intro h`, `skip <|>.left`). */
-const TERM_DOT = "(?:[\\p{L}\\p{N}_')⟩»›]|(?<!<)\\|>|(?<![\\p{L}\\p{N}_'.])exact\\s+)\\.";
+ *  runs the tactic after it (`skip;.intro h`, `skip <|>.left`). So may one
+ *  after a number: `iterate 0x1.intro h` runs `intro` (`h.1.right` is a name
+ *  first). And `exact` counts on the dot's own line only: it may be the end of
+ *  a note that `withoutNotes` leaves in (`skip--exact`), with a bullet on the
+ *  next line. */
+const TERM_DOT = "(?:[\\p{L}\\p{N}_')⟩»›](?<!(?<![\\p{L}\\p{N}_'.])\\p{N}[\\p{L}\\p{N}_'.]*)|(?<!<)\\|>|(?<![\\p{L}\\p{N}_'.])exact +)\\.";
 
 /** Where `word` or a member of its family is used. Group 1 is the name, group 2 a `?` or `!` after it. */
 function forbidPattern(word: string): RegExp {
