@@ -475,14 +475,15 @@ function mapLines(body: string): { line: number; start: number; end: number; tex
 }
 
 /** The lines that leave a goal assumed: `written`, those with a `sorry` in
- *  them (or `admit`, or `stop`, which are the same); `searched`, those whose
+ *  them (or `admit`, `stop` or `sorryAx`, which are the same; not a field
+ *  of that name, `r.stop`); `searched`, those whose
  *  search proposed lines that leave goals: an `apply?` that finds no finished
  *  line, which puts a `sorry` in its place. Lean's warning ("declaration uses
  *  `sorry`") points at the statement, never at the line. */
 function assumedLines(body: string, diagnostics: BodyDiagnostic[]): { written: Set<number>; searched: Set<number> } {
   const written = bareLines(body).flatMap((text, line) => {
-    const names = namesInLine(text);
-    return ["sorry", "admit", "stop"].some((w) => names.has(w)) ? [line] : [];
+    const names = namesInLine(text.replace(/(?<=[\p{L}\p{N}_')\]⟩])\.(?:stop|admit)\b/gu, ""));
+    return ["sorry", "sorryAx", "admit", "stop"].some((w) => names.has(w)) ? [line] : [];
   });
   const searched = diagnostics.flatMap((d) => (d.severity === "info" && d.line !== null && suggestion(d.message) !== null && leavesGoals(d.message) ? [d.line] : []));
   return { written: new Set(written), searched: new Set(searched) };

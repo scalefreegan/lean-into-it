@@ -18,8 +18,9 @@ export function LeanPad({ source, onChange, label, rows = 18, startAt = { line: 
 
   const diagnostics = live.reply?.diagnostics ?? [];
   const errors = diagnostics.filter((d) => d.severity === "error");
-  // Lean closes a goal with `sorry` too, so no goals does not mean proved.
-  const assumed = diagnostics.some((d) => USES_SORRY.test(d.message));
+  // No goals does not mean proved: Lean closes a goal with `sorry` too, and
+  // where there is an error as well it does not warn of it.
+  const unfinished = errors.length > 0 || diagnostics.some((d) => USES_SORRY.test(d.message));
   const goals = live.reply?.cursorGoals ?? null;
   // Names to complete: those of the goal at the caret, or of the last goal
   // there was (just after a line Lean refused it reports no goal at all).
@@ -62,8 +63,8 @@ export function LeanPad({ source, onChange, label, rows = 18, startAt = { line: 
             ) : goals === null ? (
               <p className="text-sm text-fg-3">Put the cursor inside a proof (after “by”) to see its facts and goal.</p>
             ) : goals.length === 0 ? (
-              assumed ? (
-                <p className="text-sm text-fg-2">No goals at this line. But something in this file is assumed, not proved: Lean says “sorry” under Messages. A search that finds no finished line, such as apply?, leaves one too.</p>
+              unfinished ? (
+                <p className="text-sm text-fg-2">No goals at this line, but Lean has not accepted the whole file: see Messages. A goal left to “sorry”, or to an apply? that found no finished line, is assumed, not proved.</p>
               ) : (
                 <Closed>No goals at this line.</Closed>
               )

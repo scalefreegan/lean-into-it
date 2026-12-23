@@ -1860,9 +1860,9 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   (`lii-0lv.4.8`): an `apply?` that found no finished line, or a `sorry`.
   Lean shows no goal after either and warns only about the whole statement,
   so the server marks the line (`assumedLines`, `web/server/check.ts`), and
-  its goal and those above it stay unfinished. In the Playground and the Lab
-  the panel of goals says that something in the file is assumed, where it
-  showed the green "No goals at this line".
+  its goal, those of the steps it is written inside, and those above them
+  stay unfinished. In the Playground and the Lab the green "No goals at this
+  line" is kept for a file Lean accepts whole.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
@@ -1880,5 +1880,6 @@ written.
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
+| `lii-2zt` | The proof map ticks a proof with an error on the second line of a step | 3 | |
 | `lii-h63` | Forbidding `aesop`: Lean can still run it unasked, through a library default argument | 3 | |
 | `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |

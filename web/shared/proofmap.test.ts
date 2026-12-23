@@ -176,4 +176,21 @@ test("a line that left its goal assumed is not done, wherever it is; the other b
     { line: 1, text: "  sorry, hQ⟩", before: [], after: [], unproved: true },
   ]);
   assert.deepEqual([state(two, "exact ⟨"), state(two, "⊢ P ∧ Q")], [undefined, "worked"]);
+  // Under a goal of its own, which nothing drawn made, or under the goal that comes after.
+  const own = buildMap(start, [
+    { line: 0, text: "constructor", before: start, after: [l, r] },
+    { line: 1, text: "· exact id (", before: [l, r], after: [] },
+    { line: 2, text: "    by sorry)", before: [g("own", "P", [])], after: [], unproved: true },
+    { line: 3, text: "· exact hQ", before: [r], after: [] },
+  ]);
+  assert.deepEqual([state(own, "exact id ("), state(own, "left: ⊢ P"), state(own, "right: ⊢ Q")], [undefined, "worked", "done"]);
+  const next = g("next", "Q", [["k", "Q", true]]);
+  const later = buildMap(start, [
+    { line: 0, text: "constructor", before: start, after: [l, r] },
+    { line: 1, text: "· exact hP", before: [l, r], after: [] },
+    { line: 2, text: "· have k : Q :=", before: [r], after: [next] },
+    { line: 3, text: "    sorry", before: [next], after: [next], unproved: true },
+    { line: 4, text: "  exact k", before: [next], after: [] },
+  ]);
+  assert.deepEqual([state(later, "left: ⊢ P"), state(later, "right: ⊢ Q"), state(later, "⊢ Q"), state(later, "exact k")], ["done", "worked", "done", "closes"]);
 });

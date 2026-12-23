@@ -195,18 +195,24 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
   // Something was assumed, so the statement is not proved, wherever that line is drawn.
   if (steps.some((s) => s.unproved)) for (const n of nodes) if (n.kind === "goal") blocked.add(n.id);
 
-  /** The last move drawn, and the goals it works on. */
-  let last: { move: MapNode; on: MapNode[] } | null = null;
+  /** The moves drawn, the goals each works on, and how far in it starts (past a bullet). */
+  const drawn: { move: MapNode; on: MapNode[]; indent: number }[] = [];
+  const indentOf = (text: string) => /^\s*(?:[·•.]\s+)?/.exec(text)![0].length;
   for (const step of steps) {
-    const acted = step.before[0];
-    if (!acted?.id) {
-      // The rest of a step written over several lines (`exact ⟨hP,` then `sorry⟩`): it is that step that assumed something.
-      if (step.unproved && last) {
-        delete last.move.state;
-        for (const n of last.on) blocked.add(n.id);
+    // The steps this line is inside of (`exact ⟨hP,` then `sorry⟩`, `have h : P :=`
+    // then `sorry`) assumed it too. Lean shows such a line with no goal, a goal
+    // of its own, or the one that comes after, so they are told by the indentation.
+    if (step.unproved) {
+      let indent = indentOf(step.text);
+      for (const d of [...drawn].reverse()) {
+        if (d.indent >= indent) continue;
+        indent = d.indent;
+        delete d.move.state;
+        for (const n of d.on) blocked.add(n.id);
       }
-      continue;
     }
+    const acted = step.before[0];
+    if (!acted?.id) continue;
     let from = goalNode.get(acted.id);
     if (!from) {
       // First seen inside a block: made by the last line before it, no more
@@ -241,8 +247,8 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
       continue;
     }
     const move = putMove(step, on.length ? on : [from], acted, !made.length && !step.unproved);
-    last = { move, on: on.length ? on : [from] };
-    if (step.unproved) for (const n of last.on) blocked.add(n.id);
+    drawn.push({ move, on: on.length ? on : [from], indent: indentOf(step.text) });
+    if (step.unproved) for (const n of on.length ? on : [from]) blocked.add(n.id);
     if (opens) heads.push({ step, from, acted, move, inline });
     // New: what Lean marks new, and a fact whose type the line changed
     // (\`obtain ⟨k, rfl⟩ := hp\` puts \`2 * k\` for \`p\` everywhere), which it
