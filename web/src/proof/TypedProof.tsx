@@ -4,7 +4,7 @@ import { around, explain, leavesGoals, suggestion, whatIsLeft } from "../../shar
 import { stillOpenGoals, type Goal } from "../../shared/goals.ts";
 import { insertLine } from "../../shared/ladder.ts";
 import { MOVES, moveLine, type Move } from "../../shared/moves.ts";
-import type { Position } from "../../shared/proof.ts";
+import { leanRanIt, type Position } from "../../shared/proof.ts";
 import type { CheckReply } from "../../shared/wire.ts";
 import { ApiError, check } from "../api/client.ts";
 import { Button, Notice } from "../ui.tsx";
@@ -240,6 +240,13 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
           {reply.forbidden.length > 0 && (
             <Notice tone="warn">
               This exercise is about doing the steps yourself, so <code className="font-mono">{reply.forbidden.join(", ")}</code> is switched off here.
+              {leanRanIt(reply.forbidden) && (
+                <>
+                  {" "}
+                  Lean ran it to settle something your proof left unsaid. If the proof uses a statement inside its own proof, use <code className="font-mono">induction</code> instead. If it has an index such as{" "}
+                  <code className="font-mono">xs[i]</code>, give the proof that it is in range: <code className="font-mono">xs[i]'h</code>.
+                </>
+              )}
             </Notice>
           )}
           {reply.refusal && <Notice tone="warn">{reply.refusal}</Notice>}

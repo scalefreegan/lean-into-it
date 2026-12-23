@@ -1795,7 +1795,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   with it, and `∎`, which is `try?`, is off wherever anything is. The rule
   is in `forbiddenIn`, so the 27 exercises that forbid `omega`, and any
   written later, need not list them; the Tutor is told the names that go
-  with `omega` and `grind`.
+  with each.
 
 - Every concept a lesson teaches now has an exercise (`lii-52b`). In
   "Reading a goal, and proofs as things" the seven exercises that write a

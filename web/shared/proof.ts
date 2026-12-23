@@ -730,7 +730,8 @@ const SEARCH_EVERYTHING = ["try?", "∎"];
  * one extra set of facts; `sym => …`, `grobner` and `vcgen` run it or its
  * parts. Lean's helpers for termination and array bounds run `simp` as well
  * (`decreasing_with` before the steps it is given). For `ring`, the others
- * prove many of the same identities. Each brings its own family too
+ * prove many of the same identities (`field`'s family takes `field_simp`
+ * with it). Each brings its own family too
  * (`get_elem_tactic_extensible`). `grind` does what `omega` does and far
  * more, so a list that forbids `omega` names it itself, as one that forbids
  * `simp` names `simpa` and one that forbids `ring` names `linarith`. Read off
@@ -798,7 +799,10 @@ export function forbiddenIn(body: string, forbidden: string[]): string[] {
  * The report covers the whole term, so an `xs[i]` in the exercise's own
  * statement whose bound took `omega` leaves the mark in every proof of it:
  * unless the bound is one of its facts, such a statement gives it itself
- * (`xs[i]'h`). The content check refuses its solution otherwise.
+ * (`xs[i]'h`). For an `i : Fin n` it does so too (`xs[i]'i.isLt`): Lean
+ * does not take the bound `i` carries as given. The content check refuses its
+ * solution otherwise. Mathlib's `order` may finish by `omega` too, on `min`
+ * and `max`, and is then refused with it.
  *
  * `lia` counts only where `grind`, which leaves the same marks, is forbidden
  * too, and nothing counts where the list lets through (`+`) a tactic that
@@ -813,7 +817,15 @@ export function ranUnnamed(uses: string[], forbid: string[]): string[] {
   const out: string[] = [];
   if (uses.some((n) => n.startsWith("Lean.Omega."))) out.push("omega");
   if (forbid.includes("grind") && uses.some((n) => /^(?:Nat\.ToInt|Lean\.Grind)\./.test(n))) out.push("lia");
-  return out.map((t) => `${t} (which Lean ran for you)`);
+  return out.map((t) => t + RAN_FOR_YOU);
+}
+
+/** What follows the name of a tactic the learner did not write (`ranUnnamed`). */
+const RAN_FOR_YOU = " (which Lean ran for you)";
+
+/** Whether a verdict's `forbidden` holds a tactic Lean ran unasked, so the learner needs telling what to do about it. */
+export function leanRanIt(forbidden: string[]): boolean {
+  return forbidden.some((f) => f.endsWith(RAN_FOR_YOU));
 }
 
 const FORBID_PATTERNS = new Map<string, RegExp>();

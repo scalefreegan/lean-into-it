@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assemble, axiomsOf, bracketOf, leftBrackets, commandsOf, commandsSource, DISPLAY, HEADER, THEOREM, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, ranUnnamed, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
+import { assemble, axiomsOf, bracketOf, leftBrackets, commandsOf, commandsSource, DISPLAY, HEADER, THEOREM, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, ranUnnamed, leanRanIt, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
 
 /** judge with nothing forbidden, Lean's report that no axiom is used, and the kernel replay's "ok", unless said otherwise. */
 const judge = (diagnostics: BodyDiagnostic[], body: string, forbid: string[] = [], axioms: string[] | null = [], replay: string | null = "ok") => judgeWith(diagnostics, body, forbid, axioms, replay);
@@ -166,6 +166,8 @@ test("forbidding omega, grind, simp or ring forbids the tactics that do its work
     assert.deepEqual(forbiddenIn(t, ["ring"]), [t]);
     assert.deepEqual(forbiddenIn(t, ["ring1"]), [], `${t} is left alone where ring itself is allowed`);
   }
+  assert.deepEqual(forbiddenIn("field_simp", ["ring"]), ["field_simp"], "field's family");
+  assert.deepEqual(forbiddenIn("field_simp", ["ring", "+field_simp"]), []);
   assert.deepEqual(forbiddenIn("lia", ["omega", "lia"]), ["lia"], "a list that names it as well says it once");
   assert.deepEqual(forbiddenIn("lia\ncutsat", ["omega", "+lia"]), ["cutsat"], "+ lets one through");
   assert.deepEqual(forbiddenIn("omega", ["lia"]), [], "it does not run the other way");
@@ -186,6 +188,8 @@ test("omega and lia are refused where Lean ran them unasked, by the theorems the
   assert.deepEqual(ranUnnamed(["Nat.le_of_not_lt", "Eq.trans"], ["omega", "grind"]), []);
   const verdict = judgeWith([], "exact k", ["omega"], [], "ok", "exact k", omega);
   assert.deepEqual([verdict.solved, verdict.forbidden], [false, said("omega")]);
+  assert.equal(leanRanIt(verdict.forbidden), true);
+  assert.equal(leanRanIt(["omega", "simp"]), false, "one the learner wrote needs no advice");
   assert.deepEqual(judgeWith([], "omega", ["omega"], [], "ok", "omega", omega).forbidden, ["omega"], "said once where the text names it");
   assert.equal(judgeWith([], "x\nexact k", ["omega"], [], "ok", "exact k", omega).solved, true, "a fill answers for its own text only");
 });
