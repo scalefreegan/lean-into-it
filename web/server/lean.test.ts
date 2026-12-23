@@ -507,7 +507,7 @@ test("each stand-in for aesop, omega, grind, simp, ring and push really does its
     "by_contra!": { statement: "(P : Prop) : P ∨ ¬P", body: "by_contra! h\nexact h.1 h.2" },
     "by_cases!": { statement: "(f : ℕ → ℕ) : (∀ n, 1 < f n) ∨ ∃ n, f n ≤ 1", body: "by_cases! h : ∀ n, 1 < f n\nexact Or.inl h\nexact Or.inr h" },
     "contrapose!": { statement: "(f : ℕ → ℕ) (P : Prop) (h : ¬P → ∃ n, f n ≤ 1) : (∀ n, 1 < f n) → P", body: "contrapose!\nexact h" },
-    "wlog!": { statement: "(a b : ℕ) (h : a = b) : b = a", body: "wlog! k : a ≤ b\nexact h.symm\nexact h.symm" },
+    "wlog!": { statement: "(a b : ℕ) (h : a = b) : b = a", body: "wlog! k : a ≤ b\nhave : b < a := by assumption\nexact h.symm\nexact h.symm" },
   };
   const perWord: Record<string, Record<string, { statement: string; body?: string }>> = {
     aesop: {

@@ -1844,7 +1844,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-7 beads, all small. "Needs" lists beads that must land first. Every level is
+8 beads, all small. "Needs" lists beads that must land first. Every level is
 written.
 
 ### Small fixes, found while Levels 5 to 8 were written
@@ -1857,4 +1857,5 @@ written.
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
 | `lii-0lv.4.8` | The proof map ticks a line `apply?` left unproved | 3 | |
 | `lii-h63` | Forbidding `aesop`: Lean can still run it unasked, through a library default argument | 3 | |
+| `lii-fh4` | Not, and contradiction: `lia` and `norm_num` solve "Now type one" and "P or not P" outright | 3 | |
 | `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |
