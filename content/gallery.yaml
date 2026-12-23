@@ -46,7 +46,7 @@ entries:
       have hp : (n.factorial + 1).minFac.Prime := Nat.minFac_prime h1
       refine ⟨(n.factorial + 1).minFac, ?_, hp⟩
       by_contra hlt
-      push_neg at hlt
+      push Not at hlt
       have hdvd : (n.factorial + 1).minFac ∣ n.factorial := Nat.dvd_factorial hp.pos hlt.le
       have hone : (n.factorial + 1).minFac ∣ 1 := (Nat.dvd_add_right hdvd).mp (Nat.minFac_dvd _)
       exact hp.not_dvd_one hone

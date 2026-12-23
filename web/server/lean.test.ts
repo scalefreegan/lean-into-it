@@ -112,6 +112,7 @@ test("every Famous Proofs entry is a proof Lean accepts, its map draws every lin
     const { status, reply } = await call<CheckReply>(handleGallery, { id: entry.id });
     assert.equal(status, 200, entry.id);
     assert.equal(reply.solved, true, `${entry.id}: ${JSON.stringify(reply.diagnostics)}`);
+    assert.deepEqual(reply.diagnostics.filter((d) => /deprecated/.test(d.message)), [], `${entry.id}: no deprecated name`);
     assert.ok(reply.map, entry.id);
     const map = buildMap(reply.map.start, reply.map.steps);
     // Each line of Lean is a move on the map, or the head of a block whose goals it made.
@@ -488,7 +489,7 @@ test("a forbidden tactic is refused even where Lean accepts the proof", { skip }
   assert.equal(lifted.solved, true);
 });
 
-test("each stand-in for aesop, omega, grind, simp and ring really does its work, and is refused where that one is", { skip }, async () => {
+test("each stand-in for aesop, omega, grind, simp, ring and push really does its work, and is refused where that one is", { skip }, async () => {
   const base = { ...exercise("typed"), statement: "(a b : ℕ) (h : 2 * a + 1 = 2 * b) : False" };
   // These two prove less, or need a block: a goal each can do.
   const own: Record<string, { statement: string; body: string }> = {
@@ -499,6 +500,15 @@ test("each stand-in for aesop, omega, grind, simp and ring really does its work,
   const simp = { statement: "(a : ℕ) : 0 + a = a ∧ True" };
   const sum = { statement: "(a b : ℕ) : a + b = b + a" };
   const swap = { statement: "(P Q : Prop) (h : P ∧ Q) : Q ∧ P" };
+  // push's: each takes an argument, so each has a proof of its own.
+  const pushes = {
+    push: { statement: "(P Q : Prop) (h : ¬(P ∨ Q)) : ¬P ∧ ¬Q", body: "push Not at h\nexact h" },
+    pull: { statement: "(P Q : Prop) (h : ¬(¬P → Q)) : ¬P ∧ ¬Q", body: "pull Not\nexact h" },
+    "by_contra!": { statement: "(P : Prop) : P ∨ ¬P", body: "by_contra! h\nexact h.1 h.2" },
+    "by_cases!": { statement: "(f : ℕ → ℕ) : (∀ n, 1 < f n) ∨ ∃ n, f n ≤ 1", body: "by_cases! h : ∀ n, 1 < f n\nexact Or.inl h\nexact Or.inr h" },
+    "contrapose!": { statement: "(f : ℕ → ℕ) (P : Prop) (h : ¬P → ∃ n, f n ≤ 1) : (∀ n, 1 < f n) → P", body: "contrapose!\nexact h" },
+    "wlog!": { statement: "(a b : ℕ) (h : a = b) : b = a", body: "wlog! k : a ≤ b\nexact h.symm\nexact h.symm" },
+  };
   const perWord: Record<string, Record<string, { statement: string; body?: string }>> = {
     aesop: {
       ...Object.fromEntries(standInsFor("aesop").map((t) => [t, swap])),
@@ -509,8 +519,10 @@ test("each stand-in for aesop, omega, grind, simp and ring really does its work,
     },
     simp: { decreasing_with: { ...simp, body: "decreasing_with done" }, decreasing_tactic: simp, decreasing_trivial: simp, get_elem_tactic: simp },
     ring: { ...Object.fromEntries(standInsFor("ring").map((t) => [t, sum])), match_scalars: { ...sum, body: "match_scalars <;> rfl" }, noncomm_ring: { statement: "(a b : ℕ) : (a + b) * 2 = 2 * b + 2 * a" }, field: { statement: "(a b : ℝ) : a + b = b + a" } },
+    push: pushes,
+    push_neg: pushes,
   };
-  for (const word of ["aesop", "omega", "grind", "simp", "ring"]) {
+  for (const word of ["aesop", "omega", "grind", "simp", "ring", "push", "push_neg"]) {
     assert.ok(standInsFor(word).length > 0);
     for (const t of standInsFor(word)) {
       const { statement, body = t } = perWord[word]?.[t] ?? own[t] ?? base;

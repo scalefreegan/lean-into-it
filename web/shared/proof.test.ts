@@ -152,7 +152,7 @@ test("a forbidden name forbids its family: the name followed by _… or by prime
   assert.equal(judge([], "simp_intro", ["simp"]).solved, false);
 });
 
-test("forbidding aesop, omega, grind, simp or ring forbids the tactics that do its work under another name", () => {
+test("forbidding aesop, omega, grind, simp, ring or push forbids the tactics that do its work under another name", () => {
   for (const t of ["lia", "cutsat", "fin_omega", "valid", "decreasing_tactic", "decreasing_trivial_pre_omega", "get_elem_tactic_extensible"]) {
     assert.deepEqual(forbiddenIn(`intro h\n  ${t}`, ["omega"]), [t]);
     assert.deepEqual(forbiddenIn(t, ["tauto"]), [], `${t} is left alone where omega is`);
@@ -175,6 +175,12 @@ test("forbidding aesop, omega, grind, simp or ring forbids the tactics that do i
   }
   assert.deepEqual(forbiddenIn("field_simp", ["ring"]), ["field_simp"], "field's family");
   assert.deepEqual(forbiddenIn("field_simp", ["ring", "+field_simp"]), []);
+  for (const word of ["push", "push_neg"]) {
+    for (const t of ["push Not", "push_neg at h", "pull Not", "by_contra! h", "by_cases! h : P", "contrapose! h", "wlog! h : P"]) assert.deepEqual(forbiddenIn(t, [word]), [t.split(" ")[0]]);
+    for (const t of ["by_contra h", "by_cases h : P", "contrapose h", "wlog h : P"]) assert.deepEqual(forbiddenIn(t, [word]), [], `${t} is the plain one`);
+  }
+  assert.deepEqual(forbiddenIn("push_cast", ["push"]), ["push_cast"], "push's family");
+  assert.deepEqual(forbiddenIn("push_cast", ["push", "+push_cast"]), []);
   assert.deepEqual(forbiddenIn("lia", ["omega", "lia"]), ["lia"], "a list that names it as well says it once");
   assert.deepEqual(forbiddenIn("lia\ncutsat", ["omega", "+lia"]), ["cutsat"], "+ lets one through");
   assert.deepEqual(forbiddenIn("omega", ["lia"]), [], "it does not run the other way");

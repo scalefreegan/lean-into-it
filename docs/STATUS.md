@@ -1830,19 +1830,27 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   and not `hint`. The Tutor is told that these searches are off too. The
   exercise that teaches `continuity` lets it through by name.
 
+- `push_neg`, which the pinned Mathlib deprecates, is gone from the Famous
+  Proof that used it ("There are infinitely many primes"), where Lean
+  warned about it (`lii-198`); a test holds every Famous Proof to no
+  deprecated name. "Now type one" and "P or not P" in "Not" forbade `push_neg`
+  but not `push`, and `push Not` did most of the first by itself. Forbidding
+  either now forbids both, and `pull`, `by_contra!`, `by_cases!`,
+  `contrapose!` and `wlog!`, which run `push` or undo it (`by_contra!`
+  alone did most of "P or not P").
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-8 beads, all small. "Needs" lists beads that must land first. Every level is
+7 beads, all small. "Needs" lists beads that must land first. Every level is
 written.
 
 ### Small fixes, found while Levels 5 to 8 were written
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-198` | push_neg is deprecated: the Famous Proof still uses it, and lessons forbid it but not push | 3 | |
 | `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |

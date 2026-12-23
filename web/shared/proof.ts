@@ -735,7 +735,9 @@ export const SEARCH_EVERYTHING = ["try?", "∎", "hint"];
  * and array bounds run `simp` as well (`decreasing_with` before the steps it
  * is given). For `ring`, the others prove many of the same identities
  * (`field`'s family takes `field_simp` with it). Each brings its own family
- * too (`get_elem_tactic_extensible`). `grind` does what `omega` does and far
+ * too (`get_elem_tactic_extensible`). `by_contra!` and the like are the plain
+ * tactic with `push Not` run on what it makes, and `pull` is `push` the other
+ * way; `push_neg` is the deprecated name of `push Not`. `grind` does what `omega` does and far
  * more, so a list that forbids `omega` names it itself, as one that forbids
  * `simp` names `simpa` and one that forbids `ring` names `linarith`. Read off
  * the pinned Lean and Mathlib; `lean.test.ts` checks each there.
@@ -745,6 +747,8 @@ const STAND_INS: Record<string, string[]> = {
   omega: ["lia", "cutsat", "fin_omega", "valid", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"],
   grind: ["membership", "closedness", "compactness", "sym", "grobner", "vcgen"],
   simp: ["decreasing_with", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"],
+  push: ["pull", "by_contra!", "by_cases!", "contrapose!", "wlog!"],
+  push_neg: ["push", "pull", "by_contra!", "by_cases!", "contrapose!", "wlog!"],
   ring: ["module", "match_scalars", "group", "algebra", "field", "noncomm_ring", "linear_combination", "abel", "grobner"],
 };
 
@@ -762,7 +766,7 @@ export function standInsFor(word: string): string[] {
  * `inf_compl_eq_bot'`. Tactics and lemmas come in such families (a variant,
  * the iff form, the primed form), and a list that had to name every member
  * was never finished. A name ending in `?` or `!` stands for itself only.
- * Forbidding `aesop`, `omega`, `grind`, `simp` or `ring` also forbids its stand-ins (`standInsFor`).
+ * Forbidding `aesop`, `omega`, `grind`, `simp`, `ring` or `push` also forbids its stand-ins (`standInsFor`).
  *
  * An entry starting with `+` is not forbidden but let through: a member of a
  * forbidden family that the exercise means to allow (`+abs_sub_le_iff` beside
