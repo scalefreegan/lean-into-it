@@ -1795,8 +1795,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   with it, and `∎`, which is `try?`, is off wherever anything is. The rule
   is in `forbiddenIn`, so the 27 exercises that forbid `omega`, and any
   written later, need not list them; the Tutor is told the names that go
-  with `omega` and `grind`. Two rarer ways round found so far are left
-  (`lii-by2`).
+  with each.
 
 - Every concept a lesson teaches now has an exercise (`lii-52b`). In
   "Reading a goal, and proofs as things" the seven exercises that write a
@@ -1810,6 +1809,16 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `ENNReal`, `1 / 0` is ⊤. It also says that unmarked numerals with a
   decimal point among them are `Float`, not natural numbers, and that only
   some theorems about division ask for a fact ruling out 0.
+
+- Four more ways round a forbid list are closed (`lii-by2`). Switching
+  `simp` off takes `decreasing_with` and Lean's other termination and bounds
+  helpers with it; switching `ring` off takes `module`, `group`, `algebra`,
+  `field`, `abel` and the like. `omega` is also refused where Lean ran it
+  unasked (to check the index in `xs[i]`, to fill in a library function's
+  argument, or to see that a `let rec` ends), read off the theorems the
+  finished proof refers to, and so is `lia` where `grind` is off too
+  (`ranUnnamed`). Accepted on purpose: `simp` and `trivial` run that way,
+  which nothing in the finished proof tells apart from what is allowed.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
@@ -1826,7 +1835,7 @@ written.
 | `lii-198` | push_neg is deprecated: the Famous Proof still uses it, and lessons forbid it but not push | 3 | |
 | `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
-| `lii-by2` | Two more ways round a forbid list: `decreasing_with` runs `simp`, index notation runs `omega` | 3 | |
+| `lii-dur` | Forbidding `aesop` leaves `cat_disch`, `continuity`, `measurability`, `cfc_tac` and `finiteness` allowed | 2 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
 | `lii-0lv.4.8` | The proof map ticks a line `apply?` left unproved | 3 | |

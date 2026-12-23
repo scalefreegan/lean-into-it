@@ -14,7 +14,7 @@ import { goalsText, sameGoals, unsolvedGoals, type Goal } from "../shared/goals.
 import { LAB_FIRST_LINE, labSource, TACTIC_EXAMPLES } from "../shared/lab.ts";
 import { EXERCISES } from "../shared/registry.ts";
 import { misfit, moveLine, obtainLine, obtainMisfit, readLine } from "../shared/moves.ts";
-import { assemble, axiomsOf, bracketOf, commandInBody, commandsOf, commandsSource, judge, leftBrackets, replayOf, standInsFor, toBody } from "../shared/proof.ts";
+import { assemble, axiomsOf, bracketOf, commandInBody, commandsOf, commandsSource, judge, leftBrackets, ranUnnamed, replayOf, standInsFor, toBody, usesOf } from "../shared/proof.ts";
 import { buildMap, type ProofMap } from "../shared/proofmap.ts";
 import { checkExercise, gapPlaces, handleCheck, handleGallery, handleLean, handlePlayground, leanError } from "./check.ts";
 import { checkSolution, checkWithLean } from "./contentcheck.ts";
@@ -488,17 +488,24 @@ test("a forbidden tactic is refused even where Lean accepts the proof", { skip }
   assert.equal(lifted.solved, true);
 });
 
-test("each stand-in for omega and grind really does its work, and is refused where that one is", { skip }, async () => {
+test("each stand-in for omega, grind, simp and ring really does its work, and is refused where that one is", { skip }, async () => {
   const base = { ...exercise("typed"), statement: "(a b : ℕ) (h : 2 * a + 1 = 2 * b) : False" };
   // These two prove less, or need a block: a goal each can do.
   const own: Record<string, { statement: string; body: string }> = {
     sym: { statement: "(a b : ℕ) (h : a ≤ b) : a < b + 1", body: "sym => finish" },
     grobner: { statement: "(a b : ℕ) : a + b = b + a", body: "grobner" },
   };
-  for (const word of ["omega", "grind"]) {
+  // simp's and ring's: each on a goal the forbidden tactic closes.
+  const simp = { statement: "(a : ℕ) : 0 + a = a ∧ True" };
+  const sum = { statement: "(a b : ℕ) : a + b = b + a" };
+  const perWord: Record<string, Record<string, { statement: string; body?: string }>> = {
+    simp: { decreasing_with: { ...simp, body: "decreasing_with done" }, decreasing_tactic: simp, decreasing_trivial: simp, get_elem_tactic: simp },
+    ring: { ...Object.fromEntries(standInsFor("ring").map((t) => [t, sum])), match_scalars: { ...sum, body: "match_scalars <;> rfl" }, noncomm_ring: { statement: "(a b : ℕ) : (a + b) * 2 = 2 * b + 2 * a" }, field: { statement: "(a b : ℝ) : a + b = b + a" } },
+  };
+  for (const word of ["omega", "grind", "simp", "ring"]) {
     assert.ok(standInsFor(word).length > 0);
     for (const t of standInsFor(word)) {
-      const { statement, body } = own[t] ?? { statement: base.statement, body: t };
+      const { statement, body = t } = perWord[word]?.[t] ?? own[t] ?? base;
       const lifted = await checkExercise(leanServer(), { ...base, statement, forbid: [] }, body);
       assert.equal(lifted.solved, true, `${t}: ${lifted.error?.message}`);
       const banned = await checkExercise(leanServer(), { ...base, statement, forbid: [word] }, body);
@@ -511,6 +518,44 @@ test("each stand-in for omega and grind really does its work, and is refused whe
     const banned = await checkExercise(leanServer(), { ...base, forbid: ["tauto"] }, body);
     assert.deepEqual([banned.solved, banned.forbidden], [false, ["∎"]]);
   }
+});
+
+test("omega run by Lean unasked is refused where it is forbidden, and lia is known by its marks; simp run so is accepted", { skip }, async () => {
+  const base = { ...exercise("typed"), statement: "(a b : ℕ) (h : a ≤ b) : a < b + 1" };
+  // xs[i] has Lean prove i is in bounds, and the proof is then taken out and used.
+  const index = "have e : (Vector.replicate (b+1) 0)[a] = (Vector.replicate (b+1) 0)[a] := rfl\ngeneralize_proofs k at e\nexact k";
+  assert.equal((await checkExercise(leanServer(), { ...base, forbid: ["grind"] }, index)).solved, true);
+  const banned = await checkExercise(leanServer(), { ...base, forbid: ["omega", "grind"] }, index);
+  assert.deepEqual([banned.solved, banned.forbidden], [false, ["omega (which Lean ran for you)"]]);
+  // An argument a library function fills in by omega.
+  const array = { ...base, statement: "(xs : Array ℕ) (i j : ℕ) (h : i ≤ j) (hj : j < xs.size) : i < xs.size" };
+  const filled = await checkExercise(leanServer(), { ...array, forbid: ["omega"] }, "have e : xs.eraseIdx i = xs.eraseIdx i := rfl\ngeneralize_proofs k at e\nexact k");
+  assert.deepEqual([filled.solved, filled.forbidden], [false, ["omega (which Lean ran for you)"]]);
+  // A `let rec` that calls itself on m / 2: Lean proves m / 2 < m by omega, unless the proof has shown it.
+  const half = { ...base, statement: "(P : ℕ → Prop) (h0 : P 0) (h : ∀ n, 0 < n → P (n / 2) → P n) (n : ℕ) : P n", forbid: ["omega", "grind"] };
+  const rec = (shown: string) => `let rec go (m : ℕ) : P m := by\n  rcases Nat.eq_zero_or_pos m with hm | hm\n  · rw [hm]; exact h0\n  · ${shown}exact h m hm (go (m / 2))\nexact go n`;
+  const unshown = await checkExercise(leanServer(), half, rec(""));
+  assert.deepEqual([unshown.solved, unshown.forbidden], [false, ["omega (which Lean ran for you)"]]);
+  assert.equal((await checkExercise(leanServer(), half, rec("have hlt : m / 2 < m := Nat.div_lt_self hm (by norm_num)\n    "))).solved, true);
+  // An index in the statement leaves the mark in any proof, so the statement gives the bound itself.
+  const indexed = (at: string) => ({ ...base, statement: `(xs : Array ℕ) (i : ℕ) (h : i + 1 < xs.size) (e : ${at} = 3) : ${at} = 3`, forbid: ["omega"] });
+  const marked = await checkExercise(leanServer(), indexed("xs[i]"), "exact e");
+  assert.deepEqual([marked.solved, marked.forbidden], [false, ["omega (which Lean ran for you)"]]);
+  assert.equal((await checkExercise(leanServer(), indexed("xs[i]'(Nat.lt_of_succ_lt h)"), "exact e")).solved, true);
+  // A proof by the library's own lemma leaves neither mark.
+  assert.equal((await checkExercise(leanServer(), { ...base, forbid: ["omega", "grind"] }, "exact Nat.lt_succ_of_le h")).solved, true);
+  // lia leaves its own marks, on ℕ and on ℤ (judged here by the report, since the text would name it).
+  for (const type of ["ℕ", "ℤ"]) {
+    const body = "lia";
+    const lia = { ...base, forbid: [], statement: `(a b : ${type}) (h : a ≤ b) : a < b + 1` };
+    const source = assemble(lia.statement, body);
+    const uses = usesOf((await leanServer().check("exercise", source)).diagnostics, body);
+    assert.deepEqual(ranUnnamed(uses!, ["omega", "grind"]), ["lia (which Lean ran for you)"], type);
+  }
+  // Accepted on purpose (lii-by2): simp, which xs[i] tries before omega.
+  const own = { ...base, statement: "(a : ℕ) : 0 + a = a" };
+  const viaSimp = "let i : GetElem Unit Unit Unit (fun _ _ => 0 + a = a) := ⟨fun _ _ _ => ()⟩\nhave e : ()[()] = ()[()] := rfl\ngeneralize_proofs k at e\nexact k";
+  assert.equal((await checkExercise(leanServer(), { ...own, forbid: ["simp"] }, viaSimp)).solved, true);
 });
 
 test("a lemma is refused by what the proof really uses: through a rewrite, against theorems and a forbid list", { skip }, async () => {

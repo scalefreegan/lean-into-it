@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assemble, axiomsOf, bracketOf, leftBrackets, commandsOf, commandsSource, DISPLAY, HEADER, THEOREM, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
+import { assemble, axiomsOf, bracketOf, leftBrackets, commandsOf, commandsSource, DISPLAY, HEADER, THEOREM, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, ranUnnamed, leanRanIt, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
 
 /** judge with nothing forbidden, Lean's report that no axiom is used, and the kernel replay's "ok", unless said otherwise. */
 const judge = (diagnostics: BodyDiagnostic[], body: string, forbid: string[] = [], axioms: string[] | null = [], replay: string | null = "ok") => judgeWith(diagnostics, body, forbid, axioms, replay);
@@ -152,20 +152,46 @@ test("a forbidden name forbids its family: the name followed by _… or by prime
   assert.equal(judge([], "simp_intro", ["simp"]).solved, false);
 });
 
-test("forbidding omega or grind forbids the tactics that do its work under another name", () => {
+test("forbidding omega, grind, simp or ring forbids the tactics that do its work under another name", () => {
   for (const t of ["lia", "cutsat", "fin_omega", "valid", "decreasing_tactic", "decreasing_trivial_pre_omega", "get_elem_tactic_extensible"]) {
     assert.deepEqual(forbiddenIn(`intro h\n  ${t}`, ["omega"]), [t]);
-    assert.deepEqual(forbiddenIn(t, ["simp"]), [], `${t} is left alone where omega is`);
+    assert.deepEqual(forbiddenIn(t, ["tauto"]), [], `${t} is left alone where omega is`);
   }
   for (const t of ["membership", "closedness", "compactness?", "sym", "grobner", "vcgen"]) {
     assert.deepEqual(forbiddenIn(t, ["grind"]), [t]);
     assert.deepEqual(forbiddenIn(t, ["omega"]), []);
   }
+  for (const t of ["decreasing_with done", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"]) assert.deepEqual(forbiddenIn(t, ["simp"]), [t.split(" ")[0]]);
+  for (const t of ["module", "match_scalars", "group", "algebra", "field", "noncomm_ring", "linear_combination'", "abel1", "grobner"]) {
+    assert.deepEqual(forbiddenIn(t, ["ring"]), [t]);
+    assert.deepEqual(forbiddenIn(t, ["ring1"]), [], `${t} is left alone where ring itself is allowed`);
+  }
+  assert.deepEqual(forbiddenIn("field_simp", ["ring"]), ["field_simp"], "field's family");
+  assert.deepEqual(forbiddenIn("field_simp", ["ring", "+field_simp"]), []);
   assert.deepEqual(forbiddenIn("lia", ["omega", "lia"]), ["lia"], "a list that names it as well says it once");
   assert.deepEqual(forbiddenIn("lia\ncutsat", ["omega", "+lia"]), ["cutsat"], "+ lets one through");
   assert.deepEqual(forbiddenIn("omega", ["lia"]), [], "it does not run the other way");
   assert.deepEqual(forbiddenIn("exact hlia", ["omega"]), []);
   assert.equal(judge([], "lia", ["omega"]).solved, false);
+});
+
+test("omega and lia are refused where Lean ran them unasked, by the theorems their proofs leave behind", () => {
+  const omega = ["Eq.trans", "Lean.Omega.tidy_sat"];
+  const lia = ["Lean.Grind.Nat.lt_eq", "Nat.ToInt.of_le"];
+  const said = (t: string) => [`${t} (which Lean ran for you)`];
+  assert.deepEqual(ranUnnamed(omega, ["omega"]), said("omega"));
+  assert.deepEqual(ranUnnamed(lia, ["omega", "grind"]), said("lia"));
+  assert.deepEqual(ranUnnamed(["Nat.ToInt.of_eq"], ["omega", "grind"]), said("lia"));
+  assert.deepEqual(ranUnnamed(lia, ["omega"]), [], "grind leaves the same marks, and is allowed here");
+  assert.deepEqual(ranUnnamed([...omega, ...lia], ["simp", "grind"]), [], "omega is allowed here");
+  assert.deepEqual(ranUnnamed([...omega, ...lia], ["omega", "grind", "+lia"]), [], "a list that lets one of them through");
+  assert.deepEqual(ranUnnamed(["Nat.le_of_not_lt", "Eq.trans"], ["omega", "grind"]), []);
+  const verdict = judgeWith([], "exact k", ["omega"], [], "ok", "exact k", omega);
+  assert.deepEqual([verdict.solved, verdict.forbidden], [false, said("omega")]);
+  assert.equal(leanRanIt(verdict.forbidden), true);
+  assert.equal(leanRanIt(["omega", "simp"]), false, "one the learner wrote needs no advice");
+  assert.deepEqual(judgeWith([], "omega", ["omega"], [], "ok", "omega", omega).forbidden, ["omega"], "said once where the text names it");
+  assert.equal(judgeWith([], "x\nexact k", ["omega"], [], "ok", "exact k", omega).solved, true, "a fill answers for its own text only");
 });
 
 test("try? is switched off wherever anything is: it would run the forbidden things itself", () => {
