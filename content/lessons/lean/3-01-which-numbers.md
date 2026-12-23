@@ -61,7 +61,7 @@ On paper, 5 is 5. In Lean there is a 5 that is a natural number, a 5 that is an 
 
 ## Saying which
 
-Lean has to know the kind of everything. When a statement mentions a letter `x : ℝ`, the numbers next to it are read as real numbers too, and nothing more need be said. When a statement is only numerals, there is nothing to go by, and Lean takes them for natural numbers.
+Lean has to know the kind of everything. When a statement mentions a letter `x : ℝ`, the numbers next to it are read as real numbers too, and nothing more need be said. When a statement is only whole numerals, with nothing else to go by, Lean takes them for natural numbers. If one of them has a decimal point, as in `7 / 2 = 3.5`, Lean takes them for `Float`, the computer's rounded decimals, which are not one of the kinds below.
 
 To say otherwise, write the kind after a colon, in brackets: `(5 : ℝ)`. It is enough to mark one number. In `(7 : ℝ) / 2 = 3.5` the 7 is marked, so the division is division of real numbers, so the 2 and the 3.5 are real numbers as well.
 
@@ -104,7 +104,7 @@ id: real-divide
 
 The second one needed `norm_num`. As the math lesson said, `rfl` computes, and real numbers are not computed with.
 
-Division has one more surprise, in every kind of number: Lean lets you write `x / 0`, and its value is 0. Nothing can be proved from that which is not true, because every theorem about division that needs "not zero" asks for it as a fact. You will see `x ≠ 0` among the facts whenever a proof divides by x.
+Division has one more surprise, in all four kinds listed above: Lean lets you write `x / 0`, and its value is 0. Nothing false can be proved from this, because a theorem that would fail when you divide by 0 asks for a fact that rules that out, such as `y ≠ 0` or `0 < y`. Some theorems hold even then, such as `(a + b) / c = a / c + b / c` in the reals, and ask for nothing.
 
 ## Moving between kinds
 
@@ -126,6 +126,6 @@ id: not-undone
 
 ## What you used
 
-- A number's kind is written `(5 : ℝ)`. Unmarked numerals with no letter to go by are natural numbers.
+- A number's kind is written `(5 : ℝ)`. Unmarked whole numerals with no letter to go by are natural numbers; with a decimal point among them, they are `Float`.
 - On ℕ, subtraction stops at 0 and division rounds down.
 - `↑n` is a natural number taken as a real number, written `(n : ℝ)`.
