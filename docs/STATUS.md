@@ -1856,6 +1856,13 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `left` and `intro`. After a dot that belongs to a term the three words are
   let through; after a bullet, which runs the tactic (`skip;.intro h`), they
   are still refused.
+- The proof map no longer ticks a line that left its goal assumed
+  (`lii-0lv.4.8`): an `apply?` that found no finished line, or a `sorry`.
+  Lean shows no goal after either and warns only about the whole statement,
+  so the server marks the line (`assumedLines`, `web/server/check.ts`), and
+  its goal, those of the steps it is written inside, and those above them
+  stay unfinished. In the Playground and the Lab the green "No goals at this
+  line" is kept for a file with no error and no warning of a `sorry`.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
@@ -1873,6 +1880,8 @@ written.
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
-| `lii-0lv.4.8` | The proof map ticks a line `apply?` left unproved | 3 | |
+| `lii-2zt` | The proof map ticks a proof with an error on the second line of a step | 3 | |
+| `lii-3i3` | The proof map draws a finished proof by a bare `calc` line as open | 3 | |
+| `lii-ej3` | The proof map draws a second case over several lines under the first | 3 | |
 | `lii-h63` | Forbidding `aesop`: Lean can still run it unasked, through a library default argument | 3 | |
 | `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |

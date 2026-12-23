@@ -157,3 +157,59 @@ test("no lines: the statement alone", () => {
   assert.deepEqual(m.nodes.map((n) => `${n.kind} ${n.state ?? ""}`.trim()), ["fact", "goal open"]);
   assert.equal(m.rows, 1);
 });
+
+test("a line that left its goal assumed is not done, wherever it is; the other branches keep their own state", () => {
+  const start = [g("pq", "P ∧ Q", [["hQ", "Q"]])];
+  const l = g("l", "P", [["hQ", "Q"]], "left");
+  const r = g("r", "Q", [["hQ", "Q"]], "right");
+  const state = (m: ProofMap, name: string) => m.nodes.find((n) => n.label === name)?.state;
+  const m = buildMap(start, [
+    { line: 0, text: "constructor", before: start, after: [l, r] },
+    { line: 1, text: "· apply?", before: [l, r], after: [], unproved: true },
+    { line: 2, text: "· exact hQ", before: [r], after: [] },
+  ]);
+  assert.deepEqual([state(m, "apply?"), state(m, "left: ⊢ P"), state(m, "⊢ P ∧ Q")], [undefined, "worked", "worked"]);
+  assert.deepEqual([state(m, "exact hQ"), state(m, "right: ⊢ Q")], ["closes", "done"]);
+  // On the second line of a step: the step's first line is the one drawn.
+  const two = buildMap(start, [
+    { line: 0, text: "exact ⟨", before: start, after: [] },
+    { line: 1, text: "  sorry, hQ⟩", before: [], after: [], unproved: true },
+  ]);
+  assert.deepEqual([state(two, "exact ⟨"), state(two, "⊢ P ∧ Q")], [undefined, "worked"]);
+  // Under a goal of its own, which nothing drawn made, or under the goal that comes after.
+  const own = buildMap(start, [
+    { line: 0, text: "constructor", before: start, after: [l, r] },
+    { line: 1, text: "· exact id (", before: [l, r], after: [] },
+    { line: 2, text: "    by sorry)", before: [g("own", "P", [])], after: [], unproved: true },
+    { line: 3, text: "· exact hQ", before: [r], after: [] },
+  ]);
+  assert.deepEqual([state(own, "exact id ("), state(own, "left: ⊢ P"), state(own, "right: ⊢ Q")], [undefined, "worked", "done"]);
+  const next = g("next", "Q", [["k", "Q", true]]);
+  const later = buildMap(start, [
+    { line: 0, text: "constructor", before: start, after: [l, r] },
+    { line: 1, text: "· exact hP", before: [l, r], after: [] },
+    { line: 2, text: "· have k : Q :=", before: [r], after: [next] },
+    { line: 3, text: "    sorry", before: [next], after: [next], unproved: true },
+    { line: 4, text: "  exact k", before: [next], after: [] },
+  ]);
+  // A step whose first line draws nothing (a bare `calc`) is not the step before it.
+  const bare = buildMap(start, [
+    { line: 0, text: "constructor", before: start, after: [l, r] },
+    { line: 1, text: "· exact hP", before: [l, r], after: [] },
+    { line: 2, text: "· calc", before: [r], after: [r] },
+    { line: 3, text: "    a = b := h1", before: [], after: [] },
+    { line: 4, text: "    _ = c := by sorry", before: [], after: [], unproved: true },
+  ]);
+  assert.deepEqual([state(bare, "exact hP"), state(bare, "left: ⊢ P"), state(bare, "right: ⊢ Q"), state(bare, "⊢ P ∧ Q")], ["closes", "done", "open", "worked"]);
+  // A line that draws nothing still ends the case before it.
+  const zero = g("z", "P 0", []);
+  const succ = g("s", "P (k + 1)", []);
+  const arms = buildMap(start, [
+    { line: 0, text: "induction n with", before: start, after: start },
+    { line: 1, text: "| zero => exact h0", before: [zero], after: [] },
+    { line: 2, text: "| succ k ih =>", before: [succ], after: [succ] },
+    { line: 3, text: "  sorry", before: [succ], after: [], unproved: true },
+  ]);
+  assert.deepEqual([state(arms, "⊢ P 0"), state(arms, "⊢ P (k + 1)"), state(arms, "| zero => exact h0")], ["done", "worked", "closes"]);
+  assert.deepEqual([state(later, "left: ⊢ P"), state(later, "right: ⊢ Q"), state(later, "⊢ Q"), state(later, "exact k")], ["done", "worked", "done", "closes"]);
+});

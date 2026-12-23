@@ -33,6 +33,10 @@ export interface StepGoals {
   /** Lean refused the line (sent only for the head of a block, whose lines
    *  Lean still ran: \`induction n with\` missing a case). Its goal is never done. */
   refused?: true;
+  /** Lean let the line pass with its goal assumed, not proved: a `sorry`, or an
+   *  `apply?` that found no finished line. No goal is left after it, but the
+   *  goal it worked on is never done. */
+  unproved?: true;
 }
 
 export interface MapNode {
@@ -135,7 +139,8 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
   /** What each goal node led to, to tell done from worked. */
   const children = new Map<string, string[]>();
   const worked = new Set<string>();
-  /** Goals whose block Lean refused: whatever is drawn under them, not done. */
+  /** Goals whose block Lean refused, or that a line left assumed: whatever is
+   *  drawn under them, not done. */
   const blocked = new Set<string>();
   let row = 1;
   /** Lines that open a block (`induction n with`, `have h : P := by`): the
@@ -187,7 +192,54 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
     }
   };
 
+  // Something was assumed, so the statement is not proved, wherever that line is drawn.
+  if (steps.some((s) => s.unproved)) for (const n of nodes) if (n.kind === "goal") blocked.add(n.id);
+
+  /** Every line so far: how far in it starts (past a bullet), whether Lean had a
+   *  goal there (the middle of a step often has none), and, once drawn, its move and
+   *  the goals that works on. A line that draws nothing is here
+   *  too: `| succ k ih =>` ends the case before it. */
+  const lines: { indent: number; text: string; goal: boolean; drawn: { move: MapNode; on: MapNode[] } | null }[] = [];
+  const indentOf = (text: string) => /^\s*(?:[·•.]\s+)?/.exec(text)![0].length;
+  /** The moves drawn whose step a line is written inside of, innermost first:
+   *  going up, each line set in less than those below it. A line that goes on
+   *  with the step before it may start no further in than that step does
+   *  (`exact id <|` then `sorry`). It is known by Lean having no goal there, or
+   *  only the goal that comes after the step, or by how the line before it ends. */
+  const around = (step: StepGoals): { move: MapNode; on: MapNode[] }[] => {
+    let indent = indentOf(step.text);
+    let above = lines.length;
+    const found: { move: MapNode; on: MapNode[] }[] = [];
+    const goesOn =
+      !step.before.length ||
+      (step.after.some((g) => g.id === step.before[0].id) && step.after.every((g) => step.before.some((b) => b.id === g.id))) ||
+      /(?::=|<\||[([{⟨,])\s*$/.test((lines.at(-1)?.text ?? "").replace(/--.*$/, ""));
+    if (goesOn) {
+      // The line the step starts on, drawn or not: a bare `calc` draws nothing,
+      // and the line drawn before it belongs to another goal.
+      const near = lines.findLastIndex((l) => l.goal && l.indent <= indent);
+      above = near >= 0 ? near : lines.findLastIndex((l) => l.goal);
+      if (above < 0) return found;
+      const start = lines[above];
+      if (start.drawn) found.push(start.drawn);
+      indent = start.indent;
+    }
+    for (const l of lines.slice(0, above).reverse()) {
+      if (l.indent >= indent) continue;
+      indent = l.indent;
+      if (l.drawn) found.push(l.drawn);
+    }
+    return found;
+  };
   for (const step of steps) {
+    // The steps this line is inside of (`exact ⟨hP,` then `sorry⟩`, `have h : P :=`
+    // then `sorry`) assumed it too.
+    if (step.unproved) for (const d of around(step)) {
+      delete d.move.state;
+      for (const n of d.on) blocked.add(n.id);
+    }
+    const line: (typeof lines)[number] = { indent: indentOf(step.text), text: step.text, goal: step.before.length > 0, drawn: null };
+    lines.push(line);
     const acted = step.before[0];
     if (!acted?.id) continue;
     let from = goalNode.get(acted.id);
@@ -223,7 +275,9 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
       if (step.refused) blocked.add(from.id);
       continue;
     }
-    const move = putMove(step, on.length ? on : [from], acted, !made.length);
+    const move = putMove(step, on.length ? on : [from], acted, !made.length && !step.unproved);
+    line.drawn = { move, on: on.length ? on : [from] };
+    if (step.unproved) for (const n of on.length ? on : [from]) blocked.add(n.id);
     if (opens) heads.push({ step, from, acted, move, inline });
     // New: what Lean marks new, and a fact whose type the line changed
     // (\`obtain ⟨k, rfl⟩ := hp\` puts \`2 * k\` for \`p\` everywhere), which it
