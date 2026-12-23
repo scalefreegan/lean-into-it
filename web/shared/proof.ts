@@ -719,13 +719,14 @@ const UNSOLVED = /^unsolved goals/;
  *  among them, so a list that forbids anything forbids it too, and `∎`,
  *  which Lean reads as `try?`. So does `hint`, which tries every tactic
  *  registered with it (`aesop`, `tauto`, `bound`, `grind` …). */
-const SEARCH_EVERYTHING = ["try?", "∎", "hint"];
+export const SEARCH_EVERYTHING = ["try?", "∎", "hint"];
 
 /**
  * Tactics that do a forbidden one's work under a name its family does not
  * cover. `aesop`'s are Mathlib's names for it with a set of rules added, most
- * of them with all its usual ones as well. `lia` (once `cutsat`) decides the
- * same arithmetic as `omega`; the others listed there run `omega` itself:
+ * of them with all its usual ones as well; `cfc_cont_tac` is `fun_prop` with
+ * `aesop` proving its side conditions. `lia` (once `cutsat`) decides the same
+ * arithmetic as `omega`; the others listed there run `omega` itself:
  * `fin_omega` after a rewrite (`bv_omega` too, but escapesIn refuses every
  * `bv_…`), Mathlib's `valid`, and the ones Lean keeps for termination and
  * array bounds, which any proof may call. `membership`, `closedness` and

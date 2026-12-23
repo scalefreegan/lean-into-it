@@ -503,7 +503,8 @@ test("each stand-in for aesop, omega, grind, simp and ring really does its work,
     aesop: {
       ...Object.fromEntries(standInsFor("aesop").map((t) => [t, swap])),
       finiteness: { statement: ": (3 : ENNReal) + 2 ≠ ⊤" },
-      cfc_cont_tac: { statement: ": Continuous (fun x : ℝ => x)" },
+      // fun_prop alone cannot prove f x ≠ 0 here: aesop has to.
+      cfc_cont_tac: { statement: "(f : ℝ → ℝ) (hf : Continuous f) (h : ∀ x, True ∧ f x ≠ 0) : Continuous (fun x => (f x)⁻¹)" },
       restrict_tac: { statement: "(A B C : Set ℕ) (h : A ⊆ B) (k : B ⊆ C) : A ⊆ C" },
     },
     simp: { decreasing_with: { ...simp, body: "decreasing_with done" }, decreasing_tactic: simp, decreasing_trivial: simp, get_elem_tactic: simp },
