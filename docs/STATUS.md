@@ -1839,8 +1839,8 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `contrapose!` and `wlog!`, which run `push` or undo it (`by_contra!`
   alone did most of "P or not P").
 
-- Level 1's typed proofs no longer have one-word answers that skip the
-  logic (`lii-fh4`). Their lists forbade `tauto` and `simp` but not `lia` or
+- Level 1's typed proofs can no longer be done by one common automatic
+  tactic (`lii-fh4`). Their lists forbade `tauto` and `simp` but not `lia` or
   `norm_num`: one or the other, alone, solved eight of the nine in the logic
   lessons, the true-or-false one in "Truth tables", and all seven in "Reading
   a goal, and proofs as things". The lists now forbid `omega` (and so `lia`),
@@ -1855,7 +1855,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-7 beads, all small. "Needs" lists beads that must land first. Every level is
+8 beads, all small. "Needs" lists beads that must land first. Every level is
 written.
 
 ### Small fixes, found while Levels 5 to 8 were written
@@ -1868,4 +1868,5 @@ written.
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
 | `lii-0lv.4.8` | The proof map ticks a line `apply?` left unproved | 3 | |
 | `lii-h63` | Forbidding `aesop`: Lean can still run it unasked, through a library default argument | 3 | |
+| `lii-dj1` | Reading a goal: `h.right` and `And.intro hP hQ` are refused, because the list forbids the tactics `right` and `intro` | 3 | |
 | `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |

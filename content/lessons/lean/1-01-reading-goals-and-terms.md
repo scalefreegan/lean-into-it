@@ -67,7 +67,7 @@ exercises:
     mode: typed
     says: Suppose P is true, and suppose that if P then Q. Then Q is true.
     statement: "(P Q : Prop) (hP : P) (hPQ : P → Q) : Q"
-    forbid: &moves [intro, intros, rintro, apply, constructor, obtain, rcases, cases, left, right, exfalso, contradiction, by_contra, tauto, aesop, simp, simp_all, grind, itauto, exact?, apply?, decide, omega, norm_num, simpa, solve_by_elim, trivial, norm_cast, push_cast, zify, qify, rify, gcongr, congr!]
+    forbid: &moves [intro, intros, rintro, apply, constructor, obtain, rcases, cases, left, right, exfalso, contradiction, by_contra, tauto, aesop, simp, simp_all, grind, itauto, exact?, apply?, decide, omega, norm_num, simpa, solve_by_elim, trivial, norm_cast, push_cast, zify, qify, rify, gcongr, congr!, ac_nf, ac_rfl, mono]
     solution: |
       exact hPQ hP
   - id: one-case

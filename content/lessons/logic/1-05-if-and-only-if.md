@@ -53,7 +53,7 @@ exercises:
     mode: typed
     says: P and Q, if and only if Q and P.
     statement: "(P Q : Prop) : P ∧ Q ↔ Q ∧ P"
-    forbid: [tauto, aesop, simp, simp_all, grind, itauto, exact?, apply?, decide, omega, norm_num, simpa, solve_by_elim, and_comm, And.comm]
+    forbid: [tauto, aesop, simp, simp_all, grind, itauto, exact?, apply?, decide, omega, norm_num, simpa, solve_by_elim, ac_nf, ac_rfl, and_comm, And.comm]
     solution: |
       constructor
       intro h

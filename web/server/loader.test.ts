@@ -467,7 +467,7 @@ test("a written level's moves each need a sentence and a Lab example; an outline
   assert.deepEqual(written.problems.map((p) => p.message), ["level 2: the move lii_no_such_move has no sentence or no Lab example in web/shared/lab.ts, which a written level's moves need; until it has, keep the level `status: outline`"]);
 });
 
-test("a Level 1 proof that switches tauto off has no one-word answer from the other automatic tactics", () => {
+test("a Level 1 proof that switches tauto off switches the other common automatic tactics off too", () => {
   const level1 = loadContent().lessons.filter((l) => l.level === 1).flatMap((l) => l.exercises.map((e) => ({ lesson: l.id, e })));
   // "There exists" proves 2 < 3 with norm_num, and no tactic does the whole of it.
   const held = level1.filter(({ e }) => e.forbid.includes("tauto") && !/norm_num/.test(e.solution));
@@ -475,4 +475,6 @@ test("a Level 1 proof that switches tauto off has no one-word answer from the ot
   for (const { lesson, e } of held) {
     for (const t of ["lia", "omega", "norm_num [*]", "simpa", "solve_by_elim", "simp_all", "grind", "bound"]) assert.notDeepEqual(forbiddenIn(t, e.forbid), [], `${lesson} ${e.id}: ${t}`);
   }
+  // The library has these two under many names, which only a list of what is allowed can keep out.
+  for (const id of ["typed", "excluded-middle"]) assert.ok(level1.find(({ lesson, e }) => lesson === "logic-1-not" && e.id === id)!.e.theorems.length > 0, id);
 });
