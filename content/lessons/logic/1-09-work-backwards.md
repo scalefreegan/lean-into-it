@@ -51,7 +51,7 @@ exercises:
     mode: typed
     says: Suppose P gives both Q and R, and R gives S. Then P gives S.
     statement: "(P Q R S : Prop) (hPQR : P → Q ∧ R) (hRS : R → S) : P → S"
-    forbid: [tauto, aesop, simp, simp_all, grind, itauto, exact?, apply?, decide]
+    forbid: [tauto, aesop, simp, simp_all, grind, itauto, exact?, apply?, decide, omega, norm_num, simpa, solve_by_elim]
     solution: |
       intro hP
       apply hRS

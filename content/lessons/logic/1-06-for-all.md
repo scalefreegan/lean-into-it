@@ -50,7 +50,7 @@ exercises:
     mode: typed
     says: Suppose every natural number has both P and Q. Then every natural number has Q.
     statement: "(P Q : ℕ → Prop) (h : ∀ n, P n ∧ Q n) : ∀ n, Q n"
-    forbid: [tauto, aesop, simp, simp_all, grind, itauto, exact?, apply?, decide]
+    forbid: [tauto, aesop, simp, simp_all, grind, itauto, exact?, apply?, decide, omega, norm_num, simpa, solve_by_elim]
     solution: |
       intro n
       obtain ⟨hP, hQ⟩ := h n
