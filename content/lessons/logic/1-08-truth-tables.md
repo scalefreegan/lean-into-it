@@ -12,7 +12,7 @@ exercises:
     title: Modus tollens
     says: For any statements P and Q, if P implies Q, and Q is not true, then P is not true.
     statement: "(P Q : Prop) : (P → Q) → ¬Q → ¬P"
-    forbid: [tauto, aesop, simp, simp_all, grind, itauto, exact?, apply?, decide, mt, Not.imp, Function.mt, absurd]
+    forbid: [tauto, aesop, simp, simp_all, grind, itauto, exact?, apply?, decide, omega, norm_num, simpa, solve_by_elim, mt, Not.imp, Function.mt, absurd]
     truth: true
     why: The truth table has T in every row. Suppose P were true; then Q would be, and Q is not.
     solution: |

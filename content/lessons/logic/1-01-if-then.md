@@ -51,7 +51,7 @@ exercises:
     mode: typed
     says: Suppose that if P then (if Q then R). Then if (if P then Q), then (if P then R).
     statement: "(P Q R : Prop) (h : P → Q → R) : (P → Q) → P → R"
-    forbid: [tauto, aesop, simp, simp_all, grind, itauto, exact?, apply?, decide]
+    forbid: [tauto, aesop, simp, simp_all, grind, itauto, exact?, apply?, decide, omega, norm_num, simpa, solve_by_elim]
     solution: |
       intro hPQ
       intro hP
