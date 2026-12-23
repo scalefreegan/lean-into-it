@@ -1830,6 +1830,15 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   and not `hint`. The Tutor is told that these searches are off too. The
   exercise that teaches `continuity` lets it through by name.
 
+- `push_neg`, which the pinned Mathlib deprecates, is gone from the Famous
+  Proof that used it ("There are infinitely many primes"), where Lean
+  warned about it (`lii-198`); a test holds every Famous Proof to no
+  deprecated name. "Now type one" and "P or not P" in "Not" forbade `push_neg`
+  but not `push`, and `push Not` did most of the first by itself. Forbidding
+  either now forbids both, and `pull`, `by_contra!`, `by_cases!`,
+  `contrapose!` and `wlog!`, which run `push` or undo it (`by_contra!`
+  alone did most of "P or not P").
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
@@ -1842,11 +1851,11 @@ written.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-198` | push_neg is deprecated: the Famous Proof still uses it, and lessons forbid it but not push | 3 | |
 | `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
 | `lii-0lv.4.8` | The proof map ticks a line `apply?` left unproved | 3 | |
 | `lii-h63` | Forbidding `aesop`: Lean can still run it unasked, through a library default argument | 3 | |
+| `lii-fh4` | Not, and contradiction: `lia` and `norm_num` solve "Now type one" and "P or not P" outright | 3 | |
 | `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |
