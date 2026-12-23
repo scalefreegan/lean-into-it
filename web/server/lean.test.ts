@@ -488,7 +488,7 @@ test("a forbidden tactic is refused even where Lean accepts the proof", { skip }
   assert.equal(lifted.solved, true);
 });
 
-test("each stand-in for omega, grind, simp and ring really does its work, and is refused where that one is", { skip }, async () => {
+test("each stand-in for aesop, omega, grind, simp and ring really does its work, and is refused where that one is", { skip }, async () => {
   const base = { ...exercise("typed"), statement: "(a b : ℕ) (h : 2 * a + 1 = 2 * b) : False" };
   // These two prove less, or need a block: a goal each can do.
   const own: Record<string, { statement: string; body: string }> = {
@@ -498,11 +498,18 @@ test("each stand-in for omega, grind, simp and ring really does its work, and is
   // simp's and ring's: each on a goal the forbidden tactic closes.
   const simp = { statement: "(a : ℕ) : 0 + a = a ∧ True" };
   const sum = { statement: "(a b : ℕ) : a + b = b + a" };
+  const swap = { statement: "(P Q : Prop) (h : P ∧ Q) : Q ∧ P" };
   const perWord: Record<string, Record<string, { statement: string; body?: string }>> = {
+    aesop: {
+      ...Object.fromEntries(standInsFor("aesop").map((t) => [t, swap])),
+      finiteness: { statement: ": (3 : ENNReal) + 2 ≠ ⊤" },
+      cfc_cont_tac: { statement: ": Continuous (fun x : ℝ => x)" },
+      restrict_tac: { statement: "(A B C : Set ℕ) (h : A ⊆ B) (k : B ⊆ C) : A ⊆ C" },
+    },
     simp: { decreasing_with: { ...simp, body: "decreasing_with done" }, decreasing_tactic: simp, decreasing_trivial: simp, get_elem_tactic: simp },
     ring: { ...Object.fromEntries(standInsFor("ring").map((t) => [t, sum])), match_scalars: { ...sum, body: "match_scalars <;> rfl" }, noncomm_ring: { statement: "(a b : ℕ) : (a + b) * 2 = 2 * b + 2 * a" }, field: { statement: "(a b : ℝ) : a + b = b + a" } },
   };
-  for (const word of ["omega", "grind", "simp", "ring"]) {
+  for (const word of ["aesop", "omega", "grind", "simp", "ring"]) {
     assert.ok(standInsFor(word).length > 0);
     for (const t of standInsFor(word)) {
       const { statement, body = t } = perWord[word]?.[t] ?? own[t] ?? base;
@@ -512,6 +519,9 @@ test("each stand-in for omega, grind, simp and ring really does its work, and is
       assert.deepEqual([banned.solved, banned.forbidden], [false, [t]]);
     }
   }
+  // `hint` tries aesop and the rest, and is off wherever anything is.
+  assert.equal((await checkExercise(leanServer(), { ...base, ...swap, forbid: [] }, "hint")).solved, true);
+  assert.deepEqual((await checkExercise(leanServer(), { ...base, ...swap, forbid: ["aesop"] }, "hint")).forbidden, ["hint"]);
   // `∎` runs `try?`, so it is off wherever anything is.
   for (const body of ["∎", "exact by∎"]) {
     assert.equal((await checkExercise(leanServer(), { ...base, forbid: [] }, body)).solved, true, body);

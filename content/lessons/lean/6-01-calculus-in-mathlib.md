@@ -68,7 +68,7 @@ exercises:
     mode: typed
     says: eˣ cos x is continuous.
     statement: ": Continuous (fun x : ℝ => Real.exp x * Real.cos x)"
-    forbid: [fun_prop, aesop, grind, exact?, apply?, hint]
+    forbid: [fun_prop, aesop, +continuity, grind, exact?, apply?, hint]
     solution: |
       continuity
   - id: the-library-computes

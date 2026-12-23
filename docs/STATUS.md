@@ -1820,12 +1820,22 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   (`ranUnnamed`). Accepted on purpose: `simp` and `trivial` run that way,
   which nothing in the finished proof tells apart from what is allowed.
 
+- Switching `aesop` off now switches off the Mathlib tactics that run it
+  with rules of their own (`lii-dur`): `bound`, `cat_disch`, `continuity`,
+  `measurability`, `cfc_tac`, `cfc_zero_tac`, `cfc_cont_tac`, `finiteness`,
+  `arith_mult` and `restrict_tac`. Of the 213 exercises that forbid `aesop`,
+  97 left `bound` allowed, and it closed at least 20 of those by itself.
+  `hint`, which tries every tactic it knows, is off wherever anything is,
+  like `try?`: it closed 14 of the 16 proof exercises that forbade `aesop`
+  and not `hint`. The exercise that teaches `continuity` lets it through by
+  name.
+
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-8 beads, all small. "Needs" lists beads that must land first. Every level is
+7 beads, all small. "Needs" lists beads that must land first. Every level is
 written.
 
 ### Small fixes, found while Levels 5 to 8 were written
@@ -1835,7 +1845,6 @@ written.
 | `lii-198` | push_neg is deprecated: the Famous Proof still uses it, and lessons forbid it but not push | 3 | |
 | `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
-| `lii-dur` | Forbidding `aesop` leaves `cat_disch`, `continuity`, `measurability`, `cfc_tac` and `finiteness` allowed | 2 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
 | `lii-0lv.4.8` | The proof map ticks a line `apply?` left unproved | 3 | |
