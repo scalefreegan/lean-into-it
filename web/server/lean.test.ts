@@ -489,6 +489,19 @@ test("a forbidden tactic is refused even where Lean accepts the proof", { skip }
   assert.equal(lifted.solved, true);
 });
 
+test("a proof by terms may say h.right and And.intro where the tactics right and intro are off, and no bullet runs them", { skip }, async () => {
+  const of = (id: string) => content.lessons.find((l) => l.id === "lean-1-goals-and-terms")!.exercises.find((e) => e.id === id)!;
+  for (const [id, body] of [["second-part", "exact h.right"], ["second-part", "exact And.right h"], ["second-part", "exact h |>.right"], ["swap", "exact ⟨h.right, h.left⟩"], ["swap", "exact And.intro h.right h.left"], ["a-pair", "exact And.intro hP hQ"], ["a-pair", "exact .intro hP hQ"]]) {
+    const reply = await checkExercise(leanServer(), of(id), body);
+    assert.deepEqual([reply.solved, reply.forbidden], [true, []], `${id}: ${body}`);
+  }
+  // Lean takes the dot for a bullet here, and runs intro.
+  const bullet = "skip;.intro h; exact h";
+  assert.equal((await checkExercise(leanServer(), { ...of("write-a-function"), forbid: [] }, bullet)).solved, true);
+  const banned = await checkExercise(leanServer(), of("write-a-function"), bullet);
+  assert.deepEqual([banned.solved, banned.forbidden], [false, ["intro"]]);
+});
+
 test("each stand-in for aesop, omega, grind, simp, ring and push really does its work, and is refused where that one is", { skip }, async () => {
   const base = { ...exercise("typed"), statement: "(a b : ℕ) (h : 2 * a + 1 = 2 * b) : False" };
   // These two prove less, or need a block: a goal each can do.

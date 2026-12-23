@@ -152,6 +152,15 @@ test("a forbidden name forbids its family: the name followed by _… or by prime
   assert.equal(judge([], "simp_intro", ["simp"]).solved, false);
 });
 
+test("forbidding intro, left or right leaves the terms h.right and And.intro alone, but not the tactic after a bullet", () => {
+  const list = ["intro", "left", "right"];
+  for (const b of ["exact h.right", "exact ⟨h.right, h.left⟩", "exact And.right h", "exact And.intro hP hQ", "exact .intro hP hQ", "exact (h).right", "exact h |>.right", "exact h.1.right", "exact h'.left", "exact ⟨hP, hQ⟩.left", "exact ‹P ∧ Q›.right", "exact fun hP => Or.intro_left Q hP", "exact _root_.And.intro hP hQ"]) assert.deepEqual(forbiddenIn(b, list), [], b);
+  for (const b of ["intro h", ".intro h", ". intro h", "·intro h", "skip;.intro h", "(.intro h; exact h)", "exact by .intro h; exact h", "all_goals .intro h", "first|.intro h", "skip <;>.intro h", "skip <|>.intro h", "case _ =>.intro h", "exact h.right; intro h", "myexact .intro h", "h.exact .intro h"]) assert.deepEqual(forbiddenIn(b, list), ["intro"], b);
+  for (const b of ["left", "skip;.left;exact h", "constructor\n.left"]) assert.deepEqual(forbiddenIn(b, list), ["left"], b);
+  // Only these three: another forbidden name is still found after a dot.
+  assert.deepEqual(forbiddenIn("exact h.symm", ["symm"]), ["symm"]);
+});
+
 test("forbidding aesop, omega, grind, simp, ring or push forbids the tactics that do its work under another name", () => {
   for (const t of ["lia", "cutsat", "fin_omega", "valid", "decreasing_tactic", "decreasing_trivial_pre_omega", "get_elem_tactic_extensible"]) {
     assert.deepEqual(forbiddenIn(`intro h\n  ${t}`, ["omega"]), [t]);
