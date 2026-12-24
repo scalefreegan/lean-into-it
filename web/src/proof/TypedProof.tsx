@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { Exercise } from "../../shared/content.ts";
-import { around, explain, leavesGoals, placeOf, suggestion, whatIsLeft } from "../../shared/explain.ts";
+import { around, explain, leavesGoals, placeOf, searchFound, suggestion, whatIsLeft } from "../../shared/explain.ts";
 import { stillOpenGoals, type Goal } from "../../shared/goals.ts";
 import { insertLine } from "../../shared/ladder.ts";
 import { MOVES, moveLine, type Move } from "../../shared/moves.ts";
@@ -130,13 +130,12 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
   // open ("unsolved goals"). Beside the real error it would read "every line
   // is fine so far", so it is shown only when nothing else is wrong.
   const errors = (reply?.diagnostics ?? []).filter((d) => d.severity === "error" && d.line !== null && !(reply?.error && /^unsolved goals/.test(d.message)));
-  // What `exact?`, `apply?` or `rw?` found, where the exercise allows searching: a line that
-  // finishes the goal if there is one, or else the first that leaves goals to prove.
-  const proposed = live.checking || exercise.forbid.includes("exact?") ? [] : (reply?.diagnostics ?? []).flatMap((d) => {
-    const line = d.severity === "info" ? suggestion(d.message) : null;
-    return line === null ? [] : [{ line, partial: leavesGoals(d.message) }];
-  });
-  const found = proposed.find((p) => !p.partial) ?? proposed[0];
+  // What `exact?`, `apply?`, `rw?` or `aesop?` found, where the exercise allows searching: a line
+  // or script that finishes the goal if there is one, or else the first that leaves goals to prove.
+  const found = live.checking || exercise.forbid.includes("exact?") ? null : searchFound(live.asked?.body ?? "", reply?.diagnostics ?? []);
+  // Which search, where the proof has other lines.
+  const where = found && (live.asked?.body ?? "").trim().includes("\n") ? ` on line ${found.line + 1}` : "";
+  const searchGaveUp = found !== null && (reply?.diagnostics ?? []).some((d) => d.severity === "info" && suggestion(d.message) !== null && leavesGoals(d.message));
   const verdict = submitted && submitted.body === answer ? submitted.reply : null;
   const goals = reply ? (reply.cursorGoals ?? reply.goals) : null;
   // No goal at this point, yet the proof is unfinished: a case left open
@@ -223,13 +222,27 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
 
       {found && (
         <div className="border-t border-line px-4 py-3 sm:px-5" data-suggestion>
-          {found.partial ? (
+          {found.differs ? (
             <Notice tone="warn">
-              The search found no line that finishes this goal. The first line it suggests is <code className="font-mono">{found.line}</code>, which leaves something still to prove, and may lead nowhere.
+              The search{where} ran on several goals, and what it found is not the same for each. Give each goal its own line, starting with <code className="font-mono">·</code>, and search there to see its steps.
+            </Notice>
+          ) : found.short ? (
+            <Notice tone="warn">
+              The search{where} did not finish its goal. These are the steps it took, with <code className="font-mono">sorry</code> for what is still to prove:
+              <Script text={found.script} />
+            </Notice>
+          ) : found.script.includes("\n") ? (
+            <Notice tone={found.partial ? "warn" : "good"}>
+              {found.partial ? `The search${where} found nothing that finishes its goal. The first step it suggests leaves something still to prove, and may lead nowhere:` : `Lean’s search${where} suggests these lines. In finished work they go in place of the search, the first where it stands and the rest lined up with it as here:`}
+              <Script text={found.script} />
+            </Notice>
+          ) : found.partial ? (
+            <Notice tone="warn">
+              The search{where} found no line that finishes its goal. The first line it suggests is <code className="font-mono">{found.script}</code>, which leaves something still to prove, and may lead nowhere.
             </Notice>
           ) : (
             <Notice tone="good">
-              Lean searched its library and suggests: <code className="font-mono">{found.line}</code>. In finished work that line goes in place of the search.
+              Lean’s search{where} suggests: <code className="font-mono">{found.script}</code>. In finished work that line goes in place of the search.
             </Notice>
           )}
         </div>
@@ -254,7 +267,7 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
             <Refusal key={i} plain={`Line ${(d.line as number) + 1}: ${explain(d.message, around(exercise.statement, goals), placeOf(live.asked?.body ?? "", d)) ?? d.message.split("\n")[0]}`} raw={d.message} />
           ))}
           {verdict && !verdict.solved && errors.length === 0 && reply.forbidden.length === 0 && !reply.refusal && (
-            <Notice tone="warn">{empty ? "Nothing to check yet." : leftOver ? `Not finished. ${leftOver}` : proposed.some((p) => p.partial) ? "Not finished: the search left the goal unproved." : "Not finished: every line is fine, but there is still something left to show. The panel says what."}</Notice>
+            <Notice tone="warn">{empty ? "Nothing to check yet." : leftOver ? `Not finished. ${leftOver}` : searchGaveUp ? "Not finished: the search left the goal unproved." : "Not finished: every line is fine, but there is still something left to show. The panel says what."}</Notice>
           )}
         </div>
       )}
@@ -270,4 +283,9 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
       )}
     </div>
   );
+}
+
+/** Several lines of Lean a search proposes, spaced as they are to be written. */
+function Script({ text }: { text: string }) {
+  return <pre className="mt-2 overflow-x-auto font-mono">{text}</pre>;
 }

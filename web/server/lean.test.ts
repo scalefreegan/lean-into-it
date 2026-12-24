@@ -9,7 +9,7 @@ import { freshDb } from "../../scripts/tests/testdb.mjs";
 import { authorRepo, LESSON_FILE, withExercise } from "../../scripts/tests/authorrepo.mjs";
 import type { CheckReply, CheckRequest, PlaygroundReply, LeanStatus } from "../shared/wire.ts";
 import type { Exercise } from "../shared/content.ts";
-import { UNCHANGED, around, explain, placeOf, whatIsLeft } from "../shared/explain.ts";
+import { UNCHANGED, around, explain, placeOf, searchFound, whatIsLeft } from "../shared/explain.ts";
 import { goalsText, sameGoals, unsolvedGoals, type Goal } from "../shared/goals.ts";
 import { LAB_FIRST_LINE, labSource, TACTIC_EXAMPLES } from "../shared/lab.ts";
 import { EXERCISES } from "../shared/registry.ts";
@@ -275,6 +275,32 @@ test("Level 4's refusals of show, change and omega get a true sentence, from Lea
     assert.match(said, /^omega /, `${id}: ${reply.error.message}`);
     assert.doesNotMatch(said, /set membership/, `${id}: ${said}`);
   }
+});
+
+test("the script aesop? proposes is accepted in its place, and one it could not finish is told apart (lii-0lr)", { skip }, async () => {
+  const exercise = { ...content.lessons.flatMap((l) => l.exercises).find((e) => e.id === "next-even")!, forbid: [] };
+  const check = (statement: string, body: string) => checkExercise(leanServer(), { ...exercise, statement }, body);
+  const either = "(p q r : Prop) (h : p ∧ q ∨ r) : (p ∨ r) ∧ (q ∨ r)";
+  const subset = "(X : Type) (A B C : Set X) (h : A ⊆ B) : A ∩ C ⊆ B ∩ C";
+  // A script of cases, one of several steps, and each where the search shares its line.
+  for (const [statement, body] of [
+    [either, "aesop?"],
+    [subset, "intro x hx\naesop?"],
+    [subset, "intro x hx; aesop?"],
+    ["(p : ℕ → Prop) (h : ∃ x, p x ∧ x > 3) : (∃ y, p y) ∧ (∃ z, p z)", "constructor <;> -- both\n  aesop?"],
+  ]) {
+    const found = searchFound(body, (await check(statement, body)).diagnostics);
+    assert.ok(found && found.script.includes("\n") && !found.short && !found.differs, `${body}: ${JSON.stringify(found)}`);
+    const margin = " ".repeat(body.length - (body.lastIndexOf("\n") + 1) - "aesop?".length);
+    const back = body.replace("aesop?", () => found.script.replaceAll("\n", `\n${margin}`));
+    const reply = await check(statement, back);
+    assert.ok(reply.solved, `${back}\n${reply.error?.message}`);
+  }
+  const found = async (statement: string, body: string) => searchFound(body, (await check(statement, body)).diagnostics);
+  assert.equal((await found("(p q : Prop) (h : p ∧ q) (n : ℕ) : q ∧ n * n = n ^ 2 + 1", "aesop?"))?.short, true);
+  assert.equal((await found("(p q r : Prop) (h : p ∧ q ∨ r) : (r ∨ p) ∧ (q ∨ r)", "constructor <;> aesop?"))?.differs, true);
+  assert.equal((await found("(a b c d : ℕ) (h : a ≤ b) (k : c ∣ d) (hd : 0 < d) : a < b + 1 ∧ c ≤ d", "constructor <;> apply?"))?.differs, true);
+  assert.equal((await found("(a b : ℕ) (h : a ≤ b) : a < b + 1", "apply?"))?.differs, false);
 });
 
 test("a move that fails with another one's message gets its own plain words, from Lean's real message and place (lii-0lv.1.10)", { skip }, async () => {

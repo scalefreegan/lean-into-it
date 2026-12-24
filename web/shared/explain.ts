@@ -394,23 +394,41 @@ export function explain(message: string, context?: string, place?: Place): strin
 }
 
 /**
- * The line Lean proposes in a "Try this" note, as `exact?` writes one:
+ * What Lean proposes in a "Try this" note: one line, as `exact?` writes it,
  *
  *     Try this:
  *       [apply] exact Nat.le_trans h1 h2
  *
- * or null when the message is not such a note.
+ * or a script of several, as `aesop?` does, further in and here set back to
+ * the margin:
+ *
+ *     Try this:
+ *
+ *       [apply]   cases h with
+ *         | inl h_1 => simp_all only [true_or]
+ *         | inr h_2 => simp_all only [or_true]
+ *
+ * Null when the message is not such a note. Remarks after the script (what
+ * is left, in `--` lines, or a paragraph of its own) are not part of it.
  */
 export function suggestion(message: string): string | null {
   // `ring` that did not finish says "Try this: ring_nf", which is a remark
   // about the line already written and not a line to use.
   if (/The `ring` tactic failed/.test(message)) return null;
-  const m = /^Try this:\s*(?:\[apply\]\s*)?(\S.*)/.exec(message);
-  return m ? m[1].trim() : null;
+  const m = /^Try this:\s*(?:\[apply\]( *))?(\S[\s\S]*)/.exec(message);
+  if (!m) return null;
+  const lines = m[2].split("\n");
+  const end = lines.findIndex((l, i) => i > 0 && /^\s*(?:--|$)/.test(l));
+  // The script's own margin: the note's two spaces, or as far in as its first line was pushed.
+  const margin = Math.max(2, (m[1] ?? "").length - 1);
+  return lines
+    .slice(0, end < 0 ? undefined : end)
+    .map((l, i) => (i === 0 ? l : l.slice(Math.min(margin, l.search(/\S/)))).trimEnd())
+    .join("\n");
 }
 
 /**
- * Does the line a note proposes leave goals to prove? `apply?` that finds no
+ * Does what a note proposes leave goals to prove? `apply?` that finds no
  * finished line proposes hundreds of these, some of no use at all:
  *
  *     Try this:
@@ -419,7 +437,49 @@ export function suggestion(message: string): string | null {
  *       -- ⊢ a < b
  *
  * `rw?` writes what is left as `-- b + c = c + b`, or `-- no goals`.
+ * An `apply?` that ends so has assumed the goal, as with `sorry`.
  */
 export function leavesGoals(message: string): boolean {
   return /^\s*-- (?!no goals\s*$)/m.test(message);
+}
+
+/** Does a proposed script stop short of the end? `aesop?` that does not
+ *  finish writes `sorry` in it for each goal it could not prove. Unlike
+ *  `apply?` it assumes nothing: those goals are still there to prove. */
+export function stopsShort(script: string): boolean {
+  return /(?<![\p{L}\p{N}_.'])sorry(?![\p{L}\p{N}_.'])/u.test(script);
+}
+
+/** What a search in a proof found, for the page to show. */
+export interface Found {
+  /** The lines to write in place of the search, spaced as they are to be. */
+  script: string;
+  /** The line of the body the search is on. */
+  line: number;
+  /** `apply?` or `rw?` found only steps that leave goals to prove. */
+  partial: boolean;
+  /** `aesop?` did not finish: `sorry` is in the script. */
+  short: boolean;
+  /** The search ran on several goals (after `<;>`) and found different steps for them, so `script` is only one goal's. */
+  differs: boolean;
+}
+
+/** What the searches of a proof found: the first that finishes its goals, or else the first that does not. */
+export function searchFound(body: string, diagnostics: readonly BodyDiagnostic[]): Found | null {
+  const notes = diagnostics.flatMap((d) => {
+    const script = d.severity === "info" ? suggestion(d.message) : null;
+    const place = placeOf(body, d);
+    return script === null || d.line === null || !place ? [] : [{ script, line: d.line, place, partial: leavesGoals(d.message), short: stopsShort(script) }];
+  });
+  const found = notes.map(({ place, ...n }) => {
+    // Searches write one note for each goal, but rw? may list several for one, and so does an apply? that finishes none.
+    const differs = !/^rw\?/.test(place.text) && notes.some((o) => o.place.before === place.before && o.script !== n.script && !(/^apply\?/.test(place.text) && n.partial && o.partial));
+    // Several steps that share a line with something else (`intro x; aesop?`) are one step only in brackets.
+    const after = body.slice(place.before.length + place.text.length).split("\n")[0];
+    const shared = n.script.includes("\n") && (/(?:;|<;>)\s*$/.test(place.before.replace(/--[^\n]*/g, "")) || /\S/.test(after));
+    return { ...n, differs, script: shared ? `(${n.script.replaceAll("\n", "\n ")})` : n.script };
+  });
+  // `aesop?` that got nowhere proposes a bare `sorry`; its error says all there is to say.
+  const worth = found.filter((f) => f.differs || f.script !== "sorry");
+  return worth.find((f) => !f.partial && !f.short && !f.differs) ?? worth[0] ?? null;
 }
