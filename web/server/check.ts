@@ -511,6 +511,34 @@ function proofMapOf(result: LeanCheck, lines: ReturnType<typeof mapLines>, from:
     const unproved = assumed.written.has(l.line) || (assumed.searched.has(l.line) && !after.some((g) => g.id === before[0]?.id));
     steps.push({ line: l.line, text: l.text, before: before.map(mapGoal), after: after.map(mapGoal), ...(unproved ? { unproved: true as const } : {}) });
   });
+  // If a continuation line has an error, mark its enclosing step as refused.
+  // A continuation line doesn't start with a bullet (·, •, .) and doesn't end with block-opening syntax.
+  // Find each error line that wasn't added as a refused step (it was a continuation, not a head).
+  for (let i = 1; i < lines.length; i++) {
+    const errorLine = lines[i];
+    if (!errorLines.has(errorLine.line)) continue;
+    const isHeadOfBlock = /(\bwith|\bby|=>|:=)\s*$/.test(errorLine.text.replace(/--.*$/, "").trimEnd());
+    if (isHeadOfBlock) continue; // Already handled above
+    const startsWithBullet = /^\s*[·•.]\s+/.test(errorLine.text);
+    if (startsWithBullet) continue; // Also already handled
+    // This is an error on a continuation line. Find the step it belongs to by looking backwards.
+    // The step it belongs to is the most recent line that starts with a bullet OR has shallower indentation.
+    const errorIndent = errorLine.start;
+    for (let j = i - 1; j >= 0; j--) {
+      const prevLine = lines[j];
+      const prevIndent = prevLine.start;
+      const prevStartsWithBullet = /^\s*[·•.]\s+/.test(prevLine.text);
+      if (prevIndent < errorIndent || (prevIndent === errorIndent && prevStartsWithBullet)) {
+        // Found the head of the step containing the error. Mark it as refused.
+        const headStep = steps.find((s) => s.line === prevLine.line);
+        if (headStep && !headStep.refused) {
+          headStep.refused = true;
+          headStep.after = headStep.before; // Refused steps have no progress
+        }
+        break;
+      }
+    }
+  }
   const start = lines.length ? result.structured[from] : result.structured[0];
   return { start: (start ?? []).map(mapGoal), steps };
 }
