@@ -394,23 +394,41 @@ export function explain(message: string, context?: string, place?: Place): strin
 }
 
 /**
- * The line Lean proposes in a "Try this" note, as `exact?` writes one:
+ * What Lean proposes in a "Try this" note: one line, as `exact?` writes it,
  *
  *     Try this:
  *       [apply] exact Nat.le_trans h1 h2
  *
- * or null when the message is not such a note.
+ * or a script of several, as `aesop?` does, further in and here set back to
+ * the margin:
+ *
+ *     Try this:
+ *
+ *       [apply]   cases h with
+ *         | inl h_1 => simp_all only [true_or]
+ *         | inr h_2 => simp_all only [or_true]
+ *
+ * Null when the message is not such a note. Remarks after the script (what
+ * is left, in `--` lines, or a paragraph of its own) are not part of it.
  */
 export function suggestion(message: string): string | null {
   // `ring` that did not finish says "Try this: ring_nf", which is a remark
   // about the line already written and not a line to use.
   if (/The `ring` tactic failed/.test(message)) return null;
-  const m = /^Try this:\s*(?:\[apply\]\s*)?(\S.*)/.exec(message);
-  return m ? m[1].trim() : null;
+  const m = /^Try this:\s*(?:\[apply\]( *))?(\S[\s\S]*)/.exec(message);
+  if (!m) return null;
+  const lines = m[2].split("\n");
+  const end = lines.findIndex((l, i) => i > 0 && /^\s*(?:--|$)/.test(l));
+  // The script's own margin: the note's two spaces, or as far in as its first line was pushed.
+  const margin = Math.max(2, (m[1] ?? "").length - 1);
+  return lines
+    .slice(0, end < 0 ? undefined : end)
+    .map((l, i) => (i === 0 ? l : l.slice(Math.min(margin, l.search(/\S/)))).trimEnd())
+    .join("\n");
 }
 
 /**
- * Does the line a note proposes leave goals to prove? `apply?` that finds no
+ * Does what a note proposes leave goals to prove? `apply?` that finds no
  * finished line proposes hundreds of these, some of no use at all:
  *
  *     Try this:
@@ -419,7 +437,15 @@ export function suggestion(message: string): string | null {
  *       -- ⊢ a < b
  *
  * `rw?` writes what is left as `-- b + c = c + b`, or `-- no goals`.
+ * An `apply?` that ends so has assumed the goal, as with `sorry`.
  */
 export function leavesGoals(message: string): boolean {
   return /^\s*-- (?!no goals\s*$)/m.test(message);
+}
+
+/** Does a proposed script stop short of the end? `aesop?` that does not
+ *  finish writes `sorry` in it for each goal it could not prove. Unlike
+ *  `apply?` it assumes nothing: those goals are still there to prove. */
+export function stopsShort(script: string): boolean {
+  return /(?<![\p{L}\p{N}_.'])sorry(?![\p{L}\p{N}_.'])/u.test(script);
 }

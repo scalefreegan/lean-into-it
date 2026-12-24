@@ -9,7 +9,7 @@ import { freshDb } from "../../scripts/tests/testdb.mjs";
 import { authorRepo, LESSON_FILE, withExercise } from "../../scripts/tests/authorrepo.mjs";
 import type { CheckReply, CheckRequest, PlaygroundReply, LeanStatus } from "../shared/wire.ts";
 import type { Exercise } from "../shared/content.ts";
-import { UNCHANGED, around, explain, placeOf, whatIsLeft } from "../shared/explain.ts";
+import { UNCHANGED, around, explain, placeOf, stopsShort, suggestion, whatIsLeft } from "../shared/explain.ts";
 import { goalsText, sameGoals, unsolvedGoals, type Goal } from "../shared/goals.ts";
 import { LAB_FIRST_LINE, labSource, TACTIC_EXAMPLES } from "../shared/lab.ts";
 import { EXERCISES } from "../shared/registry.ts";
@@ -275,6 +275,26 @@ test("Level 4's refusals of show, change and omega get a true sentence, from Lea
     assert.match(said, /^omega /, `${id}: ${reply.error.message}`);
     assert.doesNotMatch(said, /set membership/, `${id}: ${said}`);
   }
+});
+
+test("the script aesop? proposes is accepted in its place, and one it could not finish is told apart (lii-0lr)", { skip }, async () => {
+  const exercise = { ...content.lessons.flatMap((l) => l.exercises).find((e) => e.id === "next-even")!, forbid: [] };
+  const ask = async (statement: string) => {
+    const reply = await checkExercise(leanServer(), { ...exercise, statement }, "aesop?");
+    const script = reply.diagnostics.flatMap((d) => (d.severity === "info" ? (suggestion(d.message) ?? []) : []))[0];
+    return { reply, script, back: await checkExercise(leanServer(), { ...exercise, statement }, script) };
+  };
+  // One script of cases, one of several steps.
+  for (const statement of ["(p q r : Prop) (h : p ∧ q ∨ r) : (p ∨ r) ∧ (q ∨ r)", "(p : ℕ → Prop) (h : ∃ x, p x ∧ x > 3) : ∃ y, p y"]) {
+    const { script, back } = await ask(statement);
+    assert.match(script, /\n/);
+    assert.equal(stopsShort(script), false);
+    assert.ok(back.solved, `${script}\n${back.error?.message}`);
+  }
+  const { reply, script, back } = await ask("(p q : Prop) (h : p ∧ q) (n : ℕ) : q ∧ n * n = n ^ 2 + 1");
+  assert.ok(stopsShort(script), script);
+  assert.equal(reply.solved, false);
+  assert.equal(back.solved, false);
 });
 
 test("a move that fails with another one's message gets its own plain words, from Lean's real message and place (lii-0lv.1.10)", { skip }, async () => {

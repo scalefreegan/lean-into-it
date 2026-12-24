@@ -1890,20 +1890,21 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   nothing to do no longer reads as `simp`, nor `choose` without `using` as
   `intro`; `filter_upwards` says what is wrong with the fact it was given, and
   an error that only follows from a refused fact there says so.
+- `aesop?` in a typed proof shows its whole script, spaced as it is to be
+  written (`lii-0lr`); one that stops at `sorry` is called unfinished.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-5 beads, all small. "Needs" lists beads that must land first. Every level is
+4 beads, all small. "Needs" lists beads that must land first. Every level is
 written.
 
 ### Small fixes, found while Levels 5 to 8 were written
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
 | `lii-jw1` | The proof map leaves some accepted proofs unfinished: cases joined with `\|`, `case'`, `<;> calc`, `calc` inside `rw` | 3 | |
 | `lii-acs` | The proof map ticks the wrong branch after `on_goal`, or a reorder and `next` on one line | 3 | |
 | `lii-h63` | Forbidding `aesop`: Lean can still run it unasked, through a library default argument | 3 | |
