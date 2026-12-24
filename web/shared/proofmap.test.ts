@@ -192,7 +192,7 @@ test("a line that left its goal assumed is not done, wherever it is; the other b
     { line: 3, text: "    sorry", before: [next], after: [next], unproved: true },
     { line: 4, text: "  exact k", before: [next], after: [] },
   ]);
-  // A step whose first line draws nothing (a bare `calc`) is not the step before it.
+  // A bare `calc` is a step of its own, not the step before it: its goal is worked on, not done.
   const bare = buildMap(start, [
     { line: 0, text: "constructor", before: start, after: [l, r] },
     { line: 1, text: "· exact hP", before: [l, r], after: [] },
@@ -200,7 +200,7 @@ test("a line that left its goal assumed is not done, wherever it is; the other b
     { line: 3, text: "    a = b := h1", before: [], after: [] },
     { line: 4, text: "    _ = c := by sorry", before: [], after: [], unproved: true },
   ]);
-  assert.deepEqual([state(bare, "exact hP"), state(bare, "left: ⊢ P"), state(bare, "right: ⊢ Q"), state(bare, "⊢ P ∧ Q")], ["closes", "done", "open", "worked"]);
+  assert.deepEqual([state(bare, "exact hP"), state(bare, "left: ⊢ P"), state(bare, "right: ⊢ Q"), state(bare, "⊢ P ∧ Q")], ["closes", "done", "worked", "worked"]);
   // A line that draws nothing still ends the case before it.
   const zero = g("z", "P 0", []);
   const succ = g("s", "P (k + 1)", []);
@@ -229,4 +229,29 @@ test("a refused line draws nothing, and keeps the statement and the step it is i
   // Further in than the step above, it is part of that step; level with it, a tactic of its own.
   assert.deepEqual(under("    foo"), ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P worked", "right: ⊢ Q done", "exact hP -", "exact hQ closes"]);
   assert.deepEqual(under("  foo"), ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q done", "exact hP closes", "exact hQ closes"]);
+});
+
+test("a goal `case … =>` renamed keeps its node; a fact two cases share keeps both its names (goals as Lean gives them)", () => {
+  const start = [g("s", "P", [["hp", "A → P"]])];
+  const inl = g("l", "P", [["hp", "A → P"], ["h✝", "A", true]], "inl");
+  const inr = g("r", "P", [["hp", "A → P"], ["h✝", "A", true]], "inr");
+  const a = g("l2", "P", [["hp", "A → P"], ["a", "A"]]);
+  const b = g("r2", "P", [["hp", "A → P"], ["b", "A"]]);
+  const m = buildMap(start, [
+    { line: 0, text: "cases h", before: start, after: [inl, inr] },
+    { line: 1, text: "case inl a =>", before: [a], after: [a] },
+    { line: 2, text: "  exact hp a", before: [a], after: [] },
+    { line: 3, text: "case inr b =>", before: [b], after: [b] },
+    { line: 4, text: "  exact hp b", before: [b], after: [] },
+  ]);
+  assert.deepEqual(m.nodes.filter((n) => n.kind === "goal").map((n) => n.state), ["done", "done", "done"]);
+  assert.deepEqual(m.nodes.filter((n) => n.kind === "fact").map((n) => n.label).sort(), ["a : A", "b : A", "hp : A → P"]);
+  assert.ok(arrows(m).includes("a : A -uses-> exact hp a") && arrows(m).includes("b : A -uses-> exact hp b"));
+  // A goal that says something else is not taken for it.
+  const other = g("x", "Q", [["hp", "A → P"], ["a", "A"]]);
+  const no = buildMap(start, [
+    { line: 0, text: "cases h", before: start, after: [inl, inr] },
+    { line: 1, text: "case inl a => exact hq", before: [other], after: [] },
+  ]);
+  assert.deepEqual(no.nodes.filter((n) => n.kind === "goal").map((n) => n.state), ["worked", "open", "open"]);
 });

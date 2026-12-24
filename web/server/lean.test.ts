@@ -484,7 +484,7 @@ test("the proof map of a refused proof: the statement is never done, the step th
   // Level with its step: a `calc` line, the body of a `fun`, an open bracket.
   const chain = "(P : Prop) (hP : P) (a b c : ℕ) (h1 : a = b) (h2 : b = c) : P ∧ a = c";
   for (const last of ["foo", "by\n    exact foo"]) {
-    cases.push([chain, `constructor\n· exact hP\n· calc a = b := h1\n  _ = c := ${last}`, ["⊢ P ∧ a = c worked", "constructor -", "left: ⊢ P done", "right: ⊢ a = c worked", "exact hP closes", "calc a = b := h1 -"]]);
+    cases.push([chain, `constructor\n· exact hP\n· calc a = b := h1\n  _ = c := ${last}`, ["⊢ P ∧ a = c worked", "constructor -", "left: ⊢ P done", "right: ⊢ a = c worked", "exact hP closes", "calc a = b := h1 -", ...(last === "foo" ? [] : ["⊢ b = c open"])]]);
   }
   cases.push(["(P Q : Prop) (hP : P) : P ∧ (Q → Q)", "constructor\n· exact hP\n· exact fun h =>\n  foo", ["⊢ P ∧ (Q → Q) worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q → Q worked", "exact hP closes", "exact fun h => -"]]);
   cases.push([pq, "constructor\n· exact hP\n· exact (id\n  foo)", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q worked", "exact hP closes", "exact (id -"]]);
@@ -508,6 +508,68 @@ test("the proof map of a refused proof: the statement is never done, the step th
   // Past the lines the map is drawn for.
   const long = await checkExercise(leanServer(), { ...exercise("use-it"), id: "map", statement: pq, solution: "", forbid: [] }, `${"have := hP\n".repeat(59)}exact ⟨hP,\n  foo⟩`, undefined, true);
   assert.equal(buildMap(long.map!.start, long.map!.steps).nodes.find((n) => n.kind === "goal")?.state, "worked");
+});
+
+test("the proof map of a bare `calc`, of `case … =>` blocks, and of cases over several lines (lii-3i3, lii-vfa, lii-ej3)", { skip }, async () => {
+  const chain = "(a b c : ℕ) (h1 : a = b) (h2 : b = c) : a = c";
+  const either = "(A B P : Prop) (h : A ∨ B) (hp : A → P) (hq : B → P) : P";
+  const all = "(P : ℕ → Prop) (h0 : P 0) (hs : ∀ n, P n → P (n + 1)) (n : ℕ) : P n";
+  const beside = "(P : Prop) (hP : P) (a b c : ℕ) (h1 : a = b) (h2 : b = c) : a = c ∧ P";
+  const both = ["⊢ P done", "cases h -", "inl: ⊢ P done", "inr: ⊢ P done", "exact hp a closes", "exact hq b closes"];
+  const cases: [string, string, boolean, string[]][] = [
+    [chain, "calc\n  a = b := h1\n  _ = c := h2", true, ["⊢ a = c done", "calc closes"]],
+    [chain, "calc\n  a = b := h1\n  _ = c := by\n    rw [h2]", true, ["⊢ a = c done", "calc -", "⊢ b = c done", "rw [h2] closes"]],
+    // Not finished: refused, assumed, a step with a goal left, a chain that stops short.
+    [chain, "calc\n  a = b := h1\n  _ = c := foo", false, ["⊢ a = c worked", "calc -"]],
+    [chain, "calc\n  a = b := h1\n  _ = c := by sorry", false, ["⊢ a = c worked", "calc -"]],
+    [chain, "calc\n  a = b := h1\n  _ = c := by\n    sorry", false, ["⊢ a = c worked", "calc -", "⊢ b = c worked", "sorry -"]],
+    [chain, "calc\n  a = b := h1", false, ["⊢ a = c worked", "calc -", "⊢ b = c open"]],
+    // `case` names what Lean had named itself, and with that gives the goal a new id.
+    [either, "cases h\ncase inl a =>\n  exact hp a\ncase inr b =>\n  exact hq b", true, both],
+    [either, "cases h\nnext a =>\n  exact hp a\nnext b =>\n  exact hq b", true, both],
+    [either, "cases h\ncase inr b =>\n  exact hq b\ncase inl a =>\n  exact hp a", true, [...both.slice(0, 4), "exact hq b closes", "exact hp a closes"]],
+    [either, "cases h\ncase inl a =>\n  exact hp a\ncase inr b =>\n  exact foo", false, ["⊢ P worked", "cases h -", "inl: ⊢ P done", "inr: ⊢ P open", "exact hp a closes"]],
+    [either, "cases h\nnext a =>\n  exact foo\nnext b =>\n  exact hq b", false, ["⊢ P worked", "cases h -", "inl: ⊢ P open", "inr: ⊢ P done", "exact hq b closes"]],
+    [all, "induction n\ncase zero =>\n  exact h0\ncase succ k ih =>\n  exact hs k ih", true, ["⊢ P n done", "induction n -", "zero: ⊢ P 0 done", "succ: ⊢ P (k + 1) done", "exact h0 closes", "exact hs k ih closes"]],
+    // Lean's order, not the order drawn: `rotate_left` puts `inr` first.
+    ["(A P : Prop) (h : A ∨ A) (hp : A → P) : P", "cases h\nrotate_left\nnext a =>\n  exact hp a", false, ["⊢ P worked", "cases h -", "inl: ⊢ P open", "inr: ⊢ P done", "exact hp a closes"]],
+    // A `calc` that failed inside a `try` or a `first`, which Lean says on no line of it.
+    [chain, "try calc\n  a = c := h2\n  _ = c := h2", false, ["⊢ a = c open"]],
+    [chain, "try calc a = c := h2\n  _ = c := h2", false, ["⊢ a = c open"]],
+    [chain, "try calc\n  a = b := h1\n  _ = c := by\n    exact h1\nexact h1.trans h2", true, ["⊢ a = c done", "exact h1.trans h2 closes"]],
+    [chain, "first\n  | calc\n      a = c := h2\n      _ = c := h2\n  | exact h1.trans h2", true, ["⊢ a = c done", "| exact h1.trans h2 closes"]],
+    // Another goal waits: Lean shows that one on the steps, and they do nothing to it.
+    [beside, "constructor\ncalc\n  a = b := h1\n  _ = c := h2\nexact hP", true, ["⊢ a = c ∧ P done", "constructor -", "left: ⊢ a = c done", "right: ⊢ P done", "calc closes", "exact hP closes"]],
+    [beside, "constructor\ncalc\n  a = b := h1\n  _ = c := by exact h2", false, ["⊢ a = c ∧ P worked", "constructor -", "left: ⊢ a = c done", "right: ⊢ P open", "calc closes"]],
+    [beside, "constructor\ncalc\n  a = b := h1\n  _ = c := by\n    exact h2", false, ["⊢ a = c ∧ P worked", "constructor -", "left: ⊢ a = c done", "right: ⊢ P open", "calc -", "⊢ b = c done", "exact h2 closes"]],
+    // A `calc` that is a term proves its own fact, not the goal.
+    ["(P : Prop) (a b c : ℕ) (h1 : a = b) (h2 : b = c) (f : a = c → P) : P", "have k := calc\n  a = b := h1\n  _ = c := by\n    exact h2", false, ["⊢ P worked", "have k := calc -", "⊢ P open", "⊢ b = c done", "exact h2 closes"]],
+    // Cases inside a step end that step's own lines, not the `calc`.
+    ...(["foo", "l y"] as const).map((last): [string, string, boolean, string[]] => {
+      const ok = last !== "foo";
+      const inr = ok ? ["⊢ b = c done", "exact l y closes"] : ["⊢ b = c open"];
+      const state = ok ? "done" : "worked";
+      return [
+        "(A B : Prop) (h : A ∨ B) (a b c d : ℕ) (h1 : a = b) (k : A → b = c) (l : B → b = c) (h3 : c = d) : a = d",
+        `calc\n  a = b := h1\n  _ = c := by\n    cases h with\n    | inl x =>\n      exact k x\n    | inr y =>\n      exact ${last}\n  _ = d := by\n    exact h3`,
+        ok, [`⊢ a = d ${state}`, "calc -", `⊢ b = c ${state}`, "cases h with -", "⊢ b = c done", "exact k x closes", ...inr, "⊢ c = d done", "exact h3 closes"],
+      ];
+    }),
+    // The goal a short `calc` leaves has `calc` in its name.
+    [chain, "calc a = b := h1\n  _ = b := rfl\ncase calc.step =>\n  exact h2", true, ["⊢ a = c done", "calc a = b := h1 -", "⊢ b = c done", "exact h2 closes"]],
+    // The second case is the split's, not the first case's.
+    [either, "cases h with\n| inl a =>\n  exact hp a\n| inr b =>\n  sorry", false, ["⊢ P worked", "cases h with -", "⊢ P done", "exact hp a closes", "⊢ P worked", "sorry -"]],
+    [either, "cases h with\n| inl a =>\n  exact hp a\n| inr b =>\n  exact hq b", true, ["⊢ P done", "cases h with -", "⊢ P done", "exact hp a closes", "⊢ P done", "exact hq b closes"]],
+  ];
+  for (const [statement, body, solved, want] of cases) {
+    const r = await checkExercise(leanServer(), { ...exercise("use-it"), id: "map", statement, solution: "", forbid: [] }, body, undefined, true);
+    assert.equal(r.solved, solved, body);
+    const m = buildMap(r.map!.start, r.map!.steps);
+    assert.deepEqual(m.nodes.filter((n) => n.kind !== "fact").map((n) => `${n.label} ${n.state ?? "-"}`), want, body);
+    // A fact a `case` line named is drawn once, under that name, and every arrow has both its ends.
+    if (solved) assert.ok(!m.nodes.some((n) => n.label.includes("✝")), body);
+    assert.ok(m.edges.every((e) => m.nodes.some((n) => n.id === e.from) && m.nodes.some((n) => n.id === e.to)), body);
+  }
 });
 
 test("a right move changes the goal; a wrong move is an error on its line", { skip }, async () => {
