@@ -31,6 +31,10 @@
 //      to the text, and an exercise with `theorems` refuses any theorem
 //      outside that list and ALWAYS_ALLOWED. The report must arrive, on its
 //      own line, for a proof to be solved.
+//   6. With the theorem comes a report of whether `aesop` closed a goal in a
+//      part of the proof the learner left out and Lean filled in
+//      (lean/LeanIntoIt/Ran.lean), which nothing in the finished proof shows.
+//      It too must arrive when the whole proof is the learner's.
 //
 // `solved` means: none of the above, no error, and no `sorry`.
 //
@@ -65,7 +69,7 @@ export interface BodyDiagnostic {
 }
 
 /** One line, so that adding the replay's import moved no line number. */
-export const HEADER = "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Commands\n\n";
+export const HEADER = "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Ran import LeanIntoIt.Commands\n\n";
 /** Put on the theorem's own line, so no line number moves: Lean prints a
  *  function applied to an argument as the result, `y + 1 = 3` and not
  *  `(fun n ↦ n + 1 = 3) y` (which is what taking apart a “there is exactly
@@ -266,6 +270,24 @@ export function usesOf(diagnostics: Diagnostic[], body: string, given = ""): str
     if (m) return m[1].trim() === "none" ? [] : m[1].split(",").map((n) => n.trim()).filter(Boolean);
   }
   return null;
+}
+
+/** The source line of the theorem, which the report of what Lean ran unasked is made on: above the bracket and the body. */
+function statementLine(given: string): number {
+  return bodyLine(given) - 2;
+}
+
+const RAN = /^lii-ran: (aesop|none)$/;
+
+/**
+ * Whether Lean ran `aesop` for a part of the proof the learner left out
+ * (lean/LeanIntoIt/Ran.lean), or null when there is no report. Only a note on
+ * the theorem's own line counts, which no line of the body can make.
+ */
+export function ranOf(diagnostics: Diagnostic[], given = ""): "aesop" | "none" | null {
+  const line = statementLine(given);
+  const said = diagnostics.flatMap((d) => (d.severity === "info" && d.start.line === line ? [RAN.exec(d.message.trim())?.[1]] : []));
+  return said.includes("aesop") ? "aesop" : said.includes("none") ? "none" : null;
 }
 
 /** Where, in the assembled source, a body position is. */
@@ -644,9 +666,10 @@ export function toBody(diagnostics: Diagnostic[], body: string, given = ""): Bod
   const replay = replayLine(body, given);
   const uses = usesLine(body, given);
   const first = bodyLine(given);
+  const statement = statementLine(given);
   // The axiom report and the replay are the server's questions, judged on their own (judge).
   return diagnostics
-    .filter((d) => !isLinterRemark(d) && !(d.severity === "info" && d.start.line === audit) && !(d.start.line === replay && /^lii-replay: /.test(d.message)) && !(d.start.line === uses && /^lii-uses: /.test(d.message)))
+    .filter((d) => !isLinterRemark(d) && !(d.severity === "info" && d.start.line === audit) && !(d.start.line === replay && /^lii-replay: /.test(d.message)) && !(d.start.line === uses && /^lii-uses: /.test(d.message)) && !(d.start.line === statement && RAN.test(d.message.trim())))
     .map((d): BodyDiagnostic => {
       const line = d.start.line - first;
       const at = line < 0 ? null : blame(d.message, line, body);
@@ -820,21 +843,31 @@ export function forbiddenIn(body: string, forbidden: string[]): string[] {
  * Accepted on purpose (lii-by2): `simp` and `trivial`, which `xs[i]` tries
  * before `omega`. The theorems `simp` leaves behind do not tell it apart from
  * tactics that are allowed.
+ *
+ * `aesop` leaves no theorems of its own either, but there Lean's record of
+ * the tactics it ran tells (`ranOf`): some library definitions fill in what a
+ * proof leaves out with it (`SimpleGraph.symm`, a category's laws; lii-h63).
+ * Accepted on purpose: the `aesop` inside a tactic the learner did write
+ * (`positivity` for `0 < s.card`), and the one `fun_prop` may use for a side
+ * condition when Lean runs it for the functional calculus.
  */
-export function ranUnnamed(uses: string[], forbid: string[]): string[] {
-  if (!forbid.includes("omega") || standInsFor("omega").some((t) => forbid.includes(`+${t}`))) return [];
+export function ranUnnamed(uses: string[], forbid: string[], ran: "aesop" | "none" = "none"): string[] {
+  const off = (tactic: string) => forbid.includes(tactic) && !standInsFor(tactic).some((t) => forbid.includes(`+${t}`));
   const out: string[] = [];
-  if (uses.some((n) => n.startsWith("Lean.Omega."))) out.push("omega");
-  if (forbid.includes("grind") && uses.some((n) => /^(?:Nat\.ToInt|Lean\.Grind)\./.test(n))) out.push("lia");
+  if (off("omega")) {
+    if (uses.some((n) => n.startsWith("Lean.Omega."))) out.push("omega");
+    if (forbid.includes("grind") && uses.some((n) => /^(?:Nat\.ToInt|Lean\.Grind)\./.test(n))) out.push("lia");
+  }
+  if (off("aesop") && ran === "aesop") out.push("aesop");
   return out.map((t) => t + RAN_FOR_YOU);
 }
 
 /** What follows the name of a tactic the learner did not write (`ranUnnamed`). */
 const RAN_FOR_YOU = " (which Lean ran for you)";
 
-/** Whether a verdict's `forbidden` holds a tactic Lean ran unasked, so the learner needs telling what to do about it. */
-export function leanRanIt(forbidden: string[]): boolean {
-  return forbidden.some((f) => f.endsWith(RAN_FOR_YOU));
+/** Whether a verdict's `forbidden` holds one of these tactics as one Lean ran unasked, so the learner needs telling what to do about it. */
+export function leanRanIt(forbidden: string[], ...tactics: string[]): boolean {
+  return tactics.some((t) => forbidden.includes(t + RAN_FOR_YOU));
 }
 
 const FORBID_PATTERNS = new Map<string, RegExp>();
@@ -957,9 +990,9 @@ export interface Verdict {
  * `uses` is what `usesOf` read: the library theorems the proof refers to,
  * or null when Lean gave no report. It is judged only when the whole body is
  * the learner's: where the app wrote part of the proof, the theorems that
- * part uses are the app's.
+ * part uses are the app's. `ran` is what `ranOf` read, judged in the same case.
  */
-export function judge(diagnostics: BodyDiagnostic[], body: string, forbid: string[], axioms: string[] | null, replay: string | null, written = body, uses: string[] | null = [], theorems: string[] = []): Verdict {
+export function judge(diagnostics: BodyDiagnostic[], body: string, forbid: string[], axioms: string[] | null, replay: string | null, written = body, uses: string[] | null = [], theorems: string[] = [], ran: "aesop" | "none" | null = "none"): Verdict {
   const errors = diagnostics.filter((d) => d.severity === "error");
   const error = errors.find((d) => !UNSOLVED.test(d.message)) ?? null;
   const unfinished = !error && errors.some((d) => UNSOLVED.test(d.message));
@@ -971,7 +1004,7 @@ export function judge(diagnostics: BodyDiagnostic[], body: string, forbid: strin
   // A theorem the text already names is reported once, as written.
   const resolved = own ? refusedUses(uses ?? [], forbid, theorems).filter((n) => !named.some((w) => n === w || n.endsWith(`.${w}`))) : [];
   // Where the text names something forbidden, that is what ran, or reason enough.
-  const unnamed = own && !named.length ? ranUnnamed(uses ?? [], forbid) : [];
+  const unnamed = own && !named.length ? ranUnnamed(uses ?? [], forbid, ran ?? "none") : [];
   const forbidden = [...named, ...resolved, ...unnamed];
   const empty = isBlank(body);
   const escapes = escapesIn(body);
@@ -984,5 +1017,6 @@ export function judge(diagnostics: BodyDiagnostic[], body: string, forbid: strin
   else if (clean && replay === null) refusal = "Lean stopped before its kernel could check this proof a second time, so it is not accepted.";
   else if (clean && replay !== "ok") refusal = "Lean's kernel checked everything this proof added a second time, from the start, and refused part of it, so it is not accepted.";
   else if (clean && own && uses === null) refusal = "Lean stopped before it could report which theorems this proof uses, so it is not accepted.";
+  else if (clean && own && ran === null) refusal = "Lean stopped before it could report which tactics it ran for this proof, so it is not accepted.";
   return { solved: clean && forbidden.length === 0 && refusal === null, error, unfinished, forbidden, refusal };
 }

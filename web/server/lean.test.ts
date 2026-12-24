@@ -870,6 +870,23 @@ test("omega run by Lean unasked is refused where it is forbidden, and lia is kno
   assert.equal((await checkExercise(leanServer(), { ...own, forbid: ["simp"] }, viaSimp)).solved, true);
 });
 
+test("aesop run by Lean unasked is refused where it is forbidden, and only there (lii-h63)", { skip }, async () => {
+  const base = { ...exercise("typed"), statement: "(P Q : Prop) (h : P ∧ Q) : Q ∧ P", forbid: ["aesop"] };
+  const graph = (fields: string) => `let G : SimpleGraph Bool := { Adj := fun a b => a ≠ b ∧ (a = true → Q ∧ P)${fields} }\nhave s : G.Adj true false := SimpleGraph.Adj.symm (show G.Adj false true from ⟨Bool.false_ne_true, fun e => nomatch e⟩)\nexact s.2 rfl`;
+  const run = await checkExercise(leanServer(), base, graph(""));
+  assert.deepEqual([run.solved, run.forbidden, run.error, run.diagnostics.filter((d) => d.message.includes("lii-"))], [false, ["aesop (which Lean ran for you)"], null, []]);
+  assert.equal((await checkExercise(leanServer(), { ...base, forbid: ["omega"] }, graph(""))).solved, true, "allowed where aesop is");
+  // The same definition with the parts given is the learner's own work.
+  const own = ", symm := ⟨fun a b e => ⟨e.1.symm, fun _ => ⟨h.2, h.1⟩⟩⟩, loopless := ⟨fun a e => e.1 rfl⟩";
+  assert.equal((await checkExercise(leanServer(), base, graph(own))).solved, true);
+  // In the laws of a category, and in a definition above the proof, where it is the lesson's.
+  const iso = { ...base, statement: "(C : Type) [CategoryTheory.Category.{0} C] (X : C) : Nonempty (CategoryTheory.Iso X X)" };
+  assert.deepEqual((await checkExercise(leanServer(), iso, "exact ⟨{ hom := CategoryTheory.CategoryStruct.id X, inv := CategoryTheory.CategoryStruct.id X }⟩")).forbidden, ["aesop (which Lean ran for you)"]);
+  assert.equal((await checkExercise(leanServer(), { ...base, given: "def lesson : SimpleGraph ℕ := { Adj := fun a b => a ≠ b }" }, "exact ⟨h.2, h.1⟩")).solved, true);
+  // Accepted on purpose: inside a tactic the proof names.
+  assert.equal((await checkExercise(leanServer(), { ...base, statement: "(s : Finset ℕ) (h : s.Nonempty) : 0 < s.card" }, "positivity")).solved, true);
+});
+
 test("a lemma is refused by what the proof really uses: through a rewrite, against theorems and a forbid list", { skip }, async () => {
   const base = { ...exercise("typed"), forbid: [], statement: "(A B : Set ℕ) (hAB : A ⊆ B) (hBA : B ⊆ A) : A = B" };
   const strict = { ...base, theorems: ["Set.ext"] };

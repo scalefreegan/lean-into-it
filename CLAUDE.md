@@ -78,7 +78,8 @@ web/src/pages/           Home (the Path), Lesson, Review (#/review), Moves (#/mo
   the theorem must arrive and be clean, and so must the kernel replay under
   it (`#lii_replay`, `lean/LeanIntoIt/Replay.lean`) and the report of the
   library theorems the proof refers to (`#lii_uses`, `lean/LeanIntoIt/Uses.lean`),
-  which an exercise's `forbid` and `theorems` are also held to. Read the notes at the top of
+  which an exercise's `forbid` and `theorems` are also held to, and the note
+  of whether Lean ran `aesop` unasked (`lii-ran`, `lean/LeanIntoIt/Ran.lean`). Read the notes at the top of
   `proof.ts` before changing how the source is assembled.
 - The statement comes from the exercise file, never from the browser: the
   client sends a proof body and the server assembles the source.

@@ -253,13 +253,14 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
           {reply.forbidden.length > 0 && (
             <Notice tone="warn">
               This exercise is about doing the steps yourself, so <code className="font-mono">{reply.forbidden.join(", ")}</code> is switched off here.
-              {leanRanIt(reply.forbidden) && (
+              {leanRanIt(reply.forbidden, "omega", "lia") && (
                 <>
                   {" "}
                   Lean ran it to settle something your proof left unsaid. If the proof uses a statement inside its own proof, use <code className="font-mono">induction</code> instead. If it has an index such as{" "}
                   <code className="font-mono">xs[i]</code>, give the proof that it is in range: <code className="font-mono">xs[i]'h</code>.
                 </>
               )}
+              {leanRanIt(reply.forbidden, "aesop") && <> Lean ran it to fill in a part your proof left out, as some definitions in Mathlib have it do. Give that part yourself, or prove the goal without that definition.</>}
             </Notice>
           )}
           {reply.refusal && <Notice tone="warn">{reply.refusal}</Notice>}
