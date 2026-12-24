@@ -491,6 +491,15 @@ test("the proof map of a refused proof: the statement is never done, the step th
   // A case refused on its own line takes nothing from the case before it, nor from an earlier block.
   cases.push([all, "induction n with\n| zero =>\n  exact h0\n| succ k ih => exact foo", ["⊢ P n worked", "induction n with -", "⊢ P 0 done", "exact h0 closes"]]);
   cases.push([pq, "constructor\n· have k : P := by\n    exact hP\n  exact k\n· first\n  | exact foo\n  | exact hP", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q open", "have k : P := by -", "⊢ P done", "exact hP closes", "⊢ P done", "exact k closes"]]);
+  // After a block, the goal the refused line was to prove is drawn, open.
+  cases.push([pq, "constructor\n· have k : P := by\n    exact hP\n  exact foo\n· exact hQ", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P worked", "right: ⊢ Q done", "have k : P := by -", "⊢ P done", "exact hP closes", "⊢ P open", "exact hQ closes"]]);
+  cases.push([pq, "constructor\n· have k : P := by exact hP\n  exact foo\n· exact hQ", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P worked", "right: ⊢ Q done", "have k : P := by exact hP -", "⊢ P open", "exact hQ closes"]]);
+  // But a goal inside a term belongs to no earlier block.
+  for (const term of ["exact id (\n    by exact foo)", "exact id <|\n  by exact foo"]) {
+    cases.push([pq, `constructor\n· have k : P := by\n    exact hP\n  exact k\n· ${term}`, ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q worked", "have k : P := by -", "⊢ P done", "exact hP closes", "⊢ P done", "exact k closes", `${term.split("\n")[0]} -`]]);
+  }
+  // Patterns of a `fun` are no cases of an earlier split.
+  cases.push(["(A B P : Prop) (h : A ∨ B) (hp : A → P) (hq : B → P) : P ∧ (A ∨ B → P)", "constructor\n· cases h with\n  | inl a => exact hp a\n  | inr b => exact hq b\n· exact fun\n  | .inl a => hp a\n  | .inr b => foo", ["⊢ P ∧ (A ∨ B → P) worked", "constructor -", "left: ⊢ P done", "right: ⊢ A ∨ B → P worked", "cases h with -", "⊢ P done", "| inl a => exact hp a closes", "⊢ P done", "| inr b => exact hq b closes", "exact fun -"]]);
   for (const [statement, body, want] of cases) {
     const r = await checkExercise(leanServer(), { ...exercise("use-it"), id: "map", statement, solution: "", forbid: [] }, body, undefined, true);
     assert.equal(r.solved, false, body);

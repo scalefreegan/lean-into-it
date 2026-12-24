@@ -30,7 +30,7 @@ export interface StepGoals {
   text: string;
   before: MapGoal[];
   after: MapGoal[];
-  /** Lean refused the line. It draws nothing, unless it is the head of a block
+  /** Lean refused the line. Its goal is still to prove, and it draws no move, unless it is the head of a block
    *  whose lines Lean still ran (\`induction n with\` missing a case). Neither the
    *  statement nor the goal of a step it is written inside of is ever done. */
   refused?: true;
@@ -90,6 +90,8 @@ export function namesInLine(text: string): Set<string> {
 
 /** A line without its comment. */
 const codeOf = (text: string) => text.replace(/--.*$/, "").trimEnd();
+/** A case, or a pattern of a `fun` or `intro`. */
+const CASE = /^\s*\|/;
 /** A line that ends by opening a block. */
 const OPENS = /(\bwith|\bby|=>|:=)\s*$/;
 
@@ -205,31 +207,33 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
    *  goal there (the middle of a step often has none), and, once drawn, its move and
    *  the goals that works on. A line that draws nothing is here
    *  too: `| succ k ih =>` ends the case before it. */
-  const lines: { indent: number; text: string; goal: boolean; drawn: { move: MapNode; on: MapNode[] } | null }[] = [];
-  /** A `calc` line (`_ = c := h`) is inside its `calc` even when level with it. */
-  const indentOf = (text: string) => /^\s*(?:[·•.]\s+)?/.exec(text)![0].length + (/^\s*_\s/.test(text) ? 1 : 0);
+  const lines: { step: StepGoals; indent: number; text: string; goal: boolean; drawn: { move: MapNode; on: MapNode[] } | null }[] = [];
+  /** A `calc` line (`_ = c := h`) and a case (`| inr b => …`) are inside their step even when level with it. */
+  const indentOf = (text: string) => /^\s*(?:[·•.]\s+)?/.exec(text)![0].length + (/^\s*[_|]\s/.test(text) ? 1 : 0);
   /** Whether the step last begun, no further in than `indent`, has a bracket still open. */
   const unclosed = (indent: number) => {
     const text = lines.slice(Math.max(0, lines.findLastIndex((l) => l.goal && l.indent <= indent))).map((l) => codeOf(l.text)).join("\n");
     return (text.match(/[([{⟨]/g)?.length ?? 0) > (text.match(/[)\]}⟩]/g)?.length ?? 0);
   };
+  /** Whether a line goes on with the step before it, though no further in. It is
+   *  known by Lean having no goal there, or only the goal that comes after the
+   *  step, or by how the line before it ends. For a refused line only how the
+   *  lines before it end counts (`fun h =>`, an open bracket): a tactic of its
+   *  own that fails has no goal there either when the step before it finished
+   *  (`no goals`). */
+  const goesOn = (step: StepGoals): boolean =>
+    (!step.refused && (!step.before.length || (step.after.some((g) => g.id === step.before[0].id) && step.after.every((g) => step.before.some((b) => b.id === g.id))))) ||
+    (step.refused && (/=>$/.test(codeOf(lines.at(-1)?.text ?? "")) || unclosed(indentOf(step.text)))) ||
+    /(?::=|<\||[([{⟨,])\s*$/.test((lines.at(-1)?.text ?? "").replace(/--.*$/, ""));
   /** The moves drawn whose step a line is written inside of, innermost first:
    *  going up, each line set in less than those below it. A line that goes on
    *  with the step before it may start no further in than that step does
-   *  (`exact id <|` then `sorry`). It is known by Lean having no goal there, or
-   *  only the goal that comes after the step, or by how the line before it ends.
-   *  For a refused line only how the lines before it end counts (`fun h =>`, an
-   *  open bracket): a tactic of its own that fails has no goal there either when
-   *  the step before it finished (`no goals`). */
+   *  (`exact id <|` then `sorry`): see `goesOn`. */
   const around = (step: StepGoals): { move: MapNode; on: MapNode[] }[] => {
     let indent = indentOf(step.text);
     let above = lines.length;
     const found: { move: MapNode; on: MapNode[] }[] = [];
-    const goesOn =
-      (!step.refused && (!step.before.length || (step.after.some((g) => g.id === step.before[0].id) && step.after.every((g) => step.before.some((b) => b.id === g.id))))) ||
-      (step.refused && (/=>$/.test(codeOf(lines.at(-1)?.text ?? "")) || unclosed(indent))) ||
-      /(?::=|<\||[([{⟨,])\s*$/.test((lines.at(-1)?.text ?? "").replace(/--.*$/, ""));
-    if (goesOn) {
+    if (goesOn(step)) {
       // The line the step starts on, drawn or not: a bare `calc` draws nothing,
       // and the line drawn before it belongs to another goal.
       const near = lines.findLastIndex((l) => l.goal && l.indent <= indent);
@@ -253,19 +257,25 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
       delete d.move.state;
       for (const n of d.on) blocked.add(n.id);
     }
-    const line: (typeof lines)[number] = { indent: indentOf(step.text), text: step.text, goal: step.before.length > 0, drawn: null };
+    const goesOnAt = goesOn(step);
+    const line: (typeof lines)[number] = { step, indent: indentOf(step.text), text: step.text, goal: step.before.length > 0, drawn: null };
     lines.push(line);
     const acted = step.before[0];
-    if (step.refused && !OPENS.test(codeOf(step.text))) {
-      // A case refused on its own line (`| inr b => exact foo`) draws no goal: the split it belongs to is not done.
+    const draws = !step.refused || OPENS.test(codeOf(step.text));
+    if (!draws && CASE.test(step.text)) {
+      // A case refused on its own line (`| inr b => exact foo`) draws no goal: the
+      // split it belongs to, the nearest line above that is not a case, is not done.
       const indent = step.text.search(/\S/);
-      const split = /^\s*\|.*=>/.test(step.text) ? heads.findLast((h) => /\bwith$/.test(codeOf(h.step.text)) && h.step.text.search(/\S/) <= indent) : undefined;
-      if (split) blocked.add(split.from.id);
+      const above = lines.slice(0, -1).findLast((l) => l.text.search(/\S/) <= indent && (!CASE.test(l.text) || /\bwith$/.test(codeOf(l.text))));
+      const split = heads.findLast((h) => h.step === above?.step);
+      if (split && /\bwith$/.test(codeOf(split.step.text))) blocked.add(split.from.id);
       continue;
     }
     if (!acted?.id) continue;
     let from = goalNode.get(acted.id);
     if (!from) {
+      // A refused line inside a step (`by exact foo)`) has a goal of its own, which no head made.
+      if (!draws && (goesOnAt || lines.slice(0, -1).findLast((l) => l.goal && l.indent <= line.indent)?.indent !== line.indent)) continue;
       // First seen inside a block: made by the last line before it, no more
       // indented, that opened one (for \`| succ k ih => …\`, \`induction n with\`).
       const indent = step.text.search(/\S/);
@@ -277,6 +287,8 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
       putMade(head.move, [head.from], [acted], head.step.line, () => true);
       from = goalNode.get(acted.id)!;
     }
+    // Its goal is still to prove; the line itself did nothing.
+    if (!draws) continue;
     const old = new Set(step.before.map((g) => g.id));
     const made = step.after.filter((g) => g.id && !old.has(g.id) && !goalNode.has(g.id));
     const kept = step.after.some((g) => g.id === acted.id);
