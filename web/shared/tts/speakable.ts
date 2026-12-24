@@ -299,7 +299,7 @@ export function spokenGaps(source: string): SpokenGap[] {
 }
 
 /** The characters of running text that no table knows how to say, and "[" for
- *  a square bracket that is neither an interval nor plainly a list. */
+ *  a square bracket that may be read wrongly (intervalsIn). */
 export function unsaidSymbols(source: string): string[] {
   const out = new Set<string>();
   for (const { kind, raw } of segmentBlocks(source)) {

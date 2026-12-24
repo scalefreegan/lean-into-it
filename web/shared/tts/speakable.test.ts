@@ -221,6 +221,9 @@ test("what touches an interval's brackets stays apart from its ends", () => {
   assert.equal(said("[0, 1]² and [a, b]ᶜ"), "the interval from 0 to 1, squared and the interval from a to b, complement.");
   assert.equal(said("([0, 1], x)"), "(the interval from 0 to 1, x).");
   assert.equal(said("\"[0, 1]\""), "\"the interval from 0 to 1\".");
+  // Nothing said after the bracket: no comma either.
+  assert.equal(said("on [0, 1]ⁿ, so"), "on the interval from 0 to 1, so.");
+  assert.equal(said("|[0, 1]| and [0, 1]…"), "the interval from 0 to 1 and the interval from 0 to 1.");
   assert.equal(said("x∈[0,1]"), "x in the interval from 0 to 1.");
 });
 
@@ -242,6 +245,9 @@ test("two things in brackets are a list where the line is about lists, or after 
   assert.equal(said("f [x] is [x, y]"), "f the list x is the list x, y.");
   assert.equal(said("**rw** [h, k]"), "rewrite the list h, k.");
   assert.deepEqual(unsaidSymbols("the list xs = [1, 2]"), ["["]);
+  assert.equal(said("simp only [h, k]"), "simp only the list h, k.");
+  // The word "interval" settles it.
+  assert.equal(said("A list of facts about the interval [0, 1]"), "A list of facts about the interval from 0 to 1.");
   // Lean's own brackets in code say nothing about the line.
   assert.equal(said("By `rw [h]`, on [0, 1]"), "By rewrite h, on the interval from 0 to 1.");
 });

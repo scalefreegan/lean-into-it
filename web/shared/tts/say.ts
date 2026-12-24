@@ -383,6 +383,10 @@ function bracketAt(text: string, start: number): { end: number; commas: number[]
   return { end: -1, commas, interval: false };
 }
 
+const INTERVAL = /^intervals?$/i;
+/** The word a bracket comes straight after; the move, for "simp only [h, k]". */
+const wordBefore = (text: string) => /([\p{L}_]+)(?:\s+only)?[\s*]*$/u.exec(text.slice(-40))?.[1] ?? "";
+
 /** What is said at an interval's comma. An open end at infinity goes without saying. */
 function betweenEnds(text: string, { start, commas: [comma], end }: { start: number; commas: number[]; end: number }): string {
   const without = (bracket: string, side: string) => "()".includes(bracket) && !side.includes("∞");
@@ -397,7 +401,7 @@ export interface Around {
 
 /** The intervals written in brackets in a stretch of running text: [0, 1],
  *  [0, 1), (0, 1]. In a line about lists (the word, `::`, `++`, a [] or an
- *  [x]) and after a move (rw [h, k]), [a, b] is a list. `unread` says a square
+ *  [x]) and after a move (rw [h, k]), [a, b] is a list, unless the word "interval" is right before it. `unread` says a square
  *  bracket may be neither, or be read wrongly: an author should reword it. */
 export function intervalsIn(text: string, { line, before }: Around = { line: text, before: "" }): { intervals: Interval[]; unread: boolean } {
   const lists = /\blists?\b|::|\+\+/i.test(line) || /\[[^\],]*\]/.test(line.replace(/`[^`]*`/g, "").replace(/[*]/g, ""));
@@ -407,9 +411,9 @@ export function intervalsIn(text: string, { line, before }: Around = { line: tex
     if (text[i] !== "[" && text[i] !== "(") continue;
     const { end, commas, interval } = bracketAt(text, i);
     const closed = text[i] === "[" && text[end] === "]";
-    const last = /([\p{L}_]+)[\s*]*$/u.exec(before + text.slice(0, i))?.[1] ?? "";
+    const last = wordBefore(before + text.slice(0, i));
     const named = closed && (/^lists?$/i.test(last) || FACT_LISTS.has(last));
-    if (interval && !named && !(closed && lists)) {
+    if (interval && !named && !(closed && lists && !INTERVAL.test(last))) {
       intervals.push({ start: i, commas, end });
       i = end;
     } else if (text[i] === "[" && !named && (!closed || commas.length)) unread = true;
@@ -422,21 +426,24 @@ export function sayRuns(text: string, around: Around = { line: text, before: "" 
   const said = new Map<number, string>();
   for (const interval of intervalsIn(text, around).intervals) {
     const { start, commas, end } = interval;
-    said.set(start, /\bintervals?\s*$/i.test(around.before + text.slice(0, start)) ? " from " : " the interval from ");
+    said.set(start, INTERVAL.test(wordBefore(around.before + text.slice(0, start))) ? " from " : " the interval from ");
     said.set(commas[0], betweenEnds(text, interval));
-    // What touches the bracket is done to the interval, not to its end: [0, 1]² is "from 0 to 1, squared".
-    said.set(end, /^[^\s\p{Pe}\p{Pf}\p{Pd}.,;:!?"'…]/u.test(text.slice(end + 1)) ? ", " : "");
+    said.set(end, "");
   }
   return [...text.matchAll(/\S+/g)].map(({ 0: run, index }) => {
     const marks = [...run.matchAll(/[[\](),]/g)].filter((m) => said.has(index + m.index));
     if (!marks.length) return sayText(run).text;
     let say = "";
     let from = 0;
-    for (const m of marks) {
-      say += sayText(run.slice(from, m.index)).text + said.get(index + m.index);
-      from = m.index + 1;
+    for (const end of [...marks.map((m) => m.index), run.length]) {
+      const piece = run.slice(from, end);
+      const words = /^…+$/.test(piece) ? "" : sayText(piece).text;
+      // What touches the closing bracket is done to the interval, not to its end: [0, 1]² is "from 0 to 1, squared".
+      const after = said.get(index + from - 1) === "" && /^[^\p{Pe}\p{Pf}\p{Pd}.,;:!?"']/u.test(words);
+      say += (after ? ", " : "") + words + (said.get(index + end) ?? "");
+      from = end + 1;
     }
-    return tidy(say + sayText(run.slice(from)).text);
+    return tidy(say);
   });
 }
 
