@@ -334,4 +334,10 @@ test("filter_upwards: a goal that is not an eventually, a name too many, and the
   assert.match(explain(wants, "", at("filter_upwards [h1] with n hn\nhave := Set.mem_of_mem_inter_left hn", 1, 34, 36)) ?? "", /^In Set\.mem_of_mem_inter_left hn, hn says “p n”/);
   assert.match(explain(intro, "", at("filter_upwards [h1] with n hn using by intro x", 0, 45, 46)) ?? "", /^There is nothing to assume here/);
   assert.match(explain("Type mismatch\n  Filter.mp_mem (hl 1 one_pos) ?m.33\nhas type\n  ?m.38 ∈ Filter.atTop\nbut is expected to have type\n  ∃ n, |a n| < 1") ?? "", /This goal is not an “eventually”/);
+  // A fact "∃ᶠ" (frequently) is not an "eventually" written out: it does not get that advice.
+  const freq = "Application type mismatch: The argument\n  hf\nhas type\n  ∀ ε > 0, ∃ᶠ (n : ℕ) in Filter.atTop, |a n| < ε\nbut is expected to have type\n  ?m.26 ∈ Filter.atTop\nin the application\n  Filter.mp_mem hf";
+  assert.match(explain(freq) ?? "", /a “for all”, which does not go in the brackets/);
+  // Where the names on both sides of a membership are unknown, the fact is to blame, not the filter_upwards line.
+  const unknown = "Type mismatch\n  Set.mem_of_mem_inter_left ?m.112\nhas type\n  ?m.109 ∈ ?m.110\nbut is expected to have type\n  1 = 2";
+  assert.match(explain(unknown, "", at("filter_upwards [h1] with n hn\nhave h3 : (1:ℕ) = 2 := Set.mem_of_mem_inter_left hn", 1, 20, 56)) ?? "", /^Set\.mem_of_mem_inter_left \?m\.112 says “\?m\.109 ∈ \?m\.110”/);
 });

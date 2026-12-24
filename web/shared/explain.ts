@@ -121,7 +121,7 @@ const NOT_EVENTUALLY = "filter_upwards proves a goal that says something holds e
 function notForFilterUpwards(fact: string, says: string, filter: string): string {
   const takes = `filter_upwards takes, in its brackets, facts that say something holds eventually, here “∀ᶠ … in ${filter}, …”. ${fact} says “${says}”`;
   if (/^∀ᶠ|=ᶠ\[|≤ᶠ\[/.test(says)) return `${takes}, which is an “eventually”, but not about the same thing as the goal.`;
-  if (/^∀.*ᶠ/.test(says)) return `${takes}: it is an “eventually” only once it is given what comes before that.`;
+  if (/^∀[\s\S]*(?:∀ᶠ|=ᶠ\[|≤ᶠ\[)/.test(says)) return `${takes}: it is an “eventually” only once it is given what comes before that.`;
   // "From some place on" written out, about n ≥ N in the goal's own kind of number or another: Lean's message does not say which.
   const atTop = filter === "Filter.atTop";
   const sameKind = "if it is about the same kind of number as the goal";
@@ -162,7 +162,7 @@ export function explain(message: string, context?: string, place?: Place): strin
     return NOT_EVENTUALLY;
   }
   // A fact that says n ∈ ?m.26. (Where that is only what a lemma wants, the fact is not to blame.)
-  if (place && /\bfilter_upwards\b/.test(place.before) && /(?:has type|is a proof of)\n\s*\S+ ∈ \?m\.\d+\s*(?:\n|$)|^[^\s:]+ : \S+ ∈ \?m\.\d+$/m.test(message)) {
+  if (place && /\bfilter_upwards\b/.test(place.before) && /(?:has type|is a proof of)\n\s*(?!\?)\S+ ∈ \?m\.\d+\s*(?:\n|$)|^[^\s:]+ : (?!\?)\S+ ∈ \?m\.\d+$/m.test(message)) {
     return "This comes from the filter_upwards line before it: Lean refused a fact in its brackets, and so does not know what the names after with say. Put that line right first.";
   }
   if ((m = /^Tactic `apply` failed: could not unify the conclusion of `([^`]+)`\n\s*(.+)\nwith the goal\n\s*(.+)/.exec(message))) {
