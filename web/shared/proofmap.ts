@@ -98,14 +98,19 @@ const OPENS = /(\bwith|\bby|=>|:=)\s*$/;
 const SPLITS = /\bwith\s*(\||$)/;
 /** `case inl a =>` and `next a =>`: the goal's case name (none for `next` and `case _`). */
 const FOCUS = /^\s*(?:[·•.]\s+)?(?:next\b|case\s+([^\s=|]+))[^|]*?=>/;
-/** A `calc` whose first step is not finished on its own line. */
-const CALC = /\bcalc\b(?!.*:=)/;
+/** A `calc` that is the tactic, not a term inside one (`have k := calc …`). */
+const CALC_TACTIC = /^\s*(?:(?:[·•.(|]|try|repeat|first|any_goals|all_goals|exact|refine|(?:case\b|next\b|\|)[^|=]*=>)\s*)*calc\b/;
 
 const WORDS = /[\p{L}_][\p{L}\p{N}_'!?✝₀-₉⁰¹²³⁴-⁹]*|\S/gu;
 /** Whether two texts are the same but for names Lean made up (`n✝`), which `case … =>` renames. */
 const sameButNames = (a: string, b: string): boolean => {
   const [x, y] = [a.match(WORDS) ?? [], b.match(WORDS) ?? []];
   return x.length === y.length && x.every((w, i) => w === y[i] || w.includes("✝") || y[i].includes("✝"));
+};
+/** Whether two goals say the same, one perhaps read from an error's text (no id). */
+const sameGoal = (a: MapGoal, b: MapGoal): boolean => {
+  const said = (g: MapGoal) => [g.target.replace(/\s+/g, " "), ...g.facts.map((f) => f.name).sort()].join("\n");
+  return said(a) === said(b) && (!a.caseName || !b.caseName || a.caseName === b.caseName);
 };
 /** Whether `b` is the goal `a` with names given to what Lean named itself. */
 const renamed = (a: MapGoal, b: MapGoal): boolean =>
@@ -271,58 +276,72 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
   };
   /** Goals a `case … =>` or `next … =>` has already taken up. */
   const focused = new Set<MapNode>();
+  /** The goals Lean listed before and after each line so far, in its order. */
+  const listed: MapGoal[][] = [];
   /** The goal a `case inl a =>` or `next a =>` works on. Lean gives it a new id
    *  when the line names something in it, so it is found by its case name and by
-   *  what it says: the latest made that nothing has worked on yet. */
+   *  what it says, among the goals nothing has worked on yet: the first of them
+   *  in the last list of Lean's that has any (`swap` and the like reorder them). */
   const focus = (step: StepGoals, acted: MapGoal): MapNode | undefined => {
     const tag = FOCUS.exec(step.text)![1];
     const named = (g: MapGoal) => !tag || tag === "_" || g.caseName === tag || !!g.caseName?.endsWith(`.${tag}`);
-    let found: MapNode | undefined;
-    for (const [n, g] of goalAt) if (!worked.has(n.id) && !focused.has(n) && named(g) && renamed(g, acted) && (!found || n.row > found.row)) found = n;
-    if (!found) return undefined;
-    // It is shown from here on with the names the line gave.
-    const was = goalAt.get(found)!;
-    found.label = found.label.replace(/⊢ [^]*$/, () => `⊢ ${acted.target}`);
+    const fits = new Set([...goalAt].filter(([n, g]) => !worked.has(n.id) && !focused.has(n) && named(g) && renamed(g, acted)).map(([n]) => n));
+    const nodes = (list: MapGoal[]) => list.flatMap((g) => (g.id && goalNode.has(g.id) ? [goalNode.get(g.id)!] : [])).filter((n) => fits.has(n));
+    const last = listed.findLast((list) => nodes(list).length);
+    return last && nodes(last)[0];
+  };
+  /** Show a goal and its facts from here on with the names a `case` line gave them. */
+  const rename = (goal: MapNode, now: MapGoal): void => {
+    const was = goalAt.get(goal)!;
+    goal.label = goal.label.replace(/⊢ [^]*$/, () => `⊢ ${now.target}`);
     was.facts.forEach((f, i) => {
-      const [old, now] = [factKey(f), factKey(acted.facts[i])];
+      const [old, key] = [factKey(f), factKey(now.facts[i])];
       const fact = factNode.get(old);
-      if (old === now || !fact || factNode.has(now)) return;
+      if (old === key || !fact || factNode.has(key)) return;
       // Another goal may have the fact under its old name: then this is one more.
-      if ([...goalAt].some(([n, g]) => n !== found && g.facts.some((k) => factKey(k) === old))) {
-        const more = putFact(acted.facts[i], found.row, fact.line);
+      if ([...goalAt].some(([n, g]) => n !== goal && g.facts.some((k) => factKey(k) === old))) {
+        const more = putFact(now.facts[i], goal.row, fact.line);
         for (const e of edges.filter((e) => e.to === fact.id && e.kind === "makes")) edges.push({ ...e, to: more.id });
         return;
       }
-      const id = `fact:${now}`;
+      const id = `fact:${key}`;
       for (const e of edges) {
         if (e.from === fact.id) e.from = id;
         if (e.to === fact.id) e.to = id;
       }
       byId.delete(fact.id);
       fact.id = id;
-      fact.label = now;
+      fact.label = key;
       byId.set(id, fact);
       factNode.delete(old);
-      factNode.set(now, fact);
+      factNode.set(key, fact);
     });
-    goalAt.set(found, acted);
-    goalNode.set(acted.id!, found);
-    focused.add(found);
-    return found;
+    goalAt.set(goal, now);
+    goalNode.set(now.id!, goal);
+    focused.add(goal);
   };
-  /** A `calc` with its steps on the lines under it: Lean shows its goal on its own
-   *  line only, and nothing on the steps but the goals their `by` opens. It is
-   *  drawn at its first step, and makes those goals. */
-  let calc: { line: (typeof lines)[number]; from: MapNode; acted: MapGoal } | null = null;
-  for (const step of steps) {
-    if (calc && indentOf(step.text) <= calc.line.indent) calc = null;
-    if (calc && !step.before.length) {
-      calc.line.drawn ??= { move: putMove(calc.line.step, [calc.from], calc.acted, true), on: [calc.from] };
-      const { move } = calc.line.drawn;
-      const made = step.after.filter((g) => g.id && !goalNode.has(g.id));
-      if (made.length) {
-        delete move.state;
-        putMade(move, [calc.from], made, step.line, (f) => !!f.inserted);
+  /** The goals Lean says are still to prove when the proof ends. */
+  const left = steps.filter((s) => s.refused && !s.text).flatMap((s) => s.before);
+  /** Whether a goal is still there after line `i`: Lean shows it again, or as left over. */
+  const still = (g: MapGoal, i: number): boolean => steps.slice(i + 1).some((s) => s.before.some((b) => b.id === g.id)) || left.some((l) => sameGoal(l, g));
+  /** The `calc`s a line is written inside of, innermost last. On the lines of its
+   *  steps Lean shows no goal of the `calc`'s own, only those that wait beside it
+   *  (`outside`) and those the `by` of a step opens, which the `calc` makes. One
+   *  with nothing on its own line (`calc` alone) is drawn at its first step.
+   *  Lean does not say on any line that a `calc` failed inside a `try` or a
+   *  `first`: its goal is then `still` there, `on` is empty, and nothing is drawn. */
+  const calcs: { line: (typeof lines)[number]; end: number; on: MapNode[]; acted: MapGoal; outside: Set<string | null> }[] = [];
+  for (const [at, sent] of steps.entries()) {
+    while (calcs.length && at >= calcs.at(-1)!.end) calcs.pop();
+    const calc = calcs.at(-1);
+    let step = sent;
+    if (calc && (!sent.before.length || calc.outside.has(sent.before[0].id))) {
+      step = { ...sent, before: [], after: sent.after.filter((g) => !calc.outside.has(g.id)) };
+      if (calc.on.length) calc.line.drawn ??= { move: putMove(calc.line.step, calc.on, calc.acted, true), on: calc.on };
+      const made = step.refused ? [] : step.after.filter((g) => g.id && !goalNode.has(g.id));
+      if (made.length && calc.line.drawn) {
+        delete calc.line.drawn.move.state;
+        putMade(calc.line.drawn.move, calc.line.drawn.on, made, step.line, (f) => !!f.inserted);
       }
     }
     // The steps this line is inside of (`exact ⟨hP,` then `sorry⟩`, `have h : P :=`
@@ -347,11 +366,14 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
       continue;
     }
     if (!acted?.id) continue;
+    const known = new Set<string | null>([...goalNode.keys(), ...step.before.map((g) => g.id)]);
     let from = goalNode.get(acted.id);
     if (!from && FOCUS.test(step.text)) {
       from = focus(step, acted);
       if (!from) continue;
+      rename(from, acted);
     }
+    listed.push(step.before, step.after);
     if (!from) {
       // A refused line inside a step (`by exact foo)`) has a goal of its own, which no head made.
       if (!draws && (goesOnAt || lines.slice(0, -1).findLast((l) => l.goal && l.indent <= line.indent)?.indent !== line.indent)) continue;
@@ -360,13 +382,18 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
       const indent = step.text.search(/\S/);
       // A case is never made by the case before it, but by the line that split the goal.
       const isCase = CASE.test(step.text);
-      const above = heads.filter((h) => h.step.line < step.line && h.step.text.search(/\S/) <= indent && continues(h, acted) && !(isCase && CASE.test(h.step.text) && !SPLITS.test(codeOf(h.step.text))));
+      const above = heads.filter((h) => h.step.line > (calc?.line.step.line ?? -1) && h.step.line < step.line && h.step.text.search(/\S/) <= indent && continues(h, acted) && !(isCase && CASE.test(h.step.text) && !SPLITS.test(codeOf(h.step.text))));
       const head = (isCase ? above.findLast((h) => SPLITS.test(codeOf(h.step.text))) : undefined) ?? above.at(-1);
-      if (!head) continue;
-      head.move ??= putMove(head.step, [head.from], head.acted, false);
-      // It finished its own part, not the goal it worked on: that goes on below.
-      if (head.inline) delete head.move.state;
-      putMade(head.move, [head.from], [acted], head.step.line, () => true);
+      if (head) {
+        head.move ??= putMove(head.step, [head.from], head.acted, false);
+        // It finished its own part, not the goal it worked on: that goes on below.
+        if (head.inline) delete head.move.state;
+        putMade(head.move, [head.from], [acted], head.step.line, () => true);
+      } else if (calc?.line.drawn && draws) {
+        // Or by the `calc` it is written inside of.
+        delete calc.line.drawn.move.state;
+        putMade(calc.line.drawn.move, calc.line.drawn.on, [acted], step.line, () => true);
+      } else continue;
       from = goalNode.get(acted.id)!;
     }
     // Its goal is still to prove; the line itself did nothing.
@@ -384,12 +411,22 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
     const ends = OPENS.test(code);
     const inline = !ends && /:=\s*by\b/.test(code);
     const opens = ends || inline;
+    if (/\bcalc\b/.test(code) && !step.refused) {
+      const under = steps.findIndex((s, i) => i > at && (indentOf(s.text) <= line.indent || /^\s*\|\s/.test(s.text)));
+      const end = under < 0 ? steps.length : under;
+      if (end > at + 1) {
+        const tactic = CALC_TACTIC.test(code);
+        const goals = every ? step.before : [acted];
+        const on = tactic ? goals.filter((g) => goalNode.has(g.id!) && !still(g, at)).map((g) => goalNode.get(g.id!)!) : [];
+        calcs.push({ line, end, on, acted, outside: new Set([...known, ...(tactic ? [] : step.after.map((g) => g.id))]) });
+        if (tactic && !on.length) continue;
+      }
+    }
     // A line that leaves the goal it works on as it was, and makes nothing, is
     // the head of a step written over several lines: drawn when its block shows what it made.
     if (kept && !made.length) {
       if (opens) heads.push({ step, from, acted, move: null, inline });
       if (step.refused) blocked.add(from.id);
-      else if (CALC.test(code)) calc = { line, from, acted };
       continue;
     }
     const move = putMove(step, on.length ? on : [from], acted, !made.length && !step.unproved);

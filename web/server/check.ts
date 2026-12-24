@@ -457,7 +457,7 @@ async function checkBody(lean: LeanServer, exercise: Exercise, body: string, wri
     diagnostics,
     forbidden: verdict.forbidden,
     refusal: verdict.refusal,
-    ...(map ? { map: proofMapOf(result, lines, mapFrom, new Set(diagnostics.flatMap((d) => (d.severity === "error" && d.line !== null ? [d.line] : []))), verdict.solved ? NOTHING_ASSUMED : assumedLines(body, diagnostics)) } : {}),
+    ...(map ? { map: proofMapOf(result, lines, mapFrom, new Set(diagnostics.flatMap((d) => (d.severity === "error" && d.line !== null ? [d.line] : []))), verdict.solved ? NOTHING_ASSUMED : assumedLines(body, diagnostics), unsolvedGoals(diagnostics), diagnostics.some((d) => d.severity === "error" && d.line === null)) } : {}),
     ...(unchanged ? { unchanged: true as const } : {}),
   };
 }
@@ -496,7 +496,7 @@ const NOTHING_ASSUMED: ReturnType<typeof assumedLines> = { written: new Set(), s
  *  recovery, not the line's work): the step it is written inside of is not
  *  done either. A line Lean gave no goals for (after an error, the rest of
  *  its block) is left out. */
-function proofMapOf(result: LeanCheck, lines: ReturnType<typeof mapLines>, from: number, errorLines: Set<number>, assumed: ReturnType<typeof assumedLines>): NonNullable<CheckReply["map"]> {
+function proofMapOf(result: LeanCheck, lines: ReturnType<typeof mapLines>, from: number, errorLines: Set<number>, assumed: ReturnType<typeof assumedLines>, left: Goal[], onStatement: boolean): NonNullable<CheckReply["map"]> {
   const steps: StepGoals[] = [];
   lines.forEach((l, i) => {
     const before = result.structured[from + 2 * i];
@@ -513,6 +513,11 @@ function proofMapOf(result: LeanCheck, lines: ReturnType<typeof mapLines>, from:
   });
   // An error past the lines the map is drawn for still refuses the proof.
   for (const line of errorLines) if (!lines.some((l) => l.line === line)) steps.push({ line, text: "", before: [], after: [], refused: true });
+  // So does one Lean reports on the statement, and the goals it says are left are still to prove.
+  if (onStatement || left.length) {
+    const goals = left.map((goal) => mapGoal({ id: null, goal }));
+    steps.push({ line: lines.at(-1)?.line ?? 0, text: "", before: goals, after: goals, refused: true });
+  }
   const start = lines.length ? result.structured[from] : result.structured[0];
   return { start: (start ?? []).map(mapGoal), steps };
 }
