@@ -201,14 +201,14 @@ export function Match(props: ExerciseProps) {
       <div data-match={exercise.id} className={card}>
         <div className="flex flex-col gap-3 p-4 sm:p-5">
           {english.map((sentence, i) => (
-            <label key={i} className="grid items-center gap-2 sm:grid-cols-2">
+            <label key={i} className="grid min-w-0 items-center gap-2 sm:grid-cols-2">
               <span className="text-fg">{sentence}</span>
               <select
                 data-pair={i}
                 value={pairs[i] ?? ""}
                 disabled={busy}
                 onChange={(e) => pick(i, e.target.value === "" ? null : Number(e.target.value))}
-                className={cx("lean rounded-md border-2 bg-panel px-2 py-1 text-sm text-fg outline-none focus:border-accent", result?.solved || solvedBefore ? "border-good" : "border-line-strong")}
+                className={cx("lean min-w-0 w-full rounded-md border-2 bg-panel px-2 py-1 text-sm text-fg outline-none focus:border-accent", result?.solved || solvedBefore ? "border-good" : "border-line-strong")}
               >
                 <option value="">Choose the Lean…</option>
                 {order.map((j) => (
