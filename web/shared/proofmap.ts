@@ -272,27 +272,59 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
       if (split && /\bwith$/.test(codeOf(split.step.text))) blocked.add(split.from.id);
       continue;
     }
-    if (!acted?.id) continue;
-    let from = goalNode.get(acted.id);
+
+    // If acted is undefined (no before goals reported by Lean), try to find a context
+    // from a previous block (e.g., inside a calc or case block).
+    let actuallyActed = acted;
+    if (!actuallyActed && step.before.length === 0) {
+      // Find the block this line is inside of
+      const indent = indentOf(step.text);
+      // Look for a previous line that is less indented and opened a block
+      const prevBlock = lines.slice(0, -1).reverse().find((l) => {
+        if (!l.goal || l.indent >= indent || !l.step.before.length) return false;
+        // Check if this line left its goal unchanged and made no new goals
+        const pOld = new Set(l.step.before.map((g) => g.id));
+        const pMade = l.step.after.filter((g) => g.id && !pOld.has(g.id));
+        const pKept = l.step.after.some((g) => g.id === l.step.before[0]!.id);
+        // A line that leaves its goal unchanged and makes no new goals is a block opener
+        return pKept && pMade.length === 0;
+      });
+
+      if (prevBlock && prevBlock.step.before[0]) {
+        // Found a previous block; use its goal
+        actuallyActed = prevBlock.step.before[0];
+        // If this block wasn't drawn, draw it now so lines inside can attach
+        if (!prevBlock.drawn && actuallyActed.id) {
+          const prevFrom = goalNode.get(actuallyActed.id);
+          if (prevFrom) {
+            const move = putMove(prevBlock.step, [prevFrom], actuallyActed, false);
+            prevBlock.drawn = { move, on: [prevFrom] };
+          }
+        }
+      }
+    }
+
+    if (!actuallyActed?.id) continue;
+    let from = goalNode.get(actuallyActed.id);
     if (!from) {
       // A refused line inside a step (`by exact foo)`) has a goal of its own, which no head made.
       if (!draws && (goesOnAt || lines.slice(0, -1).findLast((l) => l.goal && l.indent <= line.indent)?.indent !== line.indent)) continue;
       // First seen inside a block: made by the last line before it, no more
       // indented, that opened one (for \`| succ k ih => …\`, \`induction n with\`).
       const indent = step.text.search(/\S/);
-      const head = [...heads].reverse().find((h) => h.step.line < step.line && h.step.text.search(/\S/) <= indent && continues(h, acted));
+      const head = [...heads].reverse().find((h) => h.step.line < step.line && h.step.text.search(/\S/) <= indent && continues(h, actuallyActed));
       if (!head) continue;
       head.move ??= putMove(head.step, [head.from], head.acted, false);
       // It finished its own part, not the goal it worked on: that goes on below.
       if (head.inline) delete head.move.state;
-      putMade(head.move, [head.from], [acted], head.step.line, () => true);
-      from = goalNode.get(acted.id)!;
+      putMade(head.move, [head.from], [actuallyActed], head.step.line, () => true);
+      from = goalNode.get(actuallyActed.id)!;
     }
     // Its goal is still to prove; the line itself did nothing.
     if (!draws) continue;
     const old = new Set(step.before.map((g) => g.id));
     const made = step.after.filter((g) => g.id && !old.has(g.id) && !goalNode.has(g.id));
-    const kept = step.after.some((g) => g.id === acted.id);
+    const kept = step.after.some((g) => g.id === actuallyActed.id);
     // \`all_goals t\`, \`t <;> u\`: the line works on every goal before it, not the first only.
     const every = /^\s*(all_goals|any_goals)\b|<;>/.test(step.text);
     const after = new Set(step.after.map((g) => g.id));
@@ -310,14 +342,16 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
       if (step.refused) blocked.add(from.id);
       continue;
     }
-    const move = putMove(step, on.length ? on : [from], acted, !made.length && !step.unproved);
+    const move = putMove(step, on.length ? on : [from], actuallyActed, !made.length && !step.unproved);
     line.drawn = { move, on: on.length ? on : [from] };
     if (step.unproved) for (const n of on.length ? on : [from]) blocked.add(n.id);
-    if (opens) heads.push({ step, from, acted, move, inline });
+    if (opens) heads.push({ step, from, acted: actuallyActed, move, inline });
     // New: what Lean marks new, and a fact whose type the line changed
     // (\`obtain ⟨k, rfl⟩ := hp\` puts \`2 * k\` for \`p\` everywhere), which it
     // does not mark: one no goal before the line had.
-    const had = new Set(step.before.flatMap((g) => g.facts.map(factKey)));
+    // If step.before is empty (line inside a block), use actuallyActed's facts
+    const beforeFacts = step.before.length > 0 ? step.before : [actuallyActed];
+    const had = new Set(beforeFacts.flatMap((g) => g.facts.map(factKey)));
     putMade(move, on.length ? on : [from], made, step.line, (f) => !!f.inserted || !had.has(factKey(f)));
   }
 
