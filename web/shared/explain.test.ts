@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { leavesGoals, suggestion, NOT_SPLITTABLE, UNCHANGED, around, explain, LEFT_FALSE, leftFalse, chainNotStrict, whatIsLeft } from "./explain.ts";
+import { leavesGoals, placeOf, suggestion, NOT_SPLITTABLE, UNCHANGED, around, explain, LEFT_FALSE, leftFalse, chainNotStrict, whatIsLeft } from "./explain.ts";
 
 // The messages are Lean 4.36's own, copied from a real run.
 
@@ -266,4 +266,78 @@ test("omega's membership advice is given only where the statement or the goals h
   assert.doesNotMatch(explain(none, around("(n : ℕ) (h : 3 ∣ n) : 3 ∣ n + 3", null)) ?? "", /set membership/);
   // A finite set listed out is not a set-builder membership.
   assert.doesNotMatch(explain(none, around("(x : ℕ) (h : x ∈ ({1, 2} : Set ℕ)) : x < 3", null)) ?? "", /set membership/);
+});
+
+// Messages below from Lean v4.36.0, each at the place it gave.
+const at = (body: string, line: number, from: number, to: number) => placeOf(body, { line, range: { start: { line, character: from }, end: { line, character: to } } });
+
+test("the place of an error: what Lean marked, or the rest of the line it named", () => {
+  const body = "skip\n  rify at h\nexact h";
+  assert.deepEqual(at(body, 1, 2, 11), { before: "skip\n  ", text: "rify at h" });
+  assert.deepEqual(placeOf(body, { line: 1 }), { before: "skip\n  ", text: "rify at h" });
+  assert.equal(placeOf(body, { line: null }), undefined);
+  assert.equal(placeOf(body, { line: 7 }), undefined);
+});
+
+test("rify, zify and qify fail as simp: the words are theirs, and simp's are about what it was given", () => {
+  const said = "`simp` made no progress";
+  assert.equal(
+    explain(said, "", at("rify at h", 0, 0, 9)),
+    "rify restates a claim about natural numbers, integers or rational numbers as one about real numbers, and found nothing to restate in h. Its numbers may be real numbers already, or of a larger kind, or it may not compare numbers at all.",
+  );
+  assert.match(explain(said, "", at("skip; rify", 0, 6, 10)) ?? "", /^rify .* nothing to restate in this goal/);
+  assert.match(explain(said, "", at("zify at h k ⊢", 0, 0, 13)) ?? "", /^zify .* as one about integers, .* in h or k or the goal/);
+  assert.match(explain(said, "", at("first | rify at h | simp", 0, 20, 24)) ?? "", /^simp found nothing .* makes this goal simpler/);
+  assert.match(explain(said, "", at("simp at h", 0, 0, 9)) ?? "", /^simp found nothing .* makes h simpler/);
+  assert.match(explain(said) ?? "", /^simp found nothing .* makes this goal simpler/);
+});
+
+test("choose with using forgotten is told so, and is not told about intro", () => {
+  const intro = "Tactic `introN` failed: There are no additional binders or `let` bindings in the goal to introduce\n\n⊢ ∃ g, ∀ (x : ℝ), P x (g x)";
+  assert.match(explain(intro, "", at("choose g hg h", 0, 0, 13)) ?? "", /^To say which fact to use, end the line with using/);
+  assert.match(explain(intro, "", at("intro x", 0, 6, 7)) ?? "", /^There is nothing to assume here/);
+  assert.match(explain(intro, "", at("choose g using h", 0, 0, 16)) ?? "", /^choose needs at least two names before using/);
+  const shape = "expected a term of the shape `∀ xs, ∃ a, p xs a` or `∀ xs, p xs ∧ q xs`";
+  assert.match(explain(shape, "", at("choose g hg", 0, 0, 11)) ?? "", /With no using, it took the first thing the goal introduces, and either .* or there are more names/);
+  assert.match(explain(shape, "", at("choose g hg using h", 0, 0, 19)) ?? "", /The fact after using is not of this form/);
+});
+
+test("filter_upwards given what it cannot use: Lean's own lemma and ?m.26 are not quoted", () => {
+  const given = (fact: string, says: string, filter = "Filter.atTop") =>
+    explain(`Application type mismatch: The argument\n  ${fact}\nhas type\n  ${says}\nbut is expected to have type\n  ?m.26 ∈ ${filter}\nin the application\n  Filter.mp_mem ${fact}`) ?? "";
+  const cases: [string, RegExp][] = [
+    [given("hp", "∀ (n : ℕ), p n"), /hp says “∀ \(n : ℕ\), p n”, a “for all”, which does not go in the brackets/],
+    [given("h3", "p 3"), /h3 says “p 3”, which is not of that form/],
+    [given("z", "∀ᶠ (x : ℝ) in nhds 0, x < 1", "nhds 1"), /“∀ᶠ … in nhds 1, …”\. z says .* not about the same thing as the goal/],
+    [given("Filter.eventually_ge_atTop", "∀ (a : ?m.28), ∀ᶠ (x : ?m.28) in Filter.atTop, a ≤ x"), /only once it is given what comes before that/],
+    [given("hh", "∃ N, ∀ n ≥ N, a n < 5"), /written out\. Put Filter\.eventually_atTop\.mpr hh there instead, if /],
+    [given("ha", "∀ ε > 0, ∃ N, ∀ n ≥ N, |a n - L| < ε"), /one such fact for every positive number.* Filter\.eventually_atTop\.mpr \(ha 1 one_pos\) is an “eventually”/],
+    [explain("numerals are data in Lean, but the expected type is a proposition\n  ?m.26 ∈ Filter.atTop : Prop") ?? "", /^filter_upwards takes, .* A number is not a fact/],
+  ];
+  for (const [said, plain] of cases) {
+    assert.match(said, plain);
+    assert.doesNotMatch(said, /mp_mem|\?m\./);
+  }
+});
+
+test("filter_upwards: a goal that is not an eventually, a name too many, and the errors that follow a refused fact", () => {
+  const goal = "Tactic `apply` failed: could not unify the conclusion of the term\n  ?s ∈ ?f\nwith the goal\n  ∃ n, q n\n\nNote: The full type of the term is\n  ∀ {α : Type ?u.19} {f : Filter α} {s : Set α}, (∀ (a : α), a ∈ s) → s ∈ f\n\n⊢ ∃ n, q n";
+  assert.match(explain(goal) ?? "", /This goal is not an “eventually”/);
+  const intro = "Tactic `introN` failed: There are no additional binders or `let` bindings in the goal to introduce\n\n⊢ q n";
+  assert.match(explain(intro, "", at("filter_upwards [h1] with n hn hm", 0, 30, 32)) ?? "", /^There is nothing left for this name/);
+  assert.match(explain(intro, "", at("filter_upwards [h1] with n hn\nintro x", 1, 6, 7)) ?? "", /^There is nothing to assume here/);
+  const after = "Invalid rewrite argument: Expected an equality or iff proof or definition name, but `hn` is a proof of\n  n ∈ ?m.26";
+  assert.match(explain(after, "", at("filter_upwards [hp] with n hn\nrw [hn]", 1, 4, 6)) ?? "", /^This comes from the filter_upwards line before it/);
+  assert.match(explain(after, "", at("rw [hn]", 0, 4, 6)) ?? "", /which is not an equation/);
+  // Where Lean only wants a membership, the fact and the filter_upwards line are fine.
+  const wants = "Application type mismatch: The argument\n  hn\nhas type\n  p n\nbut is expected to have type\n  ?m.101 ∈ ?m.102 ∩ ?m.103\nin the application\n  Set.mem_of_mem_inter_left hn";
+  assert.match(explain(wants, "", at("filter_upwards [h1] with n hn\nhave := Set.mem_of_mem_inter_left hn", 1, 34, 36)) ?? "", /^In Set\.mem_of_mem_inter_left hn, hn says “p n”/);
+  assert.match(explain(intro, "", at("filter_upwards [h1] with n hn using by intro x", 0, 45, 46)) ?? "", /^There is nothing to assume here/);
+  assert.match(explain("Type mismatch\n  Filter.mp_mem (hl 1 one_pos) ?m.33\nhas type\n  ?m.38 ∈ Filter.atTop\nbut is expected to have type\n  ∃ n, |a n| < 1") ?? "", /This goal is not an “eventually”/);
+  // A fact "∃ᶠ" (frequently) is not an "eventually" written out: it does not get that advice.
+  const freq = "Application type mismatch: The argument\n  hf\nhas type\n  ∀ ε > 0, ∃ᶠ (n : ℕ) in Filter.atTop, |a n| < ε\nbut is expected to have type\n  ?m.26 ∈ Filter.atTop\nin the application\n  Filter.mp_mem hf";
+  assert.match(explain(freq) ?? "", /a “for all”, which does not go in the brackets/);
+  // Where the names on both sides of a membership are unknown, the fact is to blame, not the filter_upwards line.
+  const unknown = "Type mismatch\n  Set.mem_of_mem_inter_left ?m.112\nhas type\n  ?m.109 ∈ ?m.110\nbut is expected to have type\n  1 = 2";
+  assert.match(explain(unknown, "", at("filter_upwards [h1] with n hn\nhave h3 : (1:ℕ) = 2 := Set.mem_of_mem_inter_left hn", 1, 20, 56)) ?? "", /^Set\.mem_of_mem_inter_left \?m\.112 says “\?m\.109 ∈ \?m\.110”/);
 });
