@@ -569,6 +569,18 @@ test("the proof map: an accepted proof has no goal open, and a line that turns t
   for (const line of ["constructor <;> assumption", "constructor <;> try assumption\n· skip"]) {
     assert.deepEqual((await goals(nested, `constructor\n· ${line}`)).goals, ["⊢ (P ∧ Q) ∧ R worked", "left: ⊢ P ∧ Q done", "right: ⊢ R open"], line);
   }
+  // Nor can one inside a `by`, a `{` or a `focus`: Lean lists those goals again later, or as left over.
+  const half = "(P Q R : Prop) (hP : P) (hQ : Q) (f : P ∧ Q → P) : P ∧ R";
+  const have = "have k : P ∧ Q := by constructor; swap; exact hQ\n                     exact hP\nexact f k";
+  for (const [statement, body] of [[half, have], [nested, "{ constructor; swap; exact hQ\n  exact hP }"], [nested, "focus constructor; swap; exact hQ; exact hP"], [nested, "focus constructor <;> assumption"]]) {
+    assert.deepEqual((await goals(statement, `constructor\n${body}`)).goals.slice(1, 3).map((g) => g.replace(/⊢.* /, "")), ["left: done", "right: open"], body);
+  }
+  // In a block Lean runs for several goals, one a line left alone is not credited with what it made of another.
+  assert.deepEqual((await goals("(P Q : Prop) (hP : P) : P ∧ (Q → Q)", "constructor\nall_goals\n  intros\nswap; assumption")).goals, ["⊢ P ∧ (Q → Q) worked", "left: ⊢ P open", "right: ⊢ Q → Q done", "⊢ Q done"]);
+  // A case an attempt took up in vain is there for the next line, and is not proved by the attempt.
+  const cases = "(P Q R : Prop) (h : P ∨ P) (g : P → R) : R";
+  assert.deepEqual((await goals(cases, "cases h\ntry\n  case inl a => exact a\ncase inl b => exact g b")).goals, ["⊢ R worked", "inl: ⊢ R done", "inr: ⊢ R open"]);
+  assert.deepEqual((await goals(cases, "cases h\ntry\n  case inl a =>\n    exact g a\n    fail")).goals, ["⊢ R worked", "inl: ⊢ R open", "inr: ⊢ R open"]);
   // A goal the map could not place is not hung under another, which would then look done.
   assert.deepEqual((await goals(alike, "apply g\non_goal 2 => apply Eq.trans h1\nall_goals\n  skip\nswap; exact h2")).goals, ["⊢ P worked", "⊢ a = c open", "⊢ a = c open"]);
   // An attempt that fails at the end of the proof proved nothing, whatever the word for it.

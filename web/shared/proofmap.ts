@@ -296,6 +296,8 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
   };
   /** Goals a `case … =>` or `next … =>` has already taken up. */
   const focused = new Set<MapNode>();
+  /** What a goal said before a `case` line gave its facts names, which is how Lean lists it when it is left over. */
+  const unnamed = new Map<MapNode, MapGoal>();
   /** The goals Lean listed before and after each line so far, in its order. */
   const listed: MapGoal[][] = [];
   /** The goal a `case inl a =>` or `next a =>` works on. Lean gives it a new id
@@ -305,7 +307,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
   const focus = (step: StepGoals, acted: MapGoal): MapNode | undefined => {
     const tag = FOCUS.exec(step.text)![1];
     const named = (g: MapGoal) => !tag || tag === "_" || g.caseName === tag || !!g.caseName?.endsWith(`.${tag}`);
-    const fits = new Set([...goalAt].filter(([n, g]) => !worked.has(n.id) && !focused.has(n) && named(g) && renamed(g, acted)).map(([n]) => n));
+    const fits = new Set([...goalAt].map(([n, g]) => [n, unnamed.get(n) ?? g] as const).filter(([n, g]) => !worked.has(n.id) && !focused.has(n) && named(g) && renamed(g, acted)).map(([n]) => n));
     const nodes = (list: MapGoal[]) => list.flatMap((g) => (g.id && goalNode.has(g.id) ? [goalNode.get(g.id)!] : [])).filter((n) => fits.has(n));
     const last = listed.findLast((list) => nodes(list).length);
     return last && nodes(last)[0];
@@ -336,9 +338,9 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
       factNode.delete(old);
       factNode.set(key, fact);
     });
+    if (!unnamed.has(goal)) unnamed.set(goal, was);
     goalAt.set(goal, now);
     goalNode.set(now.id!, goal);
-    focused.add(goal);
   };
   /** The goals Lean says are still to prove when the proof ends. */
   const left = steps.filter((s) => s.refused && !s.text).flatMap((s) => s.before);
@@ -385,7 +387,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
   /** Whether Lean lists as left over a goal a failed attempt was drawn to work on: more
    *  goals like it than are drawn open. */
   const leftOver = (n: MapNode): boolean => {
-    const like = (g: MapGoal) => sameGoal(g, goalAt.get(n)!);
+    const like = (g: MapGoal) => sameGoal(g, unnamed.get(n) ?? goalAt.get(n)!);
     return left.filter(like).length > [...goalAt].filter(([o, g]) => !worked.has(o.id) && like(g)).length;
   };
   /** Whether a goal is still to prove after line `i`: Lean shows it again, or as left
@@ -403,6 +405,14 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
     }
     return false;
   };
+  /** The goals drawn that line `i` finished, among `goals`, those there before it. Not those Lean
+   *  only does not list after it, as the line is inside of another (a `by`, `{`, `focus`, `next`):
+   *  it lists them on a later line, or as left over, more like them than are still there. */
+  const finished = (goals: MapGoal[], step: StepGoals, i: number): MapGoal[] =>
+    goals.filter((g) => {
+      const like = (list: MapGoal[]) => list.filter((o) => sameGoal(o, g)).length;
+      return g.id && goalNode.has(g.id) && !step.after.some((a) => a.id === g.id) && !again(g, i) && like(left) <= like(step.after);
+    });
   /** The `calc`s a line is written inside of, innermost last. On the lines of its
    *  steps Lean shows no goal of the `calc`'s own, only those that wait beside it
    *  (`outside`) and those the `by` of a step opens, which the `calc` makes. One
@@ -453,6 +463,8 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
       from = focus(step, acted);
       if (!from) continue;
       rename(from, acted);
+      // In an attempt, another line may take it up again.
+      if (!enclosing(ATTEMPT, step).length) focused.add(from);
     }
     listed.push(step.before, step.after);
     if (!from) {
@@ -480,15 +492,16 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
     // Its goal is still to prove; the line itself did nothing.
     if (!draws) continue;
     // \`all_goals t\`, \`t <;> u\`: the line works on every goal before it, not the first only.
-    const every = /^\s*(all_goals|any_goals)\b|<;>/.test(step.text);
+    // So does each line of a block Lean runs for several.
+    const rerun = enclosing(REPEATS, step).findLast((l) => l !== line);
+    const every = !!rerun || /^\s*(all_goals|any_goals)\b|<;>/.test(step.text);
     // A line that may have turned to another goal worked on those Lean no longer lists.
     const near = BULLET.test(step.text) ? step.before.slice(0, 1) : step.before;
     let turned: MapNode[] = [];
     if (!every && near.length > 1 && REORDERS.test(codeOf(step.text).trim())) {
-      const into = GOES_INTO.test(codeOf(step.text).trim());
-      const gone = near.filter((g) => g.id && goalNode.has(g.id) && !step.after.some((a) => a.id === g.id) && !(into && still(g, at, true)));
+      const gone = finished(near, step, at);
       // It went into one goal, and Lean does not say which: neither is shown worked on.
-      if (into && gone.length !== 1 && !near.every((g) => step.after.some((a) => a.id === g.id))) continue;
+      if (GOES_INTO.test(codeOf(step.text).trim()) && gone.length !== 1 && !near.every((g) => step.after.some((a) => a.id === g.id))) continue;
       if (gone.length) {
         turned = gone.map((g) => goalNode.get(g.id!)!);
         [from, acted] = [turned[0], gone[0]];
@@ -496,12 +509,10 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
     }
     const old = new Set(step.before.map((g) => g.id));
     // In a block run more than once, a goal one run made is there before the next.
-    const rerun = enclosing(REPEATS, step).findLast((l) => l !== line);
     const there = rerun ? new Set(rerun.step.before.map((g) => g.id)) : old;
     const made = step.after.filter((g, i) => g.id && !there.has(g.id) && !goalNode.has(g.id) && step.after.findIndex((a) => a.id === g.id) === i);
     const kept = step.after.some((g) => g.id === acted.id);
-    const after = new Set(step.after.map((g) => g.id));
-    const on = every ? near.filter((g) => g.id && !after.has(g.id) && goalNode.has(g.id)).map((g) => goalNode.get(g.id!)!) : turned.length ? turned : [from];
+    const on = every ? finished(near, step, at).map((g) => goalNode.get(g.id!)!) : turned.length ? turned : [from];
     // A line that opens a block, or (\`have h : P := by linarith\`) proves a
     // part on the spot: the rest of the proof comes back under a new goal.
     const code = codeOf(step.text);
