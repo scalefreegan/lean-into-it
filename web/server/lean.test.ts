@@ -563,6 +563,18 @@ test("the proof map: an accepted proof has no goal open, and a line that turns t
   assert.deepEqual((await goals(alike, "apply g\non_goal 2 => exact h1.trans h2")).goals, ["⊢ P worked", "⊢ a = c open", "⊢ a = c open"]);
   // A proved calc is drawn, though a goal left over reads as the one it came from.
   assert.deepEqual((await goals(`(P : Prop) ${abc} (g : a = c → P → P) : P`, "apply g\ncalc a = b := h1\n  _ = c := h2")).goals, ["⊢ P worked", "⊢ a = c done", "⊢ P open"]);
+  // A bullet's line cannot touch the goals beside it, though Lean lists them before it.
+  const nested = "(P Q R : Prop) (hP : P) (hQ : Q) (hR : R) : (P ∧ Q) ∧ R";
+  assert.deepEqual((await goals(nested, "constructor\n· constructor; swap; exact hQ\n  exact hP")).goals, ["⊢ (P ∧ Q) ∧ R worked", "left: ⊢ P ∧ Q done", "right: ⊢ R open", "⊢ P done"]);
+  for (const line of ["constructor <;> assumption", "constructor <;> try assumption\n· skip"]) {
+    assert.deepEqual((await goals(nested, `constructor\n· ${line}`)).goals, ["⊢ (P ∧ Q) ∧ R worked", "left: ⊢ P ∧ Q done", "right: ⊢ R open"], line);
+  }
+  // A goal the map could not place is not hung under another, which would then look done.
+  assert.deepEqual((await goals(alike, "apply g\non_goal 2 => apply Eq.trans h1\nall_goals\n  skip\nswap; exact h2")).goals, ["⊢ P worked", "⊢ a = c open", "⊢ a = c open"]);
+  // An attempt that fails at the end of the proof proved nothing, whatever the word for it.
+  for (const line of ["try\n  exact h1.trans h2\n  exact h1", "fail_if_success\n  calc a = b := h1\n    _ = c := h1"]) {
+    assert.deepEqual((await goals(both, `constructor\n${line}`)).goals, ["⊢ a = c ∧ a = c worked", "left: ⊢ a = c open", "right: ⊢ a = c open"], line);
+  }
   // What a repeat leaves is still to prove.
   assert.deepEqual((await goals(both, "constructor\nrepeat\n  apply Eq.trans h1")).goals, ["⊢ a = c ∧ a = c worked", "left: ⊢ a = c worked", "right: ⊢ a = c open", "⊢ b = c open"]);
 });
