@@ -600,6 +600,12 @@ test("the proof map: an accepted proof has no goal open, and a line that turns t
   // The new `k` takes the name of the old one, and the goal is still the same goal.
   assert.deepEqual(await leftOf(pq, "have k : P := hP\nhave k : Q := by exact hQ\nswap\nexact hQ"), ["left: worked", "right: done"]);
   for (const body of ["all_goals\n  have k : a = b := by\n    exact h1\nskip", "all_goals\n  have k : a = b := by exact h1"]) assert.deepEqual(await leftOf(both, body), ["left: worked", "right: worked"], body);
+  // It may go on as several goals, and in a bullet or a case, further in than its line starts.
+  const two = "(P Q R : Prop) (h : P ∨ P) (g : P → Q) (hP : P) : Q ∧ R";
+  const split = "obtain a | a : P ∨ P := by exact h";
+  assert.deepEqual(await leftOf(two, `${split}\nexact g a`), ["left: worked", "right: open", "left.inl: done", "left.inr: open"]);
+  assert.deepEqual(await leftOf(two, `· ${split}\n  · exact g a\n  · exact g a`), ["left: done", "right: open", "left.inl: done", "left.inr: done"]);
+  for (const body of ["have k : Q := by exact g hP\n· exact k", "case left => have k : Q := by exact g hP\n             exact k"]) assert.deepEqual(await leftOf(two, body), ["left: done", "right: open"], body);
   // What a repeat leaves is still to prove.
   assert.deepEqual((await goals(both, "constructor\nrepeat\n  apply Eq.trans h1")).goals, ["⊢ a = c ∧ a = c worked", "left: ⊢ a = c worked", "right: ⊢ a = c open", "⊢ b = c open"]);
 });

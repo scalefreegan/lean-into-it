@@ -425,6 +425,16 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
       const like = (list: MapGoal[]) => list.filter((o) => sameGoal(o, g)).length;
       return g.id && goalNode.has(g.id) && !step.after.some((a) => a.id === g.id) && !again(g, i) && like(left) <= like(step.after);
     });
+  /** Whether line `i` comes after the `by` that line `h` ends inside of, or with: further left than
+   *  the first tactic in it, with no bracket of the lines between still open. */
+  const past = (h: StepGoals, i: number): boolean => {
+    const from = steps.indexOf(h);
+    const text = steps.slice(from, i).map((s) => codeOf(s.text)).join("\n");
+    if ((text.match(/[([{⟨]/g)?.length ?? 0) > (text.match(/[)\]}⟩]/g)?.length ?? 0)) return false;
+    const by = /^.*\bby\b\s*/.exec(codeOf(h.text))?.[0].length ?? 0;
+    const body = by < codeOf(h.text).trimEnd().length ? by : from + 1 < i ? steps[from + 1].text.search(/\S/) : 0;
+    return steps[i].text.search(/\S/) < body;
+  };
   /** The `calc`s a line is written inside of, innermost last. On the lines of its
    *  steps Lean shows no goal of the `calc`'s own, only those that wait beside it
    *  (`outside`) and those the `by` of a step opens, which the `calc` makes. One
@@ -494,9 +504,13 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
         // It finished its own part, not the goal it worked on: that goes on below.
         if (head.inline) delete head.move.state;
         // A fact that lost its name to a new one is not one more.
-        putMade(head.move, [head.from], [acted], head.step.line, (f) => !(f.name.includes("✝") && head.acted.facts.some((k) => sameButNames(factKey(k), factKey(f)))));
-        // The goal itself again, not the part proved in the `by`, which is further in. (Of a line run for several goals, one of them.)
-        if (goingOn.get(head.from) === head.step && line.indent <= indentOf(head.step.text) && !enclosing(REPEATS, head.step).length) goingOn.delete(head.from);
+        // The goal itself again, not the part proved in the `by`: all it goes on as (`obtain a | b := by …`).
+        const goes = goingOn.get(head.from) === head.step && past(head.step, at);
+        const before = new Set(head.step.before.map((g) => g.id));
+        const all = goes ? [acted, ...step.before.slice(1).filter((g) => g.id && !goalNode.has(g.id) && !before.has(g.id))] : [acted];
+        putMade(head.move, [head.from], all, head.step.line, (f) => !(f.name.includes("✝") && head.acted.facts.some((k) => sameButNames(factKey(k), factKey(f)))));
+        // (Of a line run for several goals, this is one of them only.)
+        if (goes && !enclosing(REPEATS, head.step).length) goingOn.delete(head.from);
       } else if (calc?.line.drawn && draws) {
         // Or by the `calc` it is written inside of.
         delete calc.line.drawn.move.state;
@@ -580,7 +594,9 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
   };
   // What Lean lists as still to prove is drawn open somewhere. Where it is not, the map
   // missed how a goal went on, and no goal that reads like it is called done.
-  const reads = (a: MapGoal, b: MapGoal) => sameButNames(a.target, b.target) && (!a.caseName || !b.caseName || a.caseName === b.caseName);
+  // (`left` may go on as `left.inr`.)
+  const within = (a: string, b: string) => a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`);
+  const reads = (a: MapGoal, b: MapGoal) => sameButNames(a.target, b.target) && (!a.caseName || !b.caseName || within(a.caseName, b.caseName));
   const toProve = [...left, ...steps.filter((s) => s.refused && s.text).flatMap((s) => s.before.slice(0, 1).filter((g) => !g.id || !goalNode.has(g.id)))];
   const missed = toProve.filter((g) => toProve.filter((o) => reads(o, g)).length > [...goalAt].filter(([n, o]) => !done(n.id) && !(children.get(n.id) ?? []).some((c) => !done(c)) && reads(o, g)).length);
   for (const [n, g] of goalAt) if (missed.some((o) => reads(o, g))) blocked.add(n.id);
