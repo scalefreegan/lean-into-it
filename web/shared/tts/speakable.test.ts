@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { sayCode } from "./say.ts";
 import { fenceSummary, isSounding, speakableText, spokenBlocks, spokenGaps, unsaidSymbols } from "./speakable.ts";
 
 const boldWords = (source: string) => {
@@ -176,4 +177,77 @@ test("the spans that want a written spoken form are listed once each; one with a
 test("a move named in bold is said as its name is; marking alone does not split a word", () => {
   assert.equal(speakableText("Use **rw**, then **linarith**. Not **every** bold word.").text, "Use rewrite, then lin arith. Not every bold word.");
   assert.equal(speakableText("Two **P**s and x`h`y.").text, "Two Ps and x h y.");
+});
+
+test("an interval in brackets is said as one, not as a list", () => {
+  const said = (source: string) => speakableText(source).text;
+  assert.equal(said("f is continuous on [0, 1]."), "f is continuous on the interval from 0 to 1.");
+  assert.equal(said("x ∈ [0,1), so"), "x in the interval from 0 up to but not including 1, so.");
+  assert.equal(said("on (0, 1], then"), "on the interval from 0, not included, to 1, then.");
+  assert.equal(said("the **interval** [−1, 1] and [a, a + h]"), "the interval from minus 1 to 1 and the interval from a to a plus h.");
+  assert.equal(said("[0, ∞) or (−∞, 0]"), "the interval from 0 to infinity or the interval from minus infinity to 0.");
+  assert.equal(said("(on [0, 1))"), "(on the interval from 0 up to but not including 1).");
+  assert.equal(said("(x in [a, b])"), "(x in the interval from a to b).");
+  assert.equal(said("[f(a), (a + b)/2]"), "the interval from f(a) to (a plus b)/2.");
+  assert.equal(said("Take `[0, 1)`."), "Take the interval from 0 up to but not including 1.");
+  // A pair, a list and a list in code are not intervals.
+  assert.equal(said("the pair (a, b)"), "the pair (a, b).");
+  assert.equal(said("rev [x] = [x] and f [] = []"), "rev the list x equals the list x and f the empty list equals the empty list.");
+  assert.equal(said("the list [1, 2]"), "the list the list 1, 2.");
+  assert.equal(said("The input [1, 1] has 1 twice"), "The input the list 1, 1 has 1 twice.");
+  assert.equal(said("from [−2, −1]"), "from the interval from minus 2 to minus 1.");
+  assert.equal(said("Take `[0, 1]`."), "Take the list 0, 1.");
+});
+
+test("each word of an interval lights up for its own part of what is said", () => {
+  const [block] = spokenBlocks("On [0, 1) only");
+  assert.deepEqual(block.words.map((w) => [w.text, w.say, w.index, w.span]), [
+    ["On", "On", 0, 1],
+    ["[0,", "the interval from 0 up to but not including", 1, 9],
+    ["1)", "1", 10, 1],
+    ["only", "only.", 11, 1],
+  ]);
+});
+
+test("a bracket that is neither an interval nor plainly a list is reported", () => {
+  for (const text of ["[1, 2, 3]", "[as Euclid did, roughly]", "[0, sup A)", "[`a`, `b`]"]) assert.deepEqual(unsaidSymbols(text), ["["], text);
+  for (const text of ["[0, 1]", "[aₙ, b)", "rev [x] = []", "the list [1, 2, 3]", "(a, b)"]) assert.ok(!unsaidSymbols(text).includes("["), text);
+  assert.deepEqual(spokenGaps("`x ∈ [0, 1)` and `[0, 1)`").map((g) => g.code), ["x ∈ [0, 1)"]);
+});
+
+test("what touches an interval's brackets stays apart from its ends", () => {
+  const said = (source: string) => speakableText(source).text;
+  assert.equal(said("[0,1]×[0,1]"), "the interval from 0 to 1, times the interval from 0 to 1.");
+  assert.equal(said("[0, 1]² and [a, b]ᶜ"), "the interval from 0 to 1, squared and the interval from a to b, complement.");
+  assert.equal(said("([0, 1], x)"), "(the interval from 0 to 1, x).");
+  assert.equal(said("\"[0, 1]\""), "\"the interval from 0 to 1\".");
+  // Nothing said after the bracket: no comma either.
+  assert.equal(said("on [0, 1]ⁿ, so"), "on the interval from 0 to 1, so.");
+  assert.equal(said("|[0, 1]| and [0, 1]…"), "the interval from 0 to 1 and the interval from 0 to 1.");
+  assert.equal(said("x∈[0,1]"), "x in the interval from 0 to 1.");
+});
+
+test("a half-open interval in code has its ends said as code", () => {
+  for (const [code, text] of [
+    ["[x₁, x₂)", "the interval from x 1 up to but not including x 2"],
+    ["(-1, x']", "the interval from minus 1, not included, to x prime"],
+    ["[x - 1, a / b)", "the interval from x minus 1 up to but not including a over b"],
+    ["(-∞, 0]", "the interval from minus infinity to 0"],
+  ]) assert.deepEqual(sayCode(code), { text, sure: true }, code);
+  // An end the tables are not sure of leaves the interval unsure.
+  assert.equal(sayCode("[0, a % b)").sure, false);
+});
+
+test("two things in brackets are a list where the line is about lists, or after a move", () => {
+  const said = (source: string) => speakableText(source).text;
+  assert.equal(said("[1, 2] ++ [3, 4]"), "the list 1, 2 plus plus the list 3, 4.");
+  assert.equal(said("the list xs = [1, 2]"), "the list xs equals the list 1, 2.");
+  assert.equal(said("f [x] is [x, y]"), "f the list x is the list x, y.");
+  assert.equal(said("**rw** [h, k]"), "rewrite the list h, k.");
+  assert.deepEqual(unsaidSymbols("the list xs = [1, 2]"), ["["]);
+  assert.equal(said("simp only [h, k]"), "simp only the list h, k.");
+  // The word "interval" settles it.
+  assert.equal(said("A list of facts about the interval [0, 1]"), "A list of facts about the interval from 0 to 1.");
+  // Lean's own brackets in code say nothing about the line.
+  assert.equal(said("By `rw [h]`, on [0, 1]"), "By rewrite h, on the interval from 0 to 1.");
 });

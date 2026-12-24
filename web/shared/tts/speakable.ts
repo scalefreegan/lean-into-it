@@ -16,7 +16,7 @@
 //
 // Pure: no DOM, no network.
 
-import { isTactic, sayCode, sayName, sayText } from "./say.ts";
+import { intervalsIn, isTactic, sayCode, sayName, sayRuns, sayText } from "./say.ts";
 
 type Range = [number, number];
 
@@ -135,13 +135,19 @@ function wordsOf(source: string, firstIndex: number): { words: SpeakableWord[]; 
     say += (code || lastCode) && /^[\p{L}\p{N}]/u.test(said) && /[\p{L}\p{N}]$/u.test(say) ? ` ${said}` : said;
     lastCode = code;
   };
+  /** The line so far, which can say what a bracket is ("the interval [0, 1]"). */
+  let before = "";
   for (const piece of pieces(source)) {
     const mark = { bold: piece.bold, italic: piece.italic, code: piece.code };
     if (piece.code) {
       parts.push({ text: piece.text, ...mark });
       add(piece.say ?? "", true);
+      before += piece.text;
       continue;
     }
+    const said = sayRuns(piece.text, { line: source, before });
+    before += piece.text;
+    let n = 0;
     for (const run of piece.text.split(/(\s+)/)) {
       if (!run) continue;
       if (/^\s+$/.test(run)) {
@@ -152,7 +158,8 @@ function wordsOf(source: string, firstIndex: number): { words: SpeakableWord[]; 
       parts.push({ text: run, ...mark });
       // A move named in bold (**rw**, **linarith**) is said as its name is.
       const named = piece.bold ? /^([\p{L}_?]+)([.,;:!?)]*)$/u.exec(run) : null;
-      add(named && isTactic(named[1]) ? sayName(named[1]) + named[2] : sayText(run).text, false);
+      add(named && isTactic(named[1]) ? sayName(named[1]) + named[2] : said[n], false);
+      n++;
     }
   }
   end();
@@ -291,12 +298,20 @@ export function spokenGaps(source: string): SpokenGap[] {
   return out;
 }
 
-/** The characters of running text that no table knows how to say. */
+/** The characters of running text that no table knows how to say, and "[" for
+ *  a square bracket that may be read wrongly (intervalsIn). */
 export function unsaidSymbols(source: string): string[] {
   const out = new Set<string>();
   for (const { kind, raw } of segmentBlocks(source)) {
     if (kind === "code") continue;
-    for (const piece of pieces(raw)) if (!piece.code) for (const run of piece.text.split(/\s+/)) for (const ch of sayText(run).unknown) out.add(ch);
+    let before = "";
+    for (const piece of pieces(raw)) {
+      if (!piece.code) {
+        for (const run of piece.text.split(/\s+/)) for (const ch of sayText(run).unknown) out.add(ch);
+        if (intervalsIn(piece.text, { line: raw, before }).unread) out.add("[");
+      }
+      before += piece.text;
+    }
   }
   return [...out];
 }

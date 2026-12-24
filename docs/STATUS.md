@@ -1881,13 +1881,17 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   widened four of them was a long Lean name or file path in the prose, which
   now breaks. A match exercise's drop-down fits its card, and the statement
   chosen is written out in full under it, since a closed one cuts it short.
+- Listen mode says an interval in brackets as an interval (`lii-hns`): [0, 1) in
+  running text is "the interval from 0 up to but not including 1", where it was
+  "the list 0, 1". `--gaps` lists a square bracket that may be read wrongly.
+  No lesson writes either today; the Tutor's replies can.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-7 beads, all small. "Needs" lists beads that must land first. Every level is
+6 beads, all small. "Needs" lists beads that must land first. Every level is
 written.
 
 ### Small fixes, found while Levels 5 to 8 were written
@@ -1895,7 +1899,6 @@ written.
 | Bead | Title | P | Needs |
 |---|---|---|---|
 | `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
-| `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
 | `lii-jw1` | The proof map leaves some accepted proofs unfinished: cases joined with `\|`, `case'`, `<;> calc`, `calc` inside `rw` | 3 | |
 | `lii-acs` | The proof map ticks the wrong branch after `on_goal`, or a reorder and `next` on one line | 3 | |
