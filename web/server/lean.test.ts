@@ -465,6 +465,51 @@ test("the proof map from Lean's goals around each line: apply then exact, and a 
   assert.deepEqual(states(await mapOf(pq, "exact ⟨hP, hQ⟩ -- sorry")), ["⊢ P ∧ Q done", "exact ⟨hP, hQ⟩ -- sorry closes"]);
 });
 
+test("the proof map of a refused proof: the statement is never done, the step the error is inside of is not, and what was proved still is (lii-2zt)", { skip }, async () => {
+  const pq = "(P Q : Prop) (hP : P) (hQ : Q) : P ∧ Q";
+  const all = "(P : ℕ → Prop) (h0 : P 0) (hs : ∀ n, P n → P (n + 1)) (n : ℕ) : P n";
+  const either = "(A B P Q : Prop) (h : A ∨ B) (hp : A → P) (hQ : Q) : P ∧ Q";
+  const cases: [string, string, string[]][] = [
+    // On a later line of a step.
+    [pq, "constructor\n· exact id\n    foo\n· exact hQ", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P worked", "right: ⊢ Q done", "exact id -", "exact hQ closes"]],
+    [pq, "exact ⟨hP,\nfoo⟩", ["⊢ P ∧ Q worked", "exact ⟨hP, -"]],
+    [pq, "constructor\n· exact hP\n· have k : Q :=\n    foo\n  exact k", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q worked", "exact hP closes", "have k : Q := -", "⊢ Q done", "exact k closes"]],
+    // A tactic of its own under a bullet: the one before it did its work, and keeps it.
+    ["(P Q : Prop) (hP : P) : P ∧ (Q → Q)", "constructor\n· exact hP\n· intro hQ\n  exact foo", ["⊢ P ∧ (Q → Q) worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q → Q worked", "exact hP closes", "intro hQ -", "⊢ Q open"]],
+    [pq, "constructor\n· exact hP\n  exact hP\n· exact hQ", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q done", "exact hP closes", "exact hQ closes"]],
+    // On a case's own line: the split it belongs to is not done.
+    [all, "induction n with\n| zero => exact h0\n| succ k ih => exact foo", ["⊢ P n worked", "induction n with -", "⊢ P 0 done", "| zero => exact h0 closes"]],
+    [either, "constructor\n· cases h with\n  | inl a => exact hp a\n  | inr b => exact foo\n· exact hQ", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P worked", "right: ⊢ Q done", "cases h with -", "⊢ P done", "| inl a => exact hp a closes", "exact hQ closes"]],
+  ];
+  // Level with its step: a `calc` line, the body of a `fun`, an open bracket.
+  const chain = "(P : Prop) (hP : P) (a b c : ℕ) (h1 : a = b) (h2 : b = c) : P ∧ a = c";
+  for (const last of ["foo", "by\n    exact foo"]) {
+    cases.push([chain, `constructor\n· exact hP\n· calc a = b := h1\n  _ = c := ${last}`, ["⊢ P ∧ a = c worked", "constructor -", "left: ⊢ P done", "right: ⊢ a = c worked", "exact hP closes", "calc a = b := h1 -"]]);
+  }
+  cases.push(["(P Q : Prop) (hP : P) : P ∧ (Q → Q)", "constructor\n· exact hP\n· exact fun h =>\n  foo", ["⊢ P ∧ (Q → Q) worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q → Q worked", "exact hP closes", "exact fun h => -"]]);
+  cases.push([pq, "constructor\n· exact hP\n· exact (id\n  foo)", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q worked", "exact hP closes", "exact (id -"]]);
+  // A case refused on its own line takes nothing from the case before it, nor from an earlier block.
+  cases.push([all, "induction n with\n| zero =>\n  exact h0\n| succ k ih => exact foo", ["⊢ P n worked", "induction n with -", "⊢ P 0 done", "exact h0 closes"]]);
+  cases.push([pq, "constructor\n· have k : P := by\n    exact hP\n  exact k\n· first\n  | exact foo\n  | exact hP", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q open", "have k : P := by -", "⊢ P done", "exact hP closes", "⊢ P done", "exact k closes"]]);
+  // After a block, the goal the refused line was to prove is drawn, open.
+  cases.push([pq, "constructor\n· have k : P := by\n    exact hP\n  exact foo\n· exact hQ", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P worked", "right: ⊢ Q done", "have k : P := by -", "⊢ P done", "exact hP closes", "⊢ P open", "exact hQ closes"]]);
+  cases.push([pq, "constructor\n· have k : P := by exact hP\n  exact foo\n· exact hQ", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P worked", "right: ⊢ Q done", "have k : P := by exact hP -", "⊢ P open", "exact hQ closes"]]);
+  // But a goal inside a term belongs to no earlier block.
+  for (const term of ["exact id (\n    by exact foo)", "exact id <|\n  by exact foo"]) {
+    cases.push([pq, `constructor\n· have k : P := by\n    exact hP\n  exact k\n· ${term}`, ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q worked", "have k : P := by -", "⊢ P done", "exact hP closes", "⊢ P done", "exact k closes", `${term.split("\n")[0]} -`]]);
+  }
+  // Patterns of a `fun` are no cases of an earlier split.
+  cases.push(["(A B P : Prop) (h : A ∨ B) (hp : A → P) (hq : B → P) : P ∧ (A ∨ B → P)", "constructor\n· cases h with\n  | inl a => exact hp a\n  | inr b => exact hq b\n· exact fun\n  | .inl a => hp a\n  | .inr b => foo", ["⊢ P ∧ (A ∨ B → P) worked", "constructor -", "left: ⊢ P done", "right: ⊢ A ∨ B → P worked", "cases h with -", "⊢ P done", "| inl a => exact hp a closes", "⊢ P done", "| inr b => exact hq b closes", "exact fun -"]]);
+  for (const [statement, body, want] of cases) {
+    const r = await checkExercise(leanServer(), { ...exercise("use-it"), id: "map", statement, solution: "", forbid: [] }, body, undefined, true);
+    assert.equal(r.solved, false, body);
+    assert.deepEqual(buildMap(r.map!.start, r.map!.steps).nodes.filter((n) => n.kind !== "fact").map((n) => `${n.label} ${n.state ?? "-"}`), want, body);
+  }
+  // Past the lines the map is drawn for.
+  const long = await checkExercise(leanServer(), { ...exercise("use-it"), id: "map", statement: pq, solution: "", forbid: [] }, `${"have := hP\n".repeat(59)}exact ⟨hP,\n  foo⟩`, undefined, true);
+  assert.equal(buildMap(long.map!.start, long.map!.steps).nodes.find((n) => n.kind === "goal")?.state, "worked");
+});
+
 test("a right move changes the goal; a wrong move is an error on its line", { skip }, async () => {
   const right = await checkExercise(leanServer(), exercise("use-it"), "apply hPQ");
   assert.equal(right.solved, false);

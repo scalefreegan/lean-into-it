@@ -213,3 +213,20 @@ test("a line that left its goal assumed is not done, wherever it is; the other b
   assert.deepEqual([state(arms, "⊢ P 0"), state(arms, "⊢ P (k + 1)"), state(arms, "| zero => exact h0")], ["done", "worked", "closes"]);
   assert.deepEqual([state(later, "left: ⊢ P"), state(later, "right: ⊢ Q"), state(later, "⊢ Q"), state(later, "exact k")], ["done", "worked", "done", "closes"]);
 });
+
+test("a refused line draws nothing, and keeps the statement and the step it is inside of unfinished", () => {
+  const start = [g("pq", "P ∧ Q", [["hQ", "Q"]])];
+  const l = g("l", "P", [["hQ", "Q"]], "left");
+  const r = g("r", "Q", [["hQ", "Q"]], "right");
+  const states = (m: ProofMap) => m.nodes.filter((n) => n.kind !== "fact").map((n) => `${n.label} ${n.state ?? "-"}`);
+  const under = (text: string) =>
+    states(buildMap(start, [
+      { line: 0, text: "constructor", before: start, after: [l, r] },
+      { line: 1, text: "· exact hP", before: [l, r], after: [] },
+      { line: 2, text, before: [], after: [], refused: true },
+      { line: 3, text: "· exact hQ", before: [r], after: [] },
+    ]));
+  // Further in than the step above, it is part of that step; level with it, a tactic of its own.
+  assert.deepEqual(under("    foo"), ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P worked", "right: ⊢ Q done", "exact hP -", "exact hQ closes"]);
+  assert.deepEqual(under("  foo"), ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q done", "exact hP closes", "exact hQ closes"]);
+});
