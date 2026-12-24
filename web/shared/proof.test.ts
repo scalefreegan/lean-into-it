@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assemble, axiomsOf, bracketOf, leftBrackets, commandsOf, commandsSource, DISPLAY, HEADER, THEOREM, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, ranUnnamed, leanRanIt, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
+import { assemble, axiomsOf, ranOf, bracketOf, leftBrackets, commandsOf, commandsSource, DISPLAY, HEADER, THEOREM, replayOf, usesOf, refusedUses, ALWAYS_ALLOWED, isBlank, bodyLines, endOfBody, escapesIn, forbiddenIn, isLinterRemark, judge as judgeWith, lex, ringFailures, ringNotes, toBody, toSource, ranUnnamed, leanRanIt, type BodyDiagnostic, type Diagnostic, gapPosition, fillBody, fillProblem, GAP, gapLine } from "./proof.ts";
 
 /** judge with nothing forbidden, Lean's report that no axiom is used, and the kernel replay's "ok", unless said otherwise. */
 const judge = (diagnostics: BodyDiagnostic[], body: string, forbid: string[] = [], axioms: string[] | null = [], replay: string | null = "ok") => judgeWith(diagnostics, body, forbid, axioms, replay);
@@ -15,12 +15,12 @@ const at = (line: number, message: string, severity: Diagnostic["severity"] = "e
 test("the source is the statement as a named theorem, the body in brackets under by, then the axiom report", () => {
   assert.equal(
     assemble("(P : Prop)  (hP : P) :\n P", "exact hP\n\n"),
-    "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Commands\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) (hP : P) : P := by\n  (\n    exact hP\n  )\n\n#print axioms lii_exercise\n#lii_replay\n#lii_uses lii_exercise\n",
+    "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Ran import LeanIntoIt.Commands\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) (hP : P) : P := by\n  (\n    exact hP\n  )\n\n#print axioms lii_exercise\n#lii_replay\n#lii_uses lii_exercise\n",
   );
 });
 
 test("an empty body is sent as a tactic that does nothing, so Lean reports the opening goal", () => {
-  assert.equal(assemble("(P : Prop) : P → P", "  \n"), "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Commands\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) : P → P := by\n  (\n    skip\n  )\n\n#print axioms lii_exercise\n#lii_replay\n#lii_uses lii_exercise\n");
+  assert.equal(assemble("(P : Prop) : P → P", "  \n"), "import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Ran import LeanIntoIt.Commands\n\nset_option pp.beta true in theorem lii_exercise (P : Prop) : P → P := by\n  (\n    skip\n  )\n\n#print axioms lii_exercise\n#lii_replay\n#lii_uses lii_exercise\n");
   assert.deepEqual(toSource(endOfBody("")), { line: 4, character: 8 });
 });
 
@@ -210,10 +210,35 @@ test("omega and lia are refused where Lean ran them unasked, by the theorems the
   assert.deepEqual(ranUnnamed(["Nat.le_of_not_lt", "Eq.trans"], ["omega", "grind"]), []);
   const verdict = judgeWith([], "exact k", ["omega"], [], "ok", "exact k", omega);
   assert.deepEqual([verdict.solved, verdict.forbidden], [false, said("omega")]);
-  assert.equal(leanRanIt(verdict.forbidden), true);
-  assert.equal(leanRanIt(["omega", "simp"]), false, "one the learner wrote needs no advice");
+  assert.equal(leanRanIt(verdict.forbidden, "omega", "lia"), true);
+  assert.equal(leanRanIt(verdict.forbidden, "aesop"), false);
+  assert.equal(leanRanIt(["omega", "simp"], "omega", "lia"), false, "one the learner wrote needs no advice");
   assert.deepEqual(judgeWith([], "omega", ["omega"], [], "ok", "omega", omega).forbidden, ["omega"], "said once where the text names it");
   assert.equal(judgeWith([], "x\nexact k", ["omega"], [], "ok", "exact k", omega).solved, true, "a fill answers for its own text only");
+});
+
+test("aesop is refused where Lean ran it unasked, by its own report, which must arrive", () => {
+  const note = (line: number, message: string): Diagnostic => ({ severity: "info", message, start: { line, character: 8 }, end: { line, character: 20 } });
+  for (const given of ["", "def a := 1\ndef b := 2"]) {
+    const line = assemble("True", "trivial", given).split("\n").findIndex((l) => l.includes(`theorem ${THEOREM} `));
+    assert.equal(ranOf([note(line, "lii-ran: aesop")], given), "aesop");
+    assert.equal(ranOf([note(line, "lii-ran: none")], given), "none");
+    assert.equal(ranOf([], given), null, "no report");
+    assert.equal(ranOf([note(line + 2, "lii-ran: none")], given), null, "one from the body does not count");
+    assert.deepEqual(toBody([note(line, "lii-ran: none")], "trivial", given), [], "the learner is not shown it");
+  }
+  const said = ["aesop (which Lean ran for you)"];
+  assert.deepEqual(ranUnnamed([], ["aesop"], "aesop"), said);
+  assert.deepEqual(ranUnnamed([], ["aesop"], "none"), []);
+  assert.deepEqual(ranUnnamed([], ["simp"], "aesop"), [], "aesop is allowed here");
+  assert.deepEqual(ranUnnamed([], ["aesop", "+continuity"], "aesop"), [], "a list that lets through a tactic that runs it");
+  const verdict = judgeWith([], "exact k", ["aesop"], [], "ok", "exact k", [], [], "aesop");
+  assert.deepEqual([verdict.solved, verdict.forbidden], [false, said]);
+  assert.equal(leanRanIt(verdict.forbidden, "aesop"), true);
+  assert.equal(judgeWith([], "x\nexact k", ["aesop"], [], "ok", "exact k", [], [], "aesop").solved, true, "a fill answers for its own text only");
+  const silent = judgeWith([], "exact k", [], [], "ok", "exact k", [], [], null);
+  assert.equal(silent.solved, false);
+  assert.match(silent.refusal!, /which tactics it ran/);
 });
 
 test("try? is switched off wherever anything is: it would run the forbidden things itself", () => {
@@ -412,7 +437,7 @@ test("a forbidden name without a dot is found after one; a tactic's relatives ar
 test("an exercise's own definitions sit between the import and the theorem, and every line number moves with them", () => {
   const given = "def twice (n : ℕ) : ℕ := n + n\n\ndef thrice (n : ℕ) : ℕ := n + n + n\n";
   const source = assemble(": twice 2 = 4", "rfl", given).split("\n");
-  assert.deepEqual(source.slice(0, 8), ["import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Commands", "", "def twice (n : ℕ) : ℕ := n + n", "", "def thrice (n : ℕ) : ℕ := n + n + n", "", "set_option pp.beta true in theorem lii_exercise : twice 2 = 4 := by", "  ("]);
+  assert.deepEqual(source.slice(0, 8), ["import Mathlib import LeanIntoIt.Replay import LeanIntoIt.Uses import LeanIntoIt.Ran import LeanIntoIt.Commands", "", "def twice (n : ℕ) : ℕ := n + n", "", "def thrice (n : ℕ) : ℕ := n + n + n", "", "set_option pp.beta true in theorem lii_exercise : twice 2 = 4 := by", "  ("]);
   // Three lines of definitions and a blank: the body starts four lines further down.
   assert.deepEqual(toSource({ line: 0, character: 0 }, given), { line: 8, character: 4 });
   assert.equal(source[8], "    rfl");

@@ -1820,6 +1820,16 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   (`ranUnnamed`). Accepted on purpose: `simp` and `trivial` run that way,
   which nothing in the finished proof tells apart from what is allowed.
 
+- `aesop` is refused where Lean ran it unasked, if the exercise forbids it
+  (`lii-h63`): some library definitions fill in an argument a proof leaves out
+  that way (`SimpleGraph`, a category's laws), which gave a proof of `Q ∧ P`
+  with no forbidden word in it. The finished proof does not show it, so a
+  linter reads Lean's record of the tactics it ran (`lean/LeanIntoIt/Ran.lean`)
+  and the server requires its report. Lean keeps no record of what runs before
+  `says` or as a `simp`'s `disch := …`, so those are switched off with `aesop`.
+  Accepted on purpose: `aesop` inside a `positivity`, named or run by Lean.
+  An `aesop` in an attempt the proof gave up (`first`, `try`) still counts.
+
 - Switching `aesop` off now switches off the Mathlib tactics that run it
   with rules of their own (`lii-dur`): `bound`, `cat_disch`, `continuity`,
   `measurability`, `cfc_tac`, `cfc_zero_tac`, `cfc_cont_tac`, `finiteness`,
@@ -1913,5 +1923,5 @@ written.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-h63` | Forbidding `aesop`: Lean can still run it unasked, through a library default argument | 3 | |
 | `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |
+| `lii-hr3` | Proof map: three rare layouts of an unfinished proof miss a tick or misplace a goal | 4 | |
