@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Goal } from "../../shared/goals.ts";
 import { optionGoals, shuffled } from "../../shared/recognize.ts";
 import type { CheckReply } from "../../shared/wire.ts";
@@ -178,6 +178,7 @@ export function Read(props: ExerciseProps) {
 export function Match(props: ExerciseProps) {
   const { lessonId, exercise, solution } = props;
   const { english, lean } = exercise.pairs!;
+  const ids = useId();
   const { reply, busy, trouble, send } = useAnswer(props);
   const order = shuffled(lean.length, exercise.id);
   // For each sentence, the Lean line paired with it (its authored index), or null.
@@ -201,23 +202,34 @@ export function Match(props: ExerciseProps) {
       <div data-match={exercise.id} className={card}>
         <div className="flex flex-col gap-3 p-4 sm:p-5">
           {english.map((sentence, i) => (
-            <label key={i} className="grid items-center gap-2 sm:grid-cols-2">
-              <span className="text-fg">{sentence}</span>
-              <select
-                data-pair={i}
-                value={pairs[i] ?? ""}
-                disabled={busy}
-                onChange={(e) => pick(i, e.target.value === "" ? null : Number(e.target.value))}
-                className={cx("lean rounded-md border-2 bg-panel px-2 py-1 text-sm text-fg outline-none focus:border-accent", result?.solved || solvedBefore ? "border-good" : "border-line-strong")}
-              >
-                <option value="">Choose the Lean…</option>
-                {order.map((j) => (
-                  <option key={j} value={j}>
-                    {lean[j]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div key={i} className="grid gap-2 sm:grid-cols-2">
+              <label htmlFor={`${ids}-${i}`} className="text-fg sm:pt-1">
+                {sentence}
+              </label>
+              <div className="min-w-0">
+                <select
+                  id={`${ids}-${i}`}
+                  data-pair={i}
+                  value={pairs[i] ?? ""}
+                  disabled={busy}
+                  onChange={(e) => pick(i, e.target.value === "" ? null : Number(e.target.value))}
+                  className={cx("lean w-full rounded-md border-2 bg-panel px-2 py-1 text-sm text-fg outline-none focus:border-accent", result?.solved || solvedBefore ? "border-good" : "border-line-strong")}
+                >
+                  <option value="">Choose the Lean…</option>
+                  {order.map((j) => (
+                    <option key={j} value={j}>
+                      {lean[j]}
+                    </option>
+                  ))}
+                </select>
+                {/* A closed drop-down cuts a long line short: the chosen one, in full. */}
+                {pairs[i] !== null && (
+                  <p data-chosen={i} className="lean mt-1 px-2 text-sm text-fg-2">
+                    {lean[pairs[i]]}
+                  </p>
+                )}
+              </div>
+            </div>
           ))}
           <div className="flex items-center gap-3">
             <Button variant="primary" disabled={busy || answer === null} onClick={() => answer && void send(answer)}>
