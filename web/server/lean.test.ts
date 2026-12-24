@@ -587,6 +587,19 @@ test("the proof map: an accepted proof has no goal open, and a line that turns t
   for (const line of ["try\n  exact h1.trans h2\n  exact h1", "fail_if_success\n  calc a = b := h1\n    _ = c := h1"]) {
     assert.deepEqual((await goals(both, `constructor\n${line}`)).goals, ["⊢ a = c ∧ a = c worked", "left: ⊢ a = c open", "right: ⊢ a = c open"], line);
   }
+  // A `have … := by …` proves its own part: the goal goes on, though Lean lists nothing at the end of the line.
+  const pq = "(P Q : Prop) (hP : P) (hQ : Q) : P ∧ Q";
+  const leftOf = async (statement: string, body: string) => (await goals(statement, `constructor\n${body}`)).goals.filter((g) => /^(left|right)/.test(g)).map((g) => g.replace(/⊢.* /, ""));
+  for (const [body, state] of [
+    ["have k : P := by exact hP", "worked"],
+    ["have k : P := by\n  exact hP", "worked"],
+    ["have k : P := by exact hP\nexact k", "done"],
+    ["suffices h : P by exact h", "worked"],
+    ["suffices h : P by exact h\nexact hP", "done"],
+  ]) assert.deepEqual(await leftOf(pq, body), [`left: ${state}`, "right: open"], body);
+  // The new `k` takes the name of the old one, and the goal is still the same goal.
+  assert.deepEqual(await leftOf(pq, "have k : P := hP\nhave k : Q := by exact hQ\nswap\nexact hQ"), ["left: worked", "right: done"]);
+  for (const body of ["all_goals\n  have k : a = b := by\n    exact h1\nskip", "all_goals\n  have k : a = b := by exact h1"]) assert.deepEqual(await leftOf(both, body), ["left: worked", "right: worked"], body);
   // What a repeat leaves is still to prove.
   assert.deepEqual((await goals(both, "constructor\nrepeat\n  apply Eq.trans h1")).goals, ["⊢ a = c ∧ a = c worked", "left: ⊢ a = c worked", "right: ⊢ a = c open", "⊢ b = c open"]);
 });

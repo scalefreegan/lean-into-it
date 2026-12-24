@@ -1898,7 +1898,8 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   also where its lines do not show how: one block for two cases, a `calc`
   inside a `rw`. A line that turns to another goal (`on_goal 2 =>`,
   `swap; …`) ticks that one (`lii-acs`), and what a failed `try` or `first`
-  drew is taken back once Lean shows its goal again.
+  drew is taken back once Lean shows its goal again. A proof so far that
+  ends in a `have … := by …` leaves its goal unticked.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
