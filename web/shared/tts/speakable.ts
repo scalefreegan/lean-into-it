@@ -145,7 +145,7 @@ function wordsOf(source: string, firstIndex: number): { words: SpeakableWord[]; 
       before += piece.text;
       continue;
     }
-    const said = sayRuns(piece.text, before);
+    const said = sayRuns(piece.text, { line: source, before });
     before += piece.text;
     let n = 0;
     for (const run of piece.text.split(/(\s+)/)) {
@@ -158,7 +158,7 @@ function wordsOf(source: string, firstIndex: number): { words: SpeakableWord[]; 
       parts.push({ text: run, ...mark });
       // A move named in bold (**rw**, **linarith**) is said as its name is.
       const named = piece.bold ? /^([\p{L}_?]+)([.,;:!?)]*)$/u.exec(run) : null;
-      add(named && isTactic(named[1]) ? sayName(named[1]) + named[2] : said[n].say, false);
+      add(named && isTactic(named[1]) ? sayName(named[1]) + named[2] : said[n], false);
       n++;
     }
   }
@@ -308,7 +308,7 @@ export function unsaidSymbols(source: string): string[] {
     for (const piece of pieces(raw)) {
       if (!piece.code) {
         for (const run of piece.text.split(/\s+/)) for (const ch of sayText(run).unknown) out.add(ch);
-        if (intervalsIn(piece.text, before).unread) out.add("[");
+        if (intervalsIn(piece.text, { line: raw, before }).unread) out.add("[");
       }
       before += piece.text;
     }

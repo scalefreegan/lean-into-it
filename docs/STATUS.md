@@ -1883,8 +1883,8 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   chosen is written out in full under it, since a closed one cuts it short.
 - Listen mode says an interval in brackets as an interval (`lii-hns`): [0, 1) in
   running text is "the interval from 0 up to but not including 1", where it was
-  "the list 0, 1". `--gaps` lists a square bracket that is neither an interval
-  nor plainly a list. No lesson writes either today; the Tutor's replies can.
+  "the list 0, 1". `--gaps` lists a square bracket that may be read wrongly.
+  No lesson writes either today; the Tutor's replies can.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

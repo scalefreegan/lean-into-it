@@ -230,8 +230,11 @@ export function sayCode(code: string): Said {
     return { text: `the absolute value of ${inner.text}`, sure: inner.sure };
   }
   // [0, 1) and (0, 1] are no Lean: an interval as mathematicians write it. [0, 1] in code is a list.
-  const half = [...whole].flatMap((ch, i) => (ch === "[" || ch === "(" ? [{ start: i, ...bracketAt(whole, i) }] : [])).filter((b) => b.interval && !(whole[b.start] === "[" && whole[b.end] === "]"));
-  if (half.length === 1 && half[0].start === 0 && half[0].end === whole.length - 1) return { text: sayRuns(whole).map((r) => r.say).join(" "), sure: true };
+  const halfOpen = [...whole.matchAll(/[[(]/g)].map((m) => ({ start: m.index, ...bracketAt(whole, m.index) })).find((x) => x.interval && whole[x.start] + whole[x.end] !== "[]");
+  if (halfOpen?.start === 0 && halfOpen.end === whole.length - 1) {
+    const [from, to] = [whole.slice(1, halfOpen.commas[0]), whole.slice(halfOpen.commas[0] + 1, -1)].map((x) => (x.includes("∞") ? { text: sayText(x.trim().replace("-", "−")).text, sure: true } : sayCode(x)));
+    return { text: `the interval from ${from.text}${betweenEnds(whole, halfOpen)}${to.text}`, sure: from.sure && to.sure };
+  }
   const tokens: string[] = [];
   // A backslash is a difference, A \ B, only with white space (a tab or a no-break space too) on
   // each side of it; the span's start and end are not white space. Any other is something typed
@@ -260,7 +263,7 @@ export function sayCode(code: string): Said {
   // Between kinds of number the arrow is a function's: "the real numbers to the real numbers".
   const types = tokens.some((t) => "ℕℤℚℝ".includes(t));
   const out: string[] = [];
-  let sure = !half.length;
+  let sure = !halfOpen;
   /** Where the bracket being read opened (-1: none), for "(n : ℝ)". */
   let opened = -1;
   for (let i = 0; i < tokens.length; i++) {
@@ -344,10 +347,10 @@ const IN_PROSE: Record<string, string> = {
   "∞": "infinity",
 };
 
-/** An interval in running text: where its opening bracket, its comma and its closing bracket are. */
+/** An interval in running text: where its opening bracket, its one comma and its closing bracket are. */
 interface Interval {
   start: number;
-  comma: number;
+  commas: number[];
   end: number;
 }
 
@@ -361,7 +364,8 @@ const isEnd = (text: string) => /[\p{L}\p{N}∞]/u.test(text) && (text.match(/[\
 function bracketAt(text: string, start: number): { end: number; commas: number[]; interval: boolean } {
   const commas: number[] = [];
   let depth = 0;
-  for (let i = start + 1; i < text.length; i++) {
+  // No interval is longer than this; a stray "(" is not looked for to the end of the text.
+  for (let i = start + 1; i < Math.min(text.length, start + 120); i++) {
     const ch = text[i];
     if (ch === "[") break;
     if (ch === "(") depth++;
@@ -379,52 +383,65 @@ function bracketAt(text: string, start: number): { end: number; commas: number[]
   return { end: -1, commas, interval: false };
 }
 
+/** What is said at an interval's comma. An open end at infinity goes without saying. */
+function betweenEnds(text: string, { start, commas: [comma], end }: { start: number; commas: number[]; end: number }): string {
+  const without = (bracket: string, side: string) => "()".includes(bracket) && !side.includes("∞");
+  return `${without(text[start], text.slice(start, comma)) ? ", not included," : ""}${without(text[end], text.slice(comma, end)) ? " up to but not including " : " to "}`;
+}
+
+/** Where a stretch of running text stands: the line it is in, and what of the line comes before it. */
+export interface Around {
+  line: string;
+  before: string;
+}
+
 /** The intervals written in brackets in a stretch of running text: [0, 1],
- *  [0, 1), (0, 1]. After the word "list", [1, 2] is a list; a list anywhere
- *  else is written as code. `unread` says a square bracket holds something
- *  that is neither: it would be said as a list, so an author should reword it. */
-export function intervalsIn(text: string, before = ""): { intervals: Interval[]; unread: boolean } {
+ *  [0, 1), (0, 1]. In a line about lists (the word, `::`, `++`, a [] or an
+ *  [x]) and after a move (rw [h, k]), [a, b] is a list. `unread` says a square
+ *  bracket may be neither, or be read wrongly: an author should reword it. */
+export function intervalsIn(text: string, { line, before }: Around = { line: text, before: "" }): { intervals: Interval[]; unread: boolean } {
+  const lists = /\blists?\b|::|\+\+/i.test(line) || /\[[^\],]*\]/.test(line.replace(/`[^`]*`/g, "").replace(/[*]/g, ""));
   const intervals: Interval[] = [];
   let unread = false;
   for (let i = 0; i < text.length; i++) {
     if (text[i] !== "[" && text[i] !== "(") continue;
     const { end, commas, interval } = bracketAt(text, i);
-    const list = text[i] === "[" && text[end] === "]" && /\blists?\s*$/i.test(before + text.slice(0, i));
-    if (interval && !list) {
-      intervals.push({ start: i, comma: commas[0], end });
+    const closed = text[i] === "[" && text[end] === "]";
+    const last = /([\p{L}_]+)[\s*]*$/u.exec(before + text.slice(0, i))?.[1] ?? "";
+    const named = closed && (/^lists?$/i.test(last) || FACT_LISTS.has(last));
+    if (interval && !named && !(closed && lists)) {
+      intervals.push({ start: i, commas, end });
       i = end;
-    } else if (text[i] === "[" && !list && (end === -1 || text[end] === ")" || commas.length)) unread = true;
+    } else if (text[i] === "[" && !named && (!closed || commas.length)) unread = true;
   }
   return { intervals, unread };
 }
 
-/** Running text as its runs (no space in them), each with what is said for it.
- *  `before` is what stands before it in the line, for "the interval [0, 1]". */
-export function sayRuns(text: string, before = ""): { run: string; say: string }[] {
+/** Running text as its runs (no space in them), each with what is said for it. */
+export function sayRuns(text: string, around: Around = { line: text, before: "" }): string[] {
   const said = new Map<number, string>();
-  for (const { start, comma, end } of intervalsIn(text, before).intervals) {
-    // An end at infinity is never in the interval: nothing to say.
-    const without = (bracket: string, from: number, to: number) => /[()]/.test(bracket) && !text.slice(from, to).includes("∞");
-    said.set(start, /\bintervals?\s*$/i.test(before + text.slice(0, start)) ? " from " : " the interval from ");
-    said.set(comma, `${without(text[start], start, comma) ? ", not included," : ""}${without(text[end], comma, end) ? " up to but not including " : " to "}`);
-    said.set(end, "");
+  for (const interval of intervalsIn(text, around).intervals) {
+    const { start, commas, end } = interval;
+    said.set(start, /\bintervals?\s*$/i.test(around.before + text.slice(0, start)) ? " from " : " the interval from ");
+    said.set(commas[0], betweenEnds(text, interval));
+    // What touches the bracket is done to the interval, not to its end: [0, 1]² is "from 0 to 1, squared".
+    said.set(end, /^[^\s\p{Pe}\p{Pf}\p{Pd}.,;:!?"'…]/u.test(text.slice(end + 1)) ? ", " : "");
   }
-  return [...text.matchAll(/\S+/g)].map((m) => {
-    const run = m[0];
+  return [...text.matchAll(/\S+/g)].map(({ 0: run, index }) => {
+    const marks = [...run.matchAll(/[[\](),]/g)].filter((m) => said.has(index + m.index));
+    if (!marks.length) return sayText(run).text;
     let say = "";
     let from = 0;
-    let marked = false;
-    for (let i = 0; i < run.length; i++) {
-      const mark = said.get(m.index + i);
-      if (mark === undefined) continue;
-      say += sayText(run.slice(from, i)).text + mark;
-      from = i + 1;
-      marked = true;
+    for (const m of marks) {
+      say += sayText(run.slice(from, m.index)).text + said.get(index + m.index);
+      from = m.index + 1;
     }
-    const rest = sayText(run.slice(from)).text;
-    return { run, say: marked ? (say + rest).replace(/\s+/g, " ").trim().replace(/ ([,.;:!?)])/g, "$1") : rest };
+    return tidy(say + sayText(run.slice(from)).text);
   });
 }
+
+/** A bracket, a quote or a comma goes back against its word: "(a + b) squared". */
+const tidy = (said: string) => said.replace(/\s+/g, " ").trim().replace(/ ([,.;:!?)"”’])/g, "$1").replace(/([("“‘]) /g, "$1");
 
 /** One run of running text with no space in it ("a²", "≤", "(a−b)²,"), as
  *  it is said; `unknown` are the characters no table has. */
@@ -479,7 +496,5 @@ export function sayText(run: string): { text: string; unknown: string[] } {
     // Letters with accents, quotes and dashes are the voice's own business.
     else out += ch;
   });
-  // "(a + b) squared": a bracket or a comma goes back against its word.
-  const text = out.replace(/\s+/g, " ").trim().replace(/ ([,.;:!?)"”’])/g, "$1").replace(/([("“‘]) /g, "$1");
-  return { text, unknown };
+  return { text: tidy(out), unknown };
 }

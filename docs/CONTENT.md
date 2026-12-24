@@ -563,11 +563,14 @@ moves: [apply, exact]
 Listen mode reads a lesson aloud. Running text is read as written, with
 symbols said as words (a² is "a squared", ≤ is "is at most"). There, [0, 1],
 [0, 1) and (0, 1] are intervals ("the interval from 0 up to but not
-including 1"), so write a list as code: `` `[0, 1]` `` is "the list 0, 1". An
-open interval (0, 1) looks like a pair and is read as written: say in words
-that it is an interval. `npm run check:content -- --gaps` lists a square
-bracket that is neither, such as [1, 2, 3], as the symbol `[`. Lean and
-formulas need more care, and there are two things an author can write.
+including 1"). So write a list as code: `` `[0, 1]` `` is "the list 0, 1",
+while [1, 2] or [a, b] as plain text is taken for an interval unless its
+line is plainly about lists. (`` `[0, 1)` `` is no Lean, and is an interval in
+code too.) An open interval (0, 1) looks like a pair and is read as written:
+say in words that it is an interval. `npm run check:content -- --gaps` lists a
+square bracket that may be read wrongly, such as [1, 2, 3], as the symbol `[`.
+
+Lean and formulas need more care, and there are two things an author can write.
 
 **A code span's spoken form.** Put `{say: …}` straight after the closing
 backtick. It is said in place of the code and never shown; the code is
