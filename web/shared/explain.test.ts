@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { leavesGoals, placeOf, stopsShort, suggestion, NOT_SPLITTABLE, UNCHANGED, around, explain, LEFT_FALSE, leftFalse, chainNotStrict, whatIsLeft } from "./explain.ts";
+import { leavesGoals, placeOf, searchFound, stopsShort, suggestion, NOT_SPLITTABLE, UNCHANGED, around, explain, LEFT_FALSE, leftFalse, chainNotStrict, whatIsLeft } from "./explain.ts";
 
 // The messages are Lean 4.36's own, copied from a real run.
 
@@ -138,6 +138,33 @@ test("the whole script aesop? proposes is read, and one that stops at sorry is t
   // One long line Lean wrapped, and one with what it leaves after it.
   assert.equal(suggestion("Try this:\n  [apply] exact of_eq_true\n    (Eq.trans h (and_self True))"), "exact of_eq_true\n  (Eq.trans h (and_self True))");
   assert.equal(suggestion("Try this:\n  [apply] refine f\n    ?_\n  -- Remaining subgoals:\n  -- ⊢ a < b"), "refine f\n  ?_");
+});
+
+test("what a search found is written so that it can go where the search is", () => {
+  const steps = "Try this:\n\n  [apply]     simp_all only\n    obtain ⟨w, h⟩ := h\n    exact h";
+  const note = (body: string, message: string, search = "aesop?", nth = 0) => {
+    const at = body.indexOf(search, nth);
+    const line = body.slice(0, at).split("\n").length - 1;
+    const character = at - (body.lastIndexOf("\n", at) + 1);
+    return { severity: "info" as const, line, message, range: { start: { line, character }, end: { line, character: character + search.length } } };
+  };
+  const found = (body: string, ...messages: string[]) => searchFound(body, messages.map((m) => note(body, m)));
+  const plain = "simp_all only\nobtain ⟨w, h⟩ := h\nexact h";
+  const inBrackets = "(simp_all only\n obtain ⟨w, h⟩ := h\n exact h)";
+  for (const body of ["aesop?", "intro x\naesop?", "· aesop?", "have k : p := by aesop?\nexact k"]) assert.equal(found(body, steps)?.script, plain, body);
+  for (const body of ["intro x hx; aesop?", "constructor <;> aesop?", "aesop? <;> rfl", "exact ⟨by aesop?, h⟩"]) assert.equal(found(body, steps)?.script, inBrackets, body);
+  assert.equal(found("intro x; exact?", "Try this:\n  [apply] exact h")?.script ?? null, "exact h");
+  // After <;> there is a note for each goal: the same steps serve them all, different ones do not.
+  assert.equal(found("constructor <;> aesop?", steps, steps)?.differs, false);
+  assert.equal(found("constructor <;> aesop?", "Try this:\n  [apply] simp_all only", steps)?.differs, true);
+  assert.equal(found("constructor <;> aesop?", "Try this:\n  [apply] simp_all only", "Try this:\n\n  [apply]   sorry")?.differs, true);
+  // apply? lists many steps for one goal, and a bare sorry says nothing.
+  const partial = "Try this:\n  [apply] refine f ?_\n  -- Remaining subgoals:\n  -- ⊢ a < b";
+  assert.deepEqual(searchFound("apply?", [note("apply?", partial, "apply?"), note("apply?", partial.replace("f", "g"), "apply?")]), { script: "refine f ?_", line: 0, partial: true, short: false, differs: false });
+  assert.equal(found("aesop?", "Try this:\n\n  [apply]   sorry"), null);
+  // Of two searches, the one that finished, with its line.
+  const two = "constructor\n· aesop?\n· aesop?";
+  assert.equal(searchFound(two, [note(two, "Try this:\n\n  [apply]     simp_all only\n    sorry"), note(two, steps, "aesop?", 22)])?.line, 2);
 });
 
 test("a rewrite pattern with a gap in it, and omega with nothing to go on", () => {

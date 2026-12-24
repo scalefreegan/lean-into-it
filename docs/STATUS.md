@@ -1891,7 +1891,9 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `intro`; `filter_upwards` says what is wrong with the fact it was given, and
   an error that only follows from a refused fact there says so.
 - `aesop?` in a typed proof shows its whole script, spaced as it is to be
-  written (`lii-0lr`); one that stops at `sorry` is called unfinished.
+  written (`lii-0lr`), in brackets where it shares a line; one that stops at
+  `sorry` is called unfinished, and after `<;>`, where goals need different
+  steps, it says so. With several lines, the search's line is named.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).

@@ -449,3 +449,37 @@ export function leavesGoals(message: string): boolean {
 export function stopsShort(script: string): boolean {
   return /(?<![\p{L}\p{N}_.'])sorry(?![\p{L}\p{N}_.'])/u.test(script);
 }
+
+/** What a search in a proof found, for the page to show. */
+export interface Found {
+  /** The lines to write in place of the search, spaced as they are to be. */
+  script: string;
+  /** The line of the body the search is on. */
+  line: number;
+  /** `apply?` or `rw?` found only steps that leave goals to prove. */
+  partial: boolean;
+  /** `aesop?` did not finish: `sorry` is in the script. */
+  short: boolean;
+  /** The search ran on several goals (after `<;>`) and found different steps for them, so `script` is only one goal's. */
+  differs: boolean;
+}
+
+/** What the searches of a proof found: the first that finishes its goals, or else the first that does not. */
+export function searchFound(body: string, diagnostics: readonly BodyDiagnostic[]): Found | null {
+  const notes = diagnostics.flatMap((d) => {
+    const script = d.severity === "info" ? suggestion(d.message) : null;
+    const place = placeOf(body, d);
+    return script === null || d.line === null || !place ? [] : [{ script, line: d.line, place, partial: leavesGoals(d.message), short: stopsShort(script) }];
+  });
+  const found = notes.map(({ place, ...n }) => {
+    // apply? and rw? list several steps for one goal; the other searches write one note for each goal.
+    const differs = !/^(?:apply|rw)\?/.test(place.text) && notes.some((o) => o.place.before === place.before && o.script !== n.script);
+    // Several steps that share a line with something else (`intro x; aesop?`) are one step only in brackets.
+    const after = body.slice(place.before.length + place.text.length).split("\n")[0];
+    const shared = n.script.includes("\n") && (/;\s*$|<;>\s*$/.test(place.before) || /\S/.test(after));
+    return { ...n, differs, script: shared ? `(${n.script.replaceAll("\n", "\n ")})` : n.script };
+  });
+  // `aesop?` that got nowhere proposes a bare `sorry`; its error says all there is to say.
+  const worth = found.filter((f) => f.differs || f.script !== "sorry");
+  return worth.find((f) => !f.partial && !f.short && !f.differs) ?? worth[0] ?? null;
+}
