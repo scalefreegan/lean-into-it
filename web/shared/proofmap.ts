@@ -97,7 +97,15 @@ const OPENS = /(\bwith|\bby|=>|:=)\s*$/;
 /** A line that splits a goal into the `|` cases under it. */
 const SPLITS = /\bwith\s*(\||$)/;
 /** `case inl a =>` and `next a =>`: the goal's case name (none for `next` and `case _`). */
-const FOCUS = /^\s*(?:[·•.]\s+)?(?:next\b|case\s+([^\s=|]+))[^|]*?=>/;
+const FOCUS = /^\s*(?:[·•.]\s+)?(?:next\b|case'?\s+([^\s=|]+))[^|]*?=>/;
+/** A line that may work on another goal than the first (`on_goal 2 => …`, `swap; …`), and
+ *  one after which Lean lists only what is left of the goal it went into. */
+const REORDERS = /\b(?:on_goal|pick_goal|swap|rotate_left|rotate_right|next|case'?)\b/;
+const GOES_INTO = /\b(?:on_goal|next|case'?)\b.*=>/;
+/** What may fail without an error: Lean takes back what was done in it. */
+const ATTEMPT = /\b(?:try|first|repeat|repeat'|iterate|any_goals|solve)\b/;
+/** What runs the lines in it more than once: Lean lists the goals of every run on them together. */
+const REPEATS = /\b(?:repeat|repeat'|iterate|all_goals|any_goals)\b/;
 /** A `calc` that is the tactic, not a term inside one (`have k := calc …`). */
 const CALC_TACTIC = /^\s*(?:(?:[·•.(|]|try|repeat|first|any_goals|all_goals|exact|refine|(?:case\b|next\b|\|)[^|=]*=>)\s*)*calc\b(?!\.)/;
 /** A line with a `calc` in it, and not only the goal a short one leaves (`case calc.step =>`). */
@@ -128,8 +136,12 @@ const renamed = (a: MapGoal, b: MapGoal): boolean =>
  * every goal they close. A goal first seen inside a block (\`| zero => …\`
  * after \`induction n with\`, the rest of the proof after \`have h : P := by\`)
  * was made by the line that opened the block.
+ *
+ * `accepted`: Lean accepts the whole proof, so every goal in it is done, also
+ * where its lines do not show how (one block run for two cases, a `calc`
+ * inside a `rw`).
  */
-export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
+export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false): ProofMap {
   const nodes: MapNode[] = [];
   const edges: MapEdge[] = [];
   const byId = new Map<string, MapNode>();
@@ -326,17 +338,30 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
   const left = steps.filter((s) => s.refused && !s.text).flatMap((s) => s.before);
   /** Whether Lean shows a goal again after line `i`. */
   const again = (g: MapGoal, i: number): boolean => steps.slice(i + 1).some((s) => s.before.some((b) => b.id === g.id));
+  /** Whether the last line, or one it is inside of, has a word of this kind in it. */
+  const within = (word: RegExp): boolean => {
+    let indent = Infinity;
+    for (const l of lines.toReversed()) {
+      if (l.indent >= indent) continue;
+      indent = l.indent;
+      if (word.test(codeOf(l.text))) return true;
+    }
+    return false;
+  };
+  /** Moves of an attempt, each with the goals it worked on and the step it is. */
+  const attempts: { move: MapNode; on: MapNode[]; at: number }[] = [];
   /** Whether a goal is still to prove after line `i`: Lean shows it again, or as left
-   *  over, or does so with a goal it came from (a `try` that failed took back the steps
+   *  over (\`leftOver\`: a goal alike may be the one left), or does so with a goal it came from (a `try` that failed took back the steps
    *  between, and the goal with them). */
-  const still = (g: MapGoal, i: number): boolean => {
-    if (again(g, i) || left.some((l) => sameGoal(l, g))) return true;
+  const still = (g: MapGoal, i: number, leftOver: boolean): boolean => {
+    const over = leftOver ? left : [];
+    if (again(g, i) || over.some((l) => sameGoal(l, g))) return true;
     let from = [goalNode.get(g.id!)!.id];
     while (from.length) {
       from = [...children].filter(([, kids]) => kids.some((k) => from.includes(k))).map(([id]) => id);
       // Goals of one proof are often alike (`cases` leaves the target as it was), so here the facts' types count too.
       const said = (f: MapGoal) => f.facts.map((k) => factKey(k).replace(/\s+/g, " ")).sort().join("\n");
-      if ([...goalAt].some(([n, a]) => from.includes(n.id) && (again(a, i) || left.some((l) => sameGoal(l, a) && said(l) === said(a))))) return true;
+      if ([...goalAt].some(([n, a]) => from.includes(n.id) && (again(a, i) || over.some((l) => sameGoal(l, a) && said(l) === said(a))))) return true;
     }
     return false;
   };
@@ -369,7 +394,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
     const goesOnAt = goesOn(step);
     const line: (typeof lines)[number] = { step, indent: indentOf(step.text), text: step.text, goal: step.before.length > 0, drawn: null };
     lines.push(line);
-    const acted = step.before[0];
+    let acted = step.before[0];
     const draws = !step.refused || OPENS.test(codeOf(step.text));
     if (!draws && CASE.test(step.text)) {
       // A case refused on its own line (`| inr b => exact foo`) draws no goal: the
@@ -414,13 +439,27 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
     }
     // Its goal is still to prove; the line itself did nothing.
     if (!draws) continue;
-    const old = new Set(step.before.map((g) => g.id));
-    const made = step.after.filter((g) => g.id && !old.has(g.id) && !goalNode.has(g.id));
-    const kept = step.after.some((g) => g.id === acted.id);
     // \`all_goals t\`, \`t <;> u\`: the line works on every goal before it, not the first only.
     const every = /^\s*(all_goals|any_goals)\b|<;>/.test(step.text);
+    // A line that may have turned to another goal worked on those Lean no longer lists.
+    let turned: MapNode[] = [];
+    if (!every && step.before.length > 1 && REORDERS.test(codeOf(step.text))) {
+      const into = GOES_INTO.test(codeOf(step.text));
+      const gone = step.before.filter((g) => g.id && goalNode.has(g.id) && !step.after.some((a) => a.id === g.id) && !(into && still(g, at, true)));
+      // It went into one goal, and Lean does not say which: neither is shown worked on.
+      if (into && gone.length !== 1 && !step.before.every((g) => step.after.some((a) => a.id === g.id))) continue;
+      if (gone.length) {
+        turned = gone.map((g) => goalNode.get(g.id!)!);
+        [from, acted] = [turned[0], gone[0]];
+      }
+    }
+    const old = new Set(step.before.map((g) => g.id));
+    // In a block run more than once, a goal one run made is there before the next.
+    const rerun = within(REPEATS);
+    const made = step.after.filter((g, i) => g.id && (rerun || !old.has(g.id)) && !goalNode.has(g.id) && step.after.findIndex((a) => a.id === g.id) === i);
+    const kept = step.after.some((g) => g.id === acted.id);
     const after = new Set(step.after.map((g) => g.id));
-    const on = every ? step.before.filter((g) => g.id && !after.has(g.id) && goalNode.has(g.id)).map((g) => goalNode.get(g.id!)!) : [from];
+    const on = every ? step.before.filter((g) => g.id && !after.has(g.id) && goalNode.has(g.id)).map((g) => goalNode.get(g.id!)!) : turned.length ? turned : [from];
     // A line that opens a block, or (\`have h : P := by linarith\`) proves a
     // part on the spot: the rest of the proof comes back under a new goal.
     const code = codeOf(step.text);
@@ -436,7 +475,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
       if (end > at + 1) {
         const tactic = CALC_TACTIC.test(code);
         const goals = every ? step.before : [acted];
-        const on = tactic ? goals.filter((g) => goalNode.has(g.id!) && !still(g, at)).map((g) => goalNode.get(g.id!)!) : [];
+        const on = tactic ? goals.filter((g) => goalNode.has(g.id!) && !still(g, at, within(ATTEMPT))).map((g) => goalNode.get(g.id!)!) : [];
         calcs.push({ line, end, on, acted, outside: new Set([...known, ...(tactic ? [] : step.after.map((g) => g.id))]) });
         if (tactic && !on.length) continue;
       }
@@ -450,6 +489,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
     }
     const move = putMove(step, on.length ? on : [from], acted, !made.length && !step.unproved);
     line.drawn = { move, on: on.length ? on : [from] };
+    if (within(ATTEMPT)) attempts.push({ ...line.drawn, at });
     if (step.unproved) for (const n of on.length ? on : [from]) blocked.add(n.id);
     if (opens) heads.push({ step, from, acted, move, inline });
     // New: what Lean marks new, and a fact whose type the line changed
@@ -457,6 +497,23 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
     // does not mark: one no goal before the line had.
     const had = new Set(step.before.flatMap((g) => g.facts.map(factKey)));
     putMade(move, on.length ? on : [from], made, step.line, (f) => !!f.inserted || !had.has(factKey(f)));
+  }
+
+  // An attempt that failed was taken back: Lean shows its goal again. What it drew goes with it.
+  for (const { move, on, at } of attempts) {
+    if (!on.some((n) => steps.slice(at + 1).some((s) => s.before.some((b) => b.id && goalNode.get(b.id) === n)))) continue;
+    const gone = new Set([move.id]);
+    for (const id of gone) for (const e of edges) if (e.from === id && (e.kind === "acts" || (e.kind === "makes" && byId.get(e.to)!.kind === "goal"))) gone.add(e.to);
+    const facts = new Set(edges.filter((e) => gone.has(e.from) && e.kind === "makes" && !gone.has(e.to)).map((e) => e.to));
+    const kept = edges.filter((e) => !gone.has(e.from) && !gone.has(e.to));
+    edges.splice(0, edges.length, ...kept);
+    // A fact something else made stays.
+    for (const f of facts) if (!kept.some((e) => e.to === f)) gone.add(f);
+    nodes.splice(0, nodes.length, ...nodes.filter((n) => !gone.has(n.id)));
+    for (const n of on) {
+      children.set(n.id, (children.get(n.id) ?? []).filter((c) => !gone.has(c)));
+      if (!edges.some((e) => e.from === n.id && e.kind === "acts")) worked.delete(n.id);
+    }
   }
 
   // Done: worked on, and everything it led to done (a move that made nothing closed it).
@@ -468,7 +525,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
     memo.set(id, ok);
     return ok;
   };
-  for (const n of nodes) if (n.kind === "goal") n.state = done(n.id) ? "done" : worked.has(n.id) ? "worked" : "open";
+  for (const n of nodes) if (n.kind === "goal") n.state = accepted || done(n.id) ? "done" : worked.has(n.id) ? "worked" : "open";
 
   return { nodes, edges, lanes: Math.max(lanes, 1), rows: nodes.reduce((m, n) => Math.max(m, n.row + 1), 1) };
 }

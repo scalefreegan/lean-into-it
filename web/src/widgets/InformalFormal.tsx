@@ -61,7 +61,7 @@ export function InformalFormal({ params, lessonId }: WidgetProps) {
  * with `map`, the proof map is drawn under the two sides, its nodes ringed
  * for what is selected and a node's line selected by clicking it.
  */
-export function PairedView({ statement, lines, steps, caption = "", ask, map }: { statement: string; lines: string[]; steps: Step[]; caption?: string; ask: (line: number, signal: AbortSignal) => Promise<Goal[] | null>; map?: { start: MapGoal[]; steps: StepGoals[] } | null }) {
+export function PairedView({ statement, lines, steps, caption = "", ask, map }: { statement: string; lines: string[]; steps: Step[]; caption?: string; ask: (line: number, signal: AbortSignal) => Promise<Goal[] | null>; map?: { start: MapGoal[]; steps: StepGoals[]; accepted?: true } | null }) {
   const left = new Set(unsaid(steps, lines.length));
   const [pick, setPick] = useState<Pick>(null);
   const [hover, setHover] = useState<Pick>(null);
@@ -169,7 +169,7 @@ export function PairedView({ statement, lines, steps, caption = "", ask, map }: 
       )}
       {map && (
         <div className="-mx-4 mt-3 sm:-mx-5">
-          <ProofMap start={map.start} steps={map.steps} picked={lit?.kind === "step" ? steps[lit.i].lines.map((n) => n - 1) : lit?.kind === "line" ? lit.n - 1 : null} onPick={(line) => setPick({ kind: "line", n: line + 1 })} />
+          <ProofMap start={map.start} steps={map.steps} accepted={map.accepted} picked={lit?.kind === "step" ? steps[lit.i].lines.map((n) => n - 1) : lit?.kind === "line" ? lit.n - 1 : null} onPick={(line) => setPick({ kind: "line", n: line + 1 })} />
         </div>
       )}
     </figure>

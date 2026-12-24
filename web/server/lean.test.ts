@@ -468,7 +468,7 @@ test("the proof map from Lean's goals around each line: apply then exact, and a 
   const mapOf = async (statement: string, body: string) => {
     const r = await checkExercise(leanServer(), { ...exercise("use-it"), id: "map", statement, solution: "", forbid: [] }, body, undefined, true);
     assert.ok(r.map, "a map was asked for");
-    return buildMap(r.map.start, r.map.steps);
+    return buildMap(r.map.start, r.map.steps, r.map.accepted);
   };
   const arrowsOf = (m: ProofMap) => m.edges.map((e) => `${m.nodes.find((n) => n.id === e.from)?.label} -${e.kind}-> ${m.nodes.find((n) => n.id === e.to)?.label}`);
   const shown = (m: ProofMap) => m.nodes.map((n) => `${n.kind} ${n.label}${n.state ? ` (${n.state})` : ""}${n.line !== null ? ` @${n.line}` : ""}`);
@@ -525,6 +525,46 @@ test("the proof map from Lean's goals around each line: apply then exact, and a 
   // A search that did finish the goal, and the word in a comment, are done as before.
   assert.deepEqual(states(await mapOf("(a b : ℕ) : a + b = b + a", "apply?")), ["⊢ a + b = b + a done", "apply? closes"]);
   assert.deepEqual(states(await mapOf(pq, "exact ⟨hP, hQ⟩ -- sorry")), ["⊢ P ∧ Q done", "exact ⟨hP, hQ⟩ -- sorry closes"]);
+});
+
+test("the proof map: an accepted proof has no goal open, and a line that turns to another goal ticks that one (lii-jw1, lii-acs)", { skip }, async () => {
+  const goals = async (statement: string, body: string) => {
+    const r = await checkExercise(leanServer(), { ...exercise("use-it"), id: "map", statement, solution: "", forbid: [] }, body, undefined, true);
+    const m = buildMap(r.map!.start, r.map!.steps, r.map!.accepted);
+    return { solved: r.solved, accepted: !!r.map!.accepted, goals: m.nodes.filter((n) => n.kind === "goal").map((n) => `${n.label} ${n.state}`), moves: m.nodes.filter((n) => n.kind === "move").map((n) => n.label) };
+  };
+  const steps = "\n  a = b := h1\n  _ = c := h2";
+  const abc = "(a b c : ℕ) (h1 : a = b) (h2 : b = c)";
+  const accepted: [string, string][] = [
+    ["(A P : Prop) (h : A ∨ A) (hp : A → P) : P", "cases h\ncase inl a | inr a =>\n  exact hp a"],
+    ["(A P : Prop) (h : A ∨ A) (hp : A → P) : P", "cases h with\n| inl a | inr a =>\n  exact hp a"],
+    ["(A P : Prop) (h : A ∨ A) (hp : A → P) : P", "cases h\ncase' inl a =>\n  apply hp\nexact a\ncase inr b => exact hp b"],
+    [`(A : Prop) (hh : A ∨ A) ${abc} : a = c`, `cases hh <;> calc${steps}`],
+    [`(f : ℕ → ℕ) ${abc} : f a = f c`, `rw [calc${steps}]`],
+    [`${abc} : a = c`, `have k : a = c := by calc${steps}\nexact k`],
+    [`(P : Prop) ${abc} (f : a = c → P) : P`, "try\n  apply f\n  calc a = b := h1\n    _ = c := h1\nexact f (h1.trans h2)"],
+  ];
+  for (const [statement, body] of accepted) {
+    const m = await goals(statement, body);
+    assert.ok(m.solved && m.accepted, body);
+    assert.deepEqual(m.goals.filter((g) => !g.endsWith(" done")), [], body);
+    // What the failed attempt drew was taken back.
+    if (/^try/.test(body)) assert.deepEqual(m.moves, ["exact f (h1.trans h2)"]);
+  }
+  // One branch proved, and Lean says the other is left.
+  const both = `${abc} : a = c ∧ a = c`;
+  for (const line of ["on_goal 2 => exact h1.trans h2", "rotate_right; next => exact h1.trans h2", "swap; exact h1.trans h2", "pick_goal 2; exact h1.trans h2", `try calc\n  a = b := h1\n  _ = c := h1\non_goal 2 => exact h1.trans h2`]) {
+    const m = await goals(both, `constructor\n${line}`);
+    assert.equal(m.accepted, false);
+    assert.deepEqual(m.goals, ["⊢ a = c ∧ a = c worked", "left: ⊢ a = c open", "right: ⊢ a = c done"], line);
+  }
+  // Two goals that read the same, and Lean does not say which is left: neither is ticked.
+  const alike = `(P : Prop) ${abc} (g : a = c → a = c → P) : P`;
+  assert.deepEqual((await goals(alike, "apply g\non_goal 2 => exact h1.trans h2")).goals, ["⊢ P worked", "⊢ a = c open", "⊢ a = c open"]);
+  // A proved calc is drawn, though a goal left over reads as the one it came from.
+  assert.deepEqual((await goals(`(P : Prop) ${abc} (g : a = c → P → P) : P`, "apply g\ncalc a = b := h1\n  _ = c := h2")).goals, ["⊢ P worked", "⊢ a = c done", "⊢ P open"]);
+  // What a repeat leaves is still to prove.
+  assert.deepEqual((await goals(both, "constructor\nrepeat\n  apply Eq.trans h1")).goals, ["⊢ a = c ∧ a = c worked", "left: ⊢ a = c worked", "right: ⊢ a = c open", "⊢ b = c open"]);
 });
 
 test("the proof map of a refused proof: the statement is never done, the step the error is inside of is not, and what was proved still is (lii-2zt)", { skip }, async () => {
