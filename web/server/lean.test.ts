@@ -287,7 +287,7 @@ test("the script aesop? proposes is accepted in its place, and one it could not 
     [either, "aesop?"],
     [subset, "intro x hx\naesop?"],
     [subset, "intro x hx; aesop?"],
-    ["(p : ℕ → Prop) (h : ∃ x, p x ∧ x > 3) : (∃ y, p y) ∧ (∃ z, p z)", "constructor <;> aesop?"],
+    ["(p : ℕ → Prop) (h : ∃ x, p x ∧ x > 3) : (∃ y, p y) ∧ (∃ z, p z)", "constructor <;> -- both\n  aesop?"],
   ]) {
     const found = searchFound(body, (await check(statement, body)).diagnostics);
     assert.ok(found && found.script.includes("\n") && !found.short && !found.differs, `${body}: ${JSON.stringify(found)}`);
@@ -299,6 +299,8 @@ test("the script aesop? proposes is accepted in its place, and one it could not 
   const found = async (statement: string, body: string) => searchFound(body, (await check(statement, body)).diagnostics);
   assert.equal((await found("(p q : Prop) (h : p ∧ q) (n : ℕ) : q ∧ n * n = n ^ 2 + 1", "aesop?"))?.short, true);
   assert.equal((await found("(p q r : Prop) (h : p ∧ q ∨ r) : (r ∨ p) ∧ (q ∨ r)", "constructor <;> aesop?"))?.differs, true);
+  assert.equal((await found("(a b c d : ℕ) (h : a ≤ b) (k : c ∣ d) (hd : 0 < d) : a < b + 1 ∧ c ≤ d", "constructor <;> apply?"))?.differs, true);
+  assert.equal((await found("(a b : ℕ) (h : a ≤ b) : a < b + 1", "apply?"))?.differs, false);
 });
 
 test("a move that fails with another one's message gets its own plain words, from Lean's real message and place (lii-0lv.1.10)", { skip }, async () => {

@@ -472,11 +472,11 @@ export function searchFound(body: string, diagnostics: readonly BodyDiagnostic[]
     return script === null || d.line === null || !place ? [] : [{ script, line: d.line, place, partial: leavesGoals(d.message), short: stopsShort(script) }];
   });
   const found = notes.map(({ place, ...n }) => {
-    // apply? and rw? list several steps for one goal; the other searches write one note for each goal.
-    const differs = !/^(?:apply|rw)\?/.test(place.text) && notes.some((o) => o.place.before === place.before && o.script !== n.script);
+    // Searches write one note for each goal, but rw? may list several for one, and so does an apply? that finishes none.
+    const differs = !/^rw\?/.test(place.text) && notes.some((o) => o.place.before === place.before && o.script !== n.script && !(/^apply\?/.test(place.text) && n.partial && o.partial));
     // Several steps that share a line with something else (`intro x; aesop?`) are one step only in brackets.
     const after = body.slice(place.before.length + place.text.length).split("\n")[0];
-    const shared = n.script.includes("\n") && (/;\s*$|<;>\s*$/.test(place.before) || /\S/.test(after));
+    const shared = n.script.includes("\n") && (/(?:;|<;>)\s*$/.test(place.before.replace(/--[^\n]*/g, "")) || /\S/.test(after));
     return { ...n, differs, script: shared ? `(${n.script.replaceAll("\n", "\n ")})` : n.script };
   });
   // `aesop?` that got nowhere proposes a bare `sorry`; its error says all there is to say.

@@ -152,7 +152,7 @@ test("what a search found is written so that it can go where the search is", () 
   const plain = "simp_all only\nobtain ⟨w, h⟩ := h\nexact h";
   const inBrackets = "(simp_all only\n obtain ⟨w, h⟩ := h\n exact h)";
   for (const body of ["aesop?", "intro x\naesop?", "· aesop?", "have k : p := by aesop?\nexact k"]) assert.equal(found(body, steps)?.script, plain, body);
-  for (const body of ["intro x hx; aesop?", "constructor <;> aesop?", "aesop? <;> rfl", "exact ⟨by aesop?, h⟩"]) assert.equal(found(body, steps)?.script, inBrackets, body);
+  for (const body of ["intro x hx; aesop?", "constructor <;> aesop?", "constructor <;> -- both\n  aesop?", "aesop? <;> rfl", "exact ⟨by aesop?, h⟩"]) assert.equal(found(body, steps)?.script, inBrackets, body);
   assert.equal(found("intro x; exact?", "Try this:\n  [apply] exact h")?.script ?? null, "exact h");
   // After <;> there is a note for each goal: the same steps serve them all, different ones do not.
   assert.equal(found("constructor <;> aesop?", steps, steps)?.differs, false);
@@ -161,6 +161,10 @@ test("what a search found is written so that it can go where the search is", () 
   // apply? lists many steps for one goal, and a bare sorry says nothing.
   const partial = "Try this:\n  [apply] refine f ?_\n  -- Remaining subgoals:\n  -- ⊢ a < b";
   assert.deepEqual(searchFound("apply?", [note("apply?", partial, "apply?"), note("apply?", partial.replace("f", "g"), "apply?")]), { script: "refine f ?_", line: 0, partial: true, short: false, differs: false });
+  // After <;>, though, an apply? that finishes a goal has found only that goal's line.
+  const both = "constructor <;> apply?";
+  assert.equal(searchFound(both, [note(both, "Try this:\n  [apply] exact h", "apply?"), note(both, "Try this:\n  [apply] exact k", "apply?")])?.differs, true);
+  assert.equal(searchFound(both, [note(both, partial, "apply?"), note(both, "Try this:\n  [apply] exact k", "apply?")])?.differs, true);
   assert.equal(found("aesop?", "Try this:\n\n  [apply]   sorry"), null);
   // Of two searches, the one that finished, with its line.
   const two = "constructor\n· aesop?\n· aesop?";
