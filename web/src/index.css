@@ -200,6 +200,8 @@ button:disabled {
   background: var(--raised);
   border-radius: 4px;
   padding: 0.1em 0.35em;
+  /* A long Lean name or path breaks rather than widen a phone's page. */
+  overflow-wrap: anywhere;
 }
 .prose-lesson pre {
   font-family: var(--font-mono);
