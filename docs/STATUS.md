@@ -1825,9 +1825,9 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   that way (`SimpleGraph`, a category's laws), which gave a proof of `Q ∧ P`
   with no forbidden word in it. The finished proof does not show it, so a
   linter reads Lean's record of the tactics it ran (`lean/LeanIntoIt/Ran.lean`)
-  and the server requires its report. Accepted on purpose: `aesop` inside a
-  tactic the proof names (`positivity`), and inside a `fun_prop` Lean runs for
-  the functional calculus.
+  and the server requires its report. Lean keeps no record of what runs before
+  `says` or as a `simp`'s `disch := …`, so those are switched off with `aesop`.
+  Accepted on purpose: `aesop` inside a `positivity`.
 
 - Switching `aesop` off now switches off the Mathlib tactics that run it
   with rules of their own (`lii-dur`): `bound`, `cat_disch`, `continuity`,

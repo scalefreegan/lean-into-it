@@ -31,9 +31,9 @@
 //      to the text, and an exercise with `theorems` refuses any theorem
 //      outside that list and ALWAYS_ALLOWED. The report must arrive, on its
 //      own line, for a proof to be solved.
-//   6. With the theorem comes a report of whether `aesop` closed a goal in a
-//      part of the proof the learner left out and Lean filled in
-//      (lean/LeanIntoIt/Ran.lean), which nothing in the finished proof shows.
+//   6. With the theorem comes a report of whether `aesop` closed a goal in the
+//      proof (lean/LeanIntoIt/Ran.lean), as it may for a part the learner left
+//      out and Lean filled in: nothing in the finished proof shows that.
 //      It too must arrive when the whole proof is the learner's.
 //
 // `solved` means: none of the above, no error, and no `sorry`.
@@ -280,7 +280,7 @@ function statementLine(given: string): number {
 const RAN = /^lii-ran: (aesop|none)$/;
 
 /**
- * Whether Lean ran `aesop` for a part of the proof the learner left out
+ * Whether `aesop` closed a goal in the proof, named there or not
  * (lean/LeanIntoIt/Ran.lean), or null when there is no report. Only a note on
  * the theorem's own line counts, which no line of the body can make.
  */
@@ -749,7 +749,9 @@ export const SEARCH_EVERYTHING = ["try?", "∎", "hint"];
  * Tactics that do a forbidden one's work under a name its family does not
  * cover. `aesop`'s are Mathlib's names for it with a set of rules added, most
  * of them with all its usual ones as well; `cfc_cont_tac` is `fun_prop` with
- * `aesop` proving its side conditions. `lia` (once `cutsat`) decides the same
+ * `aesop` proving its side conditions. `says`, `disch` and `discharger` are
+ * no tactics: Lean keeps no record of what it runs for them, so an `aesop` it
+ * ran unasked there would not be reported (`ranOf`). `lia` (once `cutsat`) decides the same
  * arithmetic as `omega`; the others listed there run `omega` itself:
  * `fin_omega` after a rewrite (`bv_omega` too, but escapesIn refuses every
  * `bv_…`), Mathlib's `valid`, and the ones Lean keeps for termination and
@@ -767,7 +769,7 @@ export const SEARCH_EVERYTHING = ["try?", "∎", "hint"];
  * the pinned Lean and Mathlib; `lean.test.ts` checks each there.
  */
 const STAND_INS: Record<string, string[]> = {
-  aesop: ["bound", "cat_disch", "continuity", "measurability", "cfc_tac", "cfc_zero_tac", "cfc_cont_tac", "finiteness", "arith_mult", "restrict_tac"],
+  aesop: ["bound", "cat_disch", "continuity", "measurability", "cfc_tac", "cfc_zero_tac", "cfc_cont_tac", "finiteness", "arith_mult", "restrict_tac", "says", "disch", "discharger"],
   omega: ["lia", "cutsat", "fin_omega", "valid", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"],
   grind: ["membership", "closedness", "compactness", "sym", "grobner", "vcgen"],
   simp: ["decreasing_with", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"],
@@ -847,9 +849,8 @@ export function forbiddenIn(body: string, forbidden: string[]): string[] {
  * `aesop` leaves no theorems of its own either, but there Lean's record of
  * the tactics it ran tells (`ranOf`): some library definitions fill in what a
  * proof leaves out with it (`SimpleGraph.symm`, a category's laws; lii-h63).
- * Accepted on purpose: the `aesop` inside a tactic the learner did write
- * (`positivity` for `0 < s.card`), and the one `fun_prop` may use for a side
- * condition when Lean runs it for the functional calculus.
+ * Accepted on purpose: the `aesop` inside a `positivity` (for `0 < s.card`),
+ * whether the learner wrote that or Lean ran it.
  */
 export function ranUnnamed(uses: string[], forbid: string[], ran: "aesop" | "none" = "none"): string[] {
   const off = (tactic: string) => forbid.includes(tactic) && !standInsFor(tactic).some((t) => forbid.includes(`+${t}`));

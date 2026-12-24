@@ -805,6 +805,10 @@ test("each stand-in for aesop, omega, grind, simp, ring and push really does its
       // fun_prop alone cannot prove f x ≠ 0 here: aesop has to.
       cfc_cont_tac: { statement: "(f : ℝ → ℝ) (hf : Continuous f) (h : ∀ x, True ∧ f x ≠ 0) : Continuous (fun x => (f x)⁻¹)" },
       restrict_tac: { statement: "(A B C : Set ℕ) (h : A ⊆ B) (k : B ⊆ C) : A ⊆ C" },
+      // No tactics, but words for which Lean keeps no record of what it runs.
+      says: { ...swap, body: "simpa? using ⟨h.2, h.1⟩ says" },
+      disch: { ...swap, body: "simp (disch := assumption) [h]" },
+      discharger: { ...swap, body: "simp (discharger := assumption) [h]" },
     },
     simp: { decreasing_with: { ...simp, body: "decreasing_with done" }, decreasing_tactic: simp, decreasing_trivial: simp, get_elem_tactic: simp },
     ring: { ...Object.fromEntries(standInsFor("ring").map((t) => [t, sum])), match_scalars: { ...sum, body: "match_scalars <;> rfl" }, noncomm_ring: { statement: "(a b : ℕ) : (a + b) * 2 = 2 * b + 2 * a" }, field: { statement: "(a b : ℝ) : a + b = b + a" } },
@@ -883,7 +887,19 @@ test("aesop run by Lean unasked is refused where it is forbidden, and only there
   const iso = { ...base, statement: "(C : Type) [CategoryTheory.Category.{0} C] (X : C) : Nonempty (CategoryTheory.Iso X X)" };
   assert.deepEqual((await checkExercise(leanServer(), iso, "exact ⟨{ hom := CategoryTheory.CategoryStruct.id X, inv := CategoryTheory.CategoryStruct.id X }⟩")).forbidden, ["aesop (which Lean ran for you)"]);
   assert.equal((await checkExercise(leanServer(), { ...base, given: "def lesson : SimpleGraph ℕ := { Adj := fun a b => a ≠ b }" }, "exact ⟨h.2, h.1⟩")).solved, true);
-  // Accepted on purpose: inside a tactic the proof names.
+  // Not by a `by` Lean makes only: `infer_param` runs a default by itself, and a `simp` or `says` whatever it is given, unrecorded.
+  const adj = "(fun a b => a ≠ b ∧ (a = true → Q ∧ P))";
+  const inferred = `let G : SimpleGraph Bool := by\n  apply @SimpleGraph.mk Bool ${adj} <;> infer_param\nexact (SimpleGraph.Adj.symm (G := G) (show G.Adj false true from ⟨Bool.false_ne_true, fun e => nomatch e⟩)).2 rfl`;
+  assert.deepEqual((await checkExercise(leanServer(), base, inferred)).forbidden, ["aesop (which Lean ran for you)"]);
+  const graphOf = `({ Adj := ${adj} } : SimpleGraph Bool)`;
+  const term = `((SimpleGraph.Adj.symm (G := ${graphOf}) (show ${graphOf}.Adj false true from ⟨Bool.false_ne_true, fun e => nomatch e⟩)).2 rfl)`;
+  assert.deepEqual((await checkExercise(leanServer(), base, `exact ${term}`)).forbidden, ["aesop (which Lean ran for you)"]);
+  assert.deepEqual((await checkExercise(leanServer(), base, `simpa? using ${term} says`)).forbidden, ["says"]);
+  const side = `classical\nhave c : (if Q ∧ P then 0 else 1) = 0 := by\n  simp (disch := exact ${term}) only [if_pos]\nby_contra n\nrw [if_neg n] at c\nexact absurd c Nat.one_ne_zero`;
+  assert.deepEqual((await checkExercise(leanServer(), base, side)).forbidden, ["disch"]);
+  // One in the statement is the exercise's.
+  assert.equal((await checkExercise(leanServer(), { ...base, statement: "(h : ({ Adj := fun a b => a ≠ b } : SimpleGraph ℕ).Adj 1 2) : 1 ≠ 2" }, "exact h")).solved, true);
+  // Accepted on purpose: inside positivity.
   assert.equal((await checkExercise(leanServer(), { ...base, statement: "(s : Finset ℕ) (h : s.Nonempty) : 0 < s.card" }, "positivity")).solved, true);
 });
 
