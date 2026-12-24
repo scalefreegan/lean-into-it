@@ -202,8 +202,8 @@ export function Match(props: ExerciseProps) {
       <div data-match={exercise.id} className={card}>
         <div className="flex flex-col gap-3 p-4 sm:p-5">
           {english.map((sentence, i) => (
-            <div key={i} className="grid items-center gap-2 sm:grid-cols-2">
-              <label htmlFor={`${ids}-${i}`} className="text-fg">
+            <div key={i} className="grid gap-2 sm:grid-cols-2">
+              <label htmlFor={`${ids}-${i}`} className="text-fg sm:pt-1">
                 {sentence}
               </label>
               <div className="min-w-0">
