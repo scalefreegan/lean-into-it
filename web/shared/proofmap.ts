@@ -30,9 +30,9 @@ export interface StepGoals {
   text: string;
   before: MapGoal[];
   after: MapGoal[];
-  /** Lean refused the line. Its goal is still to prove, and it draws no move, unless it is the head of a block
-   *  whose lines Lean still ran (\`induction n with\` missing a case). Neither the
-   *  statement nor the goal of a step it is written inside of is ever done. */
+  /** Lean refused the line: its goal is still to prove. It draws no move, unless
+   *  it is the head of a block whose lines Lean still ran (\`induction n with\`
+   *  missing a case). Neither the statement nor the goal of a step it is written inside of is ever done. */
   refused?: true;
   /** Lean let the line pass with its goal assumed, not proved: a `sorry`, or an
    *  `apply?` that found no finished line. No goal is left after it, but the
@@ -264,7 +264,8 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
     const draws = !step.refused || OPENS.test(codeOf(step.text));
     if (!draws && CASE.test(step.text)) {
       // A case refused on its own line (`| inr b => exact foo`) draws no goal: the
-      // split it belongs to, the nearest line above that is not a case, is not done.
+      // split it belongs to, the nearest line above that is not a case
+      // (or is one that splits again, `| inr r => cases r with`), is not done.
       const indent = step.text.search(/\S/);
       const above = lines.slice(0, -1).findLast((l) => l.text.search(/\S/) <= indent && (!CASE.test(l.text) || /\bwith$/.test(codeOf(l.text))));
       const split = heads.findLast((h) => h.step === above?.step);
