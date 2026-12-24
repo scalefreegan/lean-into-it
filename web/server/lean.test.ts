@@ -465,6 +465,29 @@ test("the proof map from Lean's goals around each line: apply then exact, and a 
   assert.deepEqual(states(await mapOf(pq, "exact ⟨hP, hQ⟩ -- sorry")), ["⊢ P ∧ Q done", "exact ⟨hP, hQ⟩ -- sorry closes"]);
 });
 
+test("the proof map of a refused proof: the statement is never done, the step the error is inside of is not, and what was proved still is (lii-2zt)", { skip }, async () => {
+  const pq = "(P Q : Prop) (hP : P) (hQ : Q) : P ∧ Q";
+  const all = "(P : ℕ → Prop) (h0 : P 0) (hs : ∀ n, P n → P (n + 1)) (n : ℕ) : P n";
+  const either = "(A B P Q : Prop) (h : A ∨ B) (hp : A → P) (hQ : Q) : P ∧ Q";
+  const cases: [string, string, string[]][] = [
+    // On a later line of a step.
+    [pq, "constructor\n· exact id\n    foo\n· exact hQ", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P worked", "right: ⊢ Q done", "exact id -", "exact hQ closes"]],
+    [pq, "exact ⟨hP,\nfoo⟩", ["⊢ P ∧ Q worked", "exact ⟨hP, -"]],
+    [pq, "constructor\n· exact hP\n· have k : Q :=\n    foo\n  exact k", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q worked", "exact hP closes", "have k : Q := -", "⊢ Q done", "exact k closes"]],
+    // A tactic of its own under a bullet: the one before it did its work, and keeps it.
+    ["(P Q : Prop) (hP : P) : P ∧ (Q → Q)", "constructor\n· exact hP\n· intro hQ\n  exact foo", ["⊢ P ∧ (Q → Q) worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q → Q worked", "exact hP closes", "intro hQ -", "⊢ Q open"]],
+    [pq, "constructor\n· exact hP\n  exact hP\n· exact hQ", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q done", "exact hP closes", "exact hQ closes"]],
+    // On a case's own line: the split it belongs to is not done.
+    [all, "induction n with\n| zero => exact h0\n| succ k ih => exact foo", ["⊢ P n worked", "induction n with -", "⊢ P 0 done", "| zero => exact h0 closes"]],
+    [either, "constructor\n· cases h with\n  | inl a => exact hp a\n  | inr b => exact foo\n· exact hQ", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P worked", "right: ⊢ Q done", "cases h with -", "⊢ P done", "| inl a => exact hp a closes", "exact hQ closes"]],
+  ];
+  for (const [statement, body, want] of cases) {
+    const r = await checkExercise(leanServer(), { ...exercise("use-it"), id: "map", statement, solution: "", forbid: [] }, body, undefined, true);
+    assert.equal(r.solved, false, body);
+    assert.deepEqual(buildMap(r.map!.start, r.map!.steps).nodes.filter((n) => n.kind !== "fact").map((n) => `${n.label} ${n.state ?? "-"}`), want, body);
+  }
+});
+
 test("a right move changes the goal; a wrong move is an error on its line", { skip }, async () => {
   const right = await checkExercise(leanServer(), exercise("use-it"), "apply hPQ");
   assert.equal(right.solved, false);

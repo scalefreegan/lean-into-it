@@ -491,54 +491,26 @@ function assumedLines(body: string, diagnostics: BodyDiagnostic[]): { written: S
 const NOTHING_ASSUMED: ReturnType<typeof assumedLines> = { written: new Set(), searched: new Set() };
 
 /** The proof map's data from a check: the goals at the start, and Lean's
- *  goals around each line. A line with an error is left out (what Lean
- *  reports after it is its recovery, not the line's work), and so is a line
- *  Lean gave no goals for (after an error, the rest of its block). An error
- *  on the head of a block (\`induction n with\` missing a case) leaves the
- *  lines inside it, which Lean did run. */
+ *  goals around each line. A line with an error is sent as refused, with the
+ *  goals it started from on both sides (what Lean reports after it is its
+ *  recovery, not the line's work): the step it is written inside of is not
+ *  done either. A line Lean gave no goals for (after an error, the rest of
+ *  its block) is left out. */
 function proofMapOf(result: LeanCheck, lines: ReturnType<typeof mapLines>, from: number, errorLines: Set<number>, assumed: ReturnType<typeof assumedLines>): NonNullable<CheckReply["map"]> {
   const steps: StepGoals[] = [];
   lines.forEach((l, i) => {
     const before = result.structured[from + 2 * i];
     const after = result.structured[from + 2 * i + 1];
-    if (!before || !after) return;
     if (errorLines.has(l.line)) {
-      // The head of a block still says where the block's goals came from: as a line that made nothing yet.
-      if (/(\bwith|\bby|=>|:=)\s*$/.test(l.text.replace(/--.*$/, "").trimEnd())) steps.push({ line: l.line, text: l.text, before: before.map(mapGoal), after: before.map(mapGoal), refused: true });
+      const goals = (before ?? []).map(mapGoal);
+      steps.push({ line: l.line, text: l.text, before: goals, after: goals, refused: true });
       return;
     }
+    if (!before || !after) return;
     // A search that left its goal on the board assumed nothing: the goal is still there to prove.
     const unproved = assumed.written.has(l.line) || (assumed.searched.has(l.line) && !after.some((g) => g.id === before[0]?.id));
     steps.push({ line: l.line, text: l.text, before: before.map(mapGoal), after: after.map(mapGoal), ...(unproved ? { unproved: true as const } : {}) });
   });
-  // If a continuation line has an error, mark its enclosing step as refused.
-  // A continuation line doesn't start with a bullet (·, •, .) and doesn't end with block-opening syntax.
-  // Find each error line that wasn't added as a refused step (it was a continuation, not a head).
-  for (let i = 1; i < lines.length; i++) {
-    const errorLine = lines[i];
-    if (!errorLines.has(errorLine.line)) continue;
-    const isHeadOfBlock = /(\bwith|\bby|=>|:=)\s*$/.test(errorLine.text.replace(/--.*$/, "").trimEnd());
-    if (isHeadOfBlock) continue; // Already handled above
-    const startsWithBullet = /^\s*[·•.]\s+/.test(errorLine.text);
-    if (startsWithBullet) continue; // Also already handled
-    // This is an error on a continuation line. Find the step it belongs to by looking backwards.
-    // The step it belongs to is the most recent line that starts with a bullet OR has shallower indentation.
-    const errorIndent = errorLine.start;
-    for (let j = i - 1; j >= 0; j--) {
-      const prevLine = lines[j];
-      const prevIndent = prevLine.start;
-      const prevStartsWithBullet = /^\s*[·•.]\s+/.test(prevLine.text);
-      if (prevIndent < errorIndent || (prevIndent === errorIndent && prevStartsWithBullet)) {
-        // Found the head of the step containing the error. Mark it as refused.
-        const headStep = steps.find((s) => s.line === prevLine.line);
-        if (headStep && !headStep.refused) {
-          headStep.refused = true;
-          headStep.after = headStep.before; // Refused steps have no progress
-        }
-        break;
-      }
-    }
-  }
   const start = lines.length ? result.structured[from] : result.structured[0];
   return { start: (start ?? []).map(mapGoal), steps };
 }

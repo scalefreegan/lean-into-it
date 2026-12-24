@@ -30,8 +30,9 @@ export interface StepGoals {
   text: string;
   before: MapGoal[];
   after: MapGoal[];
-  /** Lean refused the line (sent only for the head of a block, whose lines
-   *  Lean still ran: \`induction n with\` missing a case). Its goal is never done. */
+  /** Lean refused the line. It draws nothing, unless it is the head of a block
+   *  whose lines Lean still ran (\`induction n with\` missing a case). Neither the
+   *  statement nor the goal of a step it is written inside of is ever done. */
   refused?: true;
   /** Lean let the line pass with its goal assumed, not proved: a `sorry`, or an
    *  `apply?` that found no finished line. No goal is left after it, but the
@@ -87,10 +88,15 @@ export function namesInLine(text: string): Set<string> {
   return new Set(text.replace(/--.*$/, "").match(IDENT) ?? []);
 }
 
+/** A line without its comment. */
+const codeOf = (text: string) => text.replace(/--.*$/, "").trimEnd();
+/** A line that ends by opening a block. */
+const OPENS = /(\bwith|\bby|=>|:=)\s*$/;
+
 /**
  * The map of a proof: `start`, the goals before any line (the statement),
- * and `steps`, Lean's goals around each line it ran without an error, in
- * order (web/server/check.ts proofMapOf).
+ * and `steps`, Lean's goals around each line it ran, in order, those it
+ * refused marked (web/server/check.ts proofMapOf).
  *
  * The goal a line works on is the first at its start (inside a bullet or a
  * \`case\`, Lean shows the one in focus first); \`all_goals\` and \`<;>\` work on
@@ -192,8 +198,8 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
     }
   };
 
-  // Something was assumed, so the statement is not proved, wherever that line is drawn.
-  if (steps.some((s) => s.unproved)) for (const n of nodes) if (n.kind === "goal") blocked.add(n.id);
+  // Something was assumed or refused, so the statement is not proved, wherever that line is drawn.
+  if (steps.some((s) => s.unproved || s.refused)) for (const n of nodes) if (n.kind === "goal") blocked.add(n.id);
 
   /** Every line so far: how far in it starts (past a bullet), whether Lean had a
    *  goal there (the middle of a step often has none), and, once drawn, its move and
@@ -205,14 +211,15 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
    *  going up, each line set in less than those below it. A line that goes on
    *  with the step before it may start no further in than that step does
    *  (`exact id <|` then `sorry`). It is known by Lean having no goal there, or
-   *  only the goal that comes after the step, or by how the line before it ends. */
+   *  only the goal that comes after the step, or by how the line before it ends.
+   *  For a refused line only the last counts: a tactic of its own that fails has
+   *  no goal there either when the step before it finished (`no goals`). */
   const around = (step: StepGoals): { move: MapNode; on: MapNode[] }[] => {
     let indent = indentOf(step.text);
     let above = lines.length;
     const found: { move: MapNode; on: MapNode[] }[] = [];
     const goesOn =
-      !step.before.length ||
-      (step.after.some((g) => g.id === step.before[0].id) && step.after.every((g) => step.before.some((b) => b.id === g.id))) ||
+      (!step.refused && (!step.before.length || (step.after.some((g) => g.id === step.before[0].id) && step.after.every((g) => step.before.some((b) => b.id === g.id))))) ||
       /(?::=|<\||[([{⟨,])\s*$/.test((lines.at(-1)?.text ?? "").replace(/--.*$/, ""));
     if (goesOn) {
       // The line the step starts on, drawn or not: a bare `calc` draws nothing,
@@ -233,14 +240,21 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
   };
   for (const step of steps) {
     // The steps this line is inside of (`exact ⟨hP,` then `sorry⟩`, `have h : P :=`
-    // then `sorry`) assumed it too.
-    if (step.unproved) for (const d of around(step)) {
+    // then `sorry`) assumed it too, or were refused with it.
+    if (step.unproved || step.refused) for (const d of around(step)) {
       delete d.move.state;
       for (const n of d.on) blocked.add(n.id);
     }
     const line: (typeof lines)[number] = { indent: indentOf(step.text), text: step.text, goal: step.before.length > 0, drawn: null };
     lines.push(line);
     const acted = step.before[0];
+    if (step.refused && !OPENS.test(codeOf(step.text))) {
+      // A case refused on its own line (`| inr b => exact foo`) draws no goal: the split it belongs to is not done.
+      const indent = step.text.search(/\S/);
+      const split = /^\s*\|/.test(step.text) ? heads.findLast((h) => h.step.text.search(/\S/) <= indent) : undefined;
+      if (split) blocked.add(split.from.id);
+      continue;
+    }
     if (!acted?.id) continue;
     let from = goalNode.get(acted.id);
     if (!from) {
@@ -264,8 +278,8 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
     const on = every ? step.before.filter((g) => g.id && !after.has(g.id) && goalNode.has(g.id)).map((g) => goalNode.get(g.id!)!) : [from];
     // A line that opens a block, or (\`have h : P := by linarith\`) proves a
     // part on the spot: the rest of the proof comes back under a new goal.
-    const code = step.text.replace(/--.*$/, "").trimEnd();
-    const ends = /(\bwith|\bby|=>|:=)\s*$/.test(code);
+    const code = codeOf(step.text);
+    const ends = OPENS.test(code);
     const inline = !ends && /:=\s*by\b/.test(code);
     const opens = ends || inline;
     // A line that leaves the goal it works on as it was, and makes nothing, is
