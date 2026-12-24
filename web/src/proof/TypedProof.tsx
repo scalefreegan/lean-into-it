@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { Exercise } from "../../shared/content.ts";
-import { around, explain, leavesGoals, suggestion, whatIsLeft } from "../../shared/explain.ts";
+import { around, explain, leavesGoals, placeOf, suggestion, whatIsLeft } from "../../shared/explain.ts";
 import { stillOpenGoals, type Goal } from "../../shared/goals.ts";
 import { insertLine } from "../../shared/ladder.ts";
 import { MOVES, moveLine, type Move } from "../../shared/moves.ts";
@@ -251,7 +251,7 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
           )}
           {reply.refusal && <Notice tone="warn">{reply.refusal}</Notice>}
           {errors.map((d, i) => (
-            <Refusal key={i} plain={`Line ${(d.line as number) + 1}: ${explain(d.message, around(exercise.statement, goals)) ?? d.message.split("\n")[0]}`} raw={d.message} />
+            <Refusal key={i} plain={`Line ${(d.line as number) + 1}: ${explain(d.message, around(exercise.statement, goals), placeOf(live.asked?.body ?? "", d)) ?? d.message.split("\n")[0]}`} raw={d.message} />
           ))}
           {verdict && !verdict.solved && errors.length === 0 && reply.forbidden.length === 0 && !reply.refusal && (
             <Notice tone="warn">{empty ? "Nothing to check yet." : leftOver ? `Not finished. ${leftOver}` : proposed.some((p) => p.partial) ? "Not finished: the search left the goal unproved." : "Not finished: every line is fine, but there is still something left to show. The panel says what."}</Notice>

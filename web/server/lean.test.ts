@@ -9,7 +9,7 @@ import { freshDb } from "../../scripts/tests/testdb.mjs";
 import { authorRepo, LESSON_FILE, withExercise } from "../../scripts/tests/authorrepo.mjs";
 import type { CheckReply, CheckRequest, PlaygroundReply, LeanStatus } from "../shared/wire.ts";
 import type { Exercise } from "../shared/content.ts";
-import { UNCHANGED, around, explain, whatIsLeft } from "../shared/explain.ts";
+import { UNCHANGED, around, explain, placeOf, whatIsLeft } from "../shared/explain.ts";
 import { goalsText, sameGoals, unsolvedGoals, type Goal } from "../shared/goals.ts";
 import { LAB_FIRST_LINE, labSource, TACTIC_EXAMPLES } from "../shared/lab.ts";
 import { EXERCISES } from "../shared/registry.ts";
@@ -275,6 +275,33 @@ test("Level 4's refusals of show, change and omega get a true sentence, from Lea
     assert.match(said, /^omega /, `${id}: ${reply.error.message}`);
     assert.doesNotMatch(said, /set membership/, `${id}: ${said}`);
   }
+});
+
+test("a move that fails with another one's message gets its own plain words, from Lean's real message and place (lii-0lv.1.10)", { skip }, async () => {
+  const eventually = "(p q : ℕ → Prop) (h1 : ∀ᶠ n in Filter.atTop, p n) (hp : ∀ n, p n) (hh : ∃ N, ∀ n ≥ N, p n) (hq : ∀ n, p n → q n) : ∀ᶠ n in Filter.atTop, q n";
+  const choice = "(P : ℝ → ℝ → Prop) (h : ∀ x, ∃ y, P x y) : ∃ g : ℝ → ℝ, ∀ x, P x (g x)";
+  const real = "(a b : ℝ) (h : a < b) : a < b";
+  const cases: [string, string, RegExp[]][] = [
+    [real, "rify at h", [/^rify .* nothing to restate in h\./]],
+    [real, "simp at h", [/^simp found nothing .* makes h simpler/]],
+    [choice, "choose g hg h", [/^To say which fact to use/]],
+    [choice, "intro x", [/^There is nothing to assume here/]],
+    [choice, "choose g hg z using h", [/more names than it has parts/]],
+    [eventually, "filter_upwards [hp] with n hn\nrw [hn]", [/hp says .* a “for all”/, /^This comes from the filter_upwards line/]],
+    [eventually, "filter_upwards [hh] with n hn\nexact hq n hn", [/Filter\.eventually_atTop\.mpr hh is/]],
+    [eventually, "filter_upwards [h1] with n hn hm", [/^There is nothing left for this name/]],
+    [real, "filter_upwards with n", [/This goal is not an “eventually”/]],
+  ];
+  const exercise = { ...content.lessons.flatMap((l) => l.exercises).find((e) => e.id === "next-even")!, forbid: [] };
+  for (const [statement, body, plain] of cases) {
+    const reply = await checkExercise(leanServer(), { ...exercise, statement }, body);
+    const said = reply.diagnostics.filter((d) => d.severity === "error" && d.line !== null).map((d) => explain(d.message, around(statement, reply.goals), placeOf(body, d)) ?? d.message);
+    assert.equal(said.length, plain.length, `${body}: ${said.join(" | ")}`);
+    plain.forEach((p, i) => assert.match(said[i], p, body));
+  }
+  // What the sentence for "∃ N, ∀ n ≥ N" says to write is accepted.
+  const fixed = await checkExercise(leanServer(), { ...exercise, statement: eventually }, "filter_upwards [Filter.eventually_atTop.mpr hh] with n hn\nexact hq n hn");
+  assert.ok(fixed.solved, fixed.error?.message);
 });
 
 test("a calc chain that proves ≤ where < is wanted is told so, from Lean's real message", { skip }, async () => {

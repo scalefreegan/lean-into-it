@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Exercise } from "../../shared/content.ts";
-import { UNCHANGED, around, explain } from "../../shared/explain.ts";
+import { UNCHANGED, around, explain, placeOf, type Place } from "../../shared/explain.ts";
 import { namesIn, type Goal } from "../../shared/goals.ts";
 import { MOVES, misfit, moveLine, obtainMisfit, type Move } from "../../shared/moves.ts";
 import type { CheckReply } from "../../shared/wire.ts";
@@ -48,7 +48,7 @@ export function ProofBoard({ lessonId, exercise, solution, onSolved, ladder, mov
   // What is being typed for a move that needs text (`use`).
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(true);
-  const [refusal, setRefusal] = useState<{ line: string; raw: string } | null>(null);
+  const [refusal, setRefusal] = useState<{ line: string; raw: string; place?: Place } | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   const [shake, setShake] = useState(0);
   // A line of "Lean written so far" picked here or on the proof map.
@@ -129,7 +129,7 @@ export function ProofBoard({ lessonId, exercise, solution, onSolved, ladder, mov
       // Lean took it but it got nowhere: the server compared the goals on either side of it, and kept it as a stumble.
       const refused = reply.error?.message ?? reply.refusal ?? (reply.unchanged ? UNCHANGED : null);
       if (refused !== null) {
-        setRefusal({ line, raw: refused });
+        setRefusal({ line, raw: refused, ...(reply.error ? { place: placeOf(lines.join("\n"), reply.error) } : {}) });
         setShake((n) => n + 1);
         if (again) setPending(again);
         return;
@@ -279,7 +279,7 @@ export function ProofBoard({ lessonId, exercise, solution, onSolved, ladder, mov
               </Button>
             </form>
           )}
-          {refusal && <Refusal className="mt-2" plain={`“${refusal.line}” ${refusal.raw === UNCHANGED ? "gets you no further here." : "does not work here."} ${explain(refusal.raw, around(exercise.statement, now?.goals)) ?? ""}`.trim()} raw={refusal.raw} />}
+          {refusal && <Refusal className="mt-2" plain={`“${refusal.line}” ${refusal.raw === UNCHANGED ? "gets you no further here." : "does not work here."} ${explain(refusal.raw, around(exercise.statement, now?.goals), refusal.place) ?? ""}`.trim()} raw={refusal.raw} />}
         </div>
       )}
 

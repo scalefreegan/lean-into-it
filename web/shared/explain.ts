@@ -4,6 +4,7 @@
 // the explanation: reading Lean's own words is part of what is being learned.
 
 import type { Goal } from "./goals.ts";
+import type { BodyDiagnostic } from "./proof.ts";
 
 /** What the board reports, in place of a Lean message, for a move that Lean
  *  accepts but that changes nothing (`norm_num` on a goal it cannot touch). */
@@ -80,14 +81,78 @@ export function around(statement: string, goals: readonly Goal[] | null | undefi
   return [statement, ...(goals ?? []).flatMap((g) => [g.target, ...g.hypotheses.map((h) => h.type)])].join("\n");
 }
 
+/** Where in a proof Lean pointed: a tactic that runs another one inside
+ *  fails with that one's message (rify says simp made no progress), and only
+ *  what is written there tells which it was. */
+export interface Place {
+  /** The proof up to there. */
+  before: string;
+  /** What Lean marked; the rest of the line when it only named the line. */
+  text: string;
+}
+
+/** The place of an error in the proof it was reported for. */
+export function placeOf(body: string, { line, range }: Pick<BodyDiagnostic, "line" | "range">): Place | undefined {
+  const lines = body.split("\n");
+  if (line === null || lines[line] === undefined) return undefined;
+  const offset = (at: { line: number; character: number }) => lines.slice(0, at.line).reduce((n, l) => n + l.length + 1, at.character);
+  const start = offset(range?.start ?? { line, character: lines[line].search(/\S|$/) });
+  return { before: body.slice(0, start), text: body.slice(start, range ? offset(range.end) : offset({ line, character: lines[line].length })) };
+}
+
+/** Moves that restate a fact about one kind of number as one about a larger kind, with simp inside. */
+const CASTS: Record<string, [from: string, to: string]> = {
+  zify: ["natural numbers", "integers"],
+  qify: ["natural numbers or integers", "rational numbers"],
+  rify: ["natural numbers, integers or rational numbers", "real numbers"],
+};
+
+/** What a line like `simp at h1 h2 ⊢` works on, in words. */
+function workedOn(text: string): string {
+  const at = /\sat\s+([^\n]+)$/.exec(text.trim())?.[1].trim();
+  if (!at) return "this goal";
+  if (at === "*") return "the goal or any fact";
+  return at.split(/\s+/).map((name) => (name === "⊢" ? "the goal" : name)).join(" or ");
+}
+
+const NOT_EVENTUALLY = "filter_upwards proves a goal that says something holds eventually, such as ∀ᶠ n in Filter.atTop, p n, from facts that say so too. This goal is not an “eventually”.";
+
+/** filter_upwards given a fact it cannot use; `says` and `filter` as Lean prints them. */
+function notForFilterUpwards(fact: string, says: string, filter: string): string {
+  const takes = `filter_upwards takes, in its brackets, facts that say something holds eventually, here “∀ᶠ … in ${filter}, …”. ${fact} says “${says}”`;
+  if (/^∀ᶠ|=ᶠ\[|≤ᶠ\[/.test(says)) return `${takes}, which is an “eventually”, but not about the same thing as the goal.`;
+  if (/^∀.*ᶠ/.test(says)) return `${takes}: it is an “eventually” only once it is given what comes before that.`;
+  if (/^∀ /.test(says)) return `${takes}, a “for all”. Leave it out of the brackets and use it in a later line, given the first name after with.`;
+  if (filter === "Filter.atTop" && /^∃ (\S+), ∀ (\S+) ≥ \1, /.test(says)) return `${takes}. That means the same, but is not written as an “eventually”: Filter.eventually_atTop.mpr ${/\s/.test(fact) ? `(${fact})` : fact} is.`;
+  return `${takes}, which is not of that form.`;
+}
+
 const SET_ADVICE = " A set membership has to be written as its property first, with show or change … at h.";
 
 /** A plain sentence for a Lean error, or null when there is none for it.
  *  `context` (from `around`) is what else is known of the proof; without
- *  it, advice that only some proofs need is given anyway. */
-export function explain(message: string, context?: string): string | null {
+ *  it, advice that only some proofs need is given anyway. `place` (from
+ *  `placeOf`) is where Lean pointed; without it, a message is taken to come
+ *  from the tactic it names. */
+export function explain(message: string, context?: string, place?: Place): string | null {
   const first = message.split("\n")[0];
+  const flat = (s: string) => s.trim().replace(/\s*\n\s*/g, " ");
+  const move = /^[\p{L}_]+/u.exec(place?.text ?? "")?.[0] ?? "";
   let m: RegExpExecArray | null;
+  // filter_upwards names library lemmas and unnamed sets (?m.26) the learner never wrote.
+  if ((m = /^Application type mismatch: The argument\n([\s\S]+?)\nhas type\n([\s\S]+?)\nbut is expected to have type\n\s*\?m\.\d+ ∈ ([\s\S]+?)\nin the application\n\s*Filter\.mp_mem\s/.exec(message))) {
+    const [fact, says, filter] = [m[1], m[2], m[3]].map((s) => flat(s).replace(/\?m\.\d+/g, "_"));
+    return notForFilterUpwards(fact, says, filter);
+  }
+  if (/^numerals are data in Lean, but the expected type is a proposition\n\s*\?m\.\d+ ∈ /.test(message)) {
+    return "filter_upwards takes, in its brackets, facts that say something holds eventually. A number is not a fact.";
+  }
+  if (/^Tactic `apply` failed: could not unify the conclusion of the term\n[\s\S]*\(∀ \(a : α\), a ∈ s\) → s ∈ f(?:\n|$)/.test(message)) {
+    return NOT_EVENTUALLY;
+  }
+  if (place && /\bfilter_upwards\b/.test(place.before) && /\S ∈ \?m\.\d+/.test(message)) {
+    return "This comes from the filter_upwards line before it: Lean refused a fact in its brackets, and so does not know what the names after with say. Put that line right first.";
+  }
   if ((m = /^Tactic `apply` failed: could not unify the conclusion of `([^`]+)`\n\s*(.+)\nwith the goal\n\s*(.+)/.exec(message))) {
     return `${m[1]} ends in “${m[2].trim()}”, but the goal is “${m[3].trim()}”. apply needs a fact whose conclusion is the goal.`;
   }
@@ -109,10 +174,8 @@ export function explain(message: string, context?: string): string | null {
   if ((m = /^Application type mismatch: The argument\n\s*(.+)\nhas type\n\s*(.+)\nbut is expected to have type\n\s*(.+)\nin the application\n\s*(.+)/.exec(message))) {
     return `In ${m[4].trim()}, ${m[1].trim()} says “${m[2].trim()}”, but what goes in that place has to say “${m[3].trim()}”.`;
   }
-  // filter_upwards on a goal that is not an "eventually": Lean names the
-  // library lemma it tried, which the learner never wrote.
   if (/^Type mismatch\n\s*Filter\.mp_mem \S+ \?m\.\d+\n/.test(message)) {
-    return "filter_upwards proves a goal that says something holds eventually, such as ∀ᶠ n in Filter.atTop, p n, from facts that say so too. This goal is not an “eventually”.";
+    return NOT_EVENTUALLY;
   }
   if ((m = /^Type mismatch\n\s*(.+)\nhas type\n\s*(.+)\nbut is expected to have type\n\s*(.+)/i.exec(message))) {
     return `${m[1].trim()} says “${m[2].trim()}”, but the goal is “${m[3].trim()}”. exact needs a fact that says exactly what the goal says.`;
@@ -122,7 +185,6 @@ export function explain(message: string, context?: string): string | null {
   if ((m = /^[`'](show|change)[`'] tactic failed, (?:no goals unify with the given pattern\.\n\nIn the first goal, the )?pattern\n\s*([\s\S]+?)\nis not definitionally equal to (?:the )?target\n\s*([\s\S]+?)(?:\n\(Errors for other goals omitted\))?\s*$/.exec(message))) {
     const what = m[1] === "show" ? "the goal" : "the goal, or the fact after at,";
     // Lean wraps a long expression over several indented lines; quote it on one.
-    const flat = (s: string) => s.trim().replace(/\s*\n\s*/g, " ");
     const target = flat(m[3]);
     const example = /∈ \{\S+ \|/.test(target) ? " For a membership such as x ∈ {n | n > 2}, that is x > 2." : "";
     return `${m[1]} restates ${what} as something that means the same by definition, and “${flat(m[2])}” is not “${target}” by definition. Write exactly what it says with its definitions unfolded, and nothing more.${example} A claim that follows from it but says something else has to be proved.`;
@@ -222,7 +284,12 @@ export function explain(message: string, context?: string): string | null {
       : `The search (continuity, or aesop) found no proof that “${m[1].trim()}”. Is the function continuous everywhere?`;
   }
   if (/^`?simp`? made no progress/.test(first)) {
-    return "simp found nothing in its library of facts that makes this goal simpler.";
+    const where = workedOn(place?.text ?? "");
+    if (Object.hasOwn(CASTS, move)) {
+      const [from, to] = CASTS[move];
+      return `${move} restates a claim about ${from} as one about ${to}, and found nothing to restate in ${where}. It may be about ${to} already, or not compare numbers at all.`;
+    }
+    return `simp found nothing in its library of facts that makes ${where} simpler.`;
   }
   // Level 7's moves (Lean v4.36.0).
   if (/^`?simp_all`? made no progress/.test(first)) {
@@ -260,7 +327,16 @@ export function explain(message: string, context?: string): string | null {
   if (message === UNCHANGED) {
     return "Lean accepted it, but it left the facts and the goal exactly as they were.";
   }
+  // choose without `using` takes its fact from in front of the goal, with intro.
+  const using = /\susing\s/.test(place?.text ?? "");
+  const NAME_IT = "To say which fact to use, end the line with using and its name, as in choose g hg using h.";
+  if (/^expected a term of the shape `∀ xs, ∃ a, p xs a`/.test(first)) {
+    const form = "choose works on a fact of the form “for every x there is a y such that …”. It takes a name for the function that gives the y, and one for what is true of it.";
+    return place && !using ? `${form} With no using, it took the first thing the goal introduces, and that is not of this form. ${NAME_IT}` : `${form} The fact after using is not of this form, or Lean could not read it, or there are more names than it has parts.`;
+  }
   if (/^Tactic `introN?` failed: There are no additional binders/.test(first)) {
+    if (move === "choose" && !using) return `${NAME_IT} With no using, choose looks for a fact in front of the goal, and this goal is not an “if… then” or a “for all”.`;
+    if (/\bfilter_upwards\s*(?:\[[^\]]*\])?\s*with\s[^\n;]*$/.test(place?.before ?? "")) return "There is nothing left for this name. After with, filter_upwards takes one name for the thing, and then one for each fact in the brackets.";
     return "There is nothing to assume here: intro only works when the goal is an “if… then”, a “not” or a “for all”.";
   }
   if (/^Tactic `constructor` failed/.test(first) || message === NOT_SPLITTABLE) {

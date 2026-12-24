@@ -1885,20 +1885,24 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   running text is "the interval from 0 up to but not including 1", where it was
   "the list 0, 1". `--gaps` lists a square bracket that may be read wrongly.
   No lesson writes either today; the Tutor's replies can.
+- A move that fails with another move's message gets its own plain words
+  (`lii-0lv.1.10`): `explain` is told the place Lean pointed to. `rify` with
+  nothing to do no longer reads as `simp`, nor `choose` without `using` as
+  `intro`; `filter_upwards` says what is wrong with the fact it was given, and
+  an error that only follows from a refused fact there says so.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-6 beads, all small. "Needs" lists beads that must land first. Every level is
+5 beads, all small. "Needs" lists beads that must land first. Every level is
 written.
 
 ### Small fixes, found while Levels 5 to 8 were written
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-0lv.1.10` | Plain words for rify with nothing to do, choose without using, and filter_upwards given a fact that is not eventually | 3 | |
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
 | `lii-jw1` | The proof map leaves some accepted proofs unfinished: cases joined with `\|`, `case'`, `<;> calc`, `calc` inside `rw` | 3 | |
 | `lii-acs` | The proof map ticks the wrong branch after `on_goal`, or a reorder and `next` on one line | 3 | |
