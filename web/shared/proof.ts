@@ -850,7 +850,8 @@ export function forbiddenIn(body: string, forbidden: string[]): string[] {
  * the tactics it ran tells (`ranOf`): some library definitions fill in what a
  * proof leaves out with it (`SimpleGraph.symm`, a category's laws; lii-h63).
  * Accepted on purpose: the `aesop` inside a `positivity` (for `0 < s.card`),
- * whether the learner wrote that or Lean ran it.
+ * whether the learner wrote that or Lean ran it. One in an attempt the proof
+ * gave up (`first`, `try`) counts all the same.
  */
 export function ranUnnamed(uses: string[], forbid: string[], ran: "aesop" | "none" = "none"): string[] {
   const off = (tactic: string) => forbid.includes(tactic) && !standInsFor(tactic).some((t) => forbid.includes(`+${t}`));

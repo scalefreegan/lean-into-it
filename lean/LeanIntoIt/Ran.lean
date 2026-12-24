@@ -18,9 +18,10 @@ elaborated, and for the theorem `lii_exercise` only it looks there for an
 `lii-ran: aesop` or `lii-ran: none` at the theorem's name. The server requires
 the report.
 
-An `aesop` that `positivity` runs (for `0 < s.card`, from `s.Nonempty`) does
-not count, whether the proof names `positivity` or Lean runs that one unasked:
-it is a small step of a tactic with a name of its own.
+`positivity` calls `aesop`'s search directly, with no step of its own in the
+record (for `0 < s.card`, from `s.Nonempty`), so that does not count, whether
+the proof names `positivity` or Lean runs it unasked. An `aesop` in an attempt
+the proof then gave up (`first`, `try`) does: the record keeps it.
 
 Lean keeps no record of what runs in front of `says`, or as the tactic a `simp`
 is given for its side conditions (`disch := …`). The server refuses those words
@@ -34,30 +35,23 @@ open Lean Elab Command
 def closed (t : TacticInfo) : Bool :=
   t.goalsBefore.all fun g => t.mctxAfter.eAssignment.contains g || t.mctxAfter.dAssignment.contains g
 
-/-- Is it a `by` that Lean made for an argument left out, not one in the text? -/
-def madeByLean (stx : Syntax) : Bool :=
-  stx.isOfKind ``Lean.Parser.Term.byTactic &&
-    match stx.getHeadInfo with
-    | .original .. => false
-    | .synthetic (canonical := c) .. => !c
-    | .none => true
-
-/-- Whether `aesop` closed a goal in the proof. `inProof`: inside the `by` that is in the text. A
-`by` Lean made that is inside none is in the statement: the exercise's, not the learner's. -/
-partial def ranAesop (inProof : Bool) : InfoTree → Bool
-  | .context _ t => ranAesop inProof t
+/-- Whether `aesop` closed a goal in the proof, which starts at `start`: `inProof`, inside a tactic
+of it already. A tactic in the statement is the exercise's, not the learner's. -/
+partial def ranAesop (start : String.Pos.Raw) (inProof : Bool) : InfoTree → Bool
+  | .context _ t => ranAesop start inProof t
   | .hole _ => false
   | .node (.ofTacticInfo t) ts =>
-    if t.stx.isOfKind `Mathlib.Tactic.Positivity.positivity || (!inProof && madeByLean t.stx) then false
-    else (inProof && (`Aesop.Frontend.Parser).isPrefixOf t.stx.getKind && closed t) || ts.any (ranAesop true)
-  | .node _ ts => ts.any (ranAesop inProof)
+    let inProof := inProof || t.stx.getPos?.any (start ≤ ·)
+    (inProof && (`Aesop.Frontend.Parser).isPrefixOf t.stx.getKind && closed t) || ts.any (ranAesop start inProof)
+  | .node _ ts => ts.any (ranAesop start inProof)
 
 def ran : Linter where
   name := `LeanIntoIt.Ran.ran
   run stx := do
     let some id := stx.find? (·.isOfKind ``Lean.Parser.Command.declId) | return
     unless id[0].getId == `lii_exercise do return
-    let found := (← getInfoTrees).any (ranAesop false)
+    let some start := (stx.find? (·.isOfKind ``Lean.Parser.Command.declValSimple)).bind (·.getPos?) | return
+    let found := (← getInfoTrees).any (ranAesop start false)
     logInfoAt id[0] m!"lii-ran: {if found then "aesop" else "none"}"
 
 initialize addLinter ran

@@ -260,7 +260,7 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
                   <code className="font-mono">xs[i]</code>, give the proof that it is in range: <code className="font-mono">xs[i]'h</code>.
                 </>
               )}
-              {leanRanIt(reply.forbidden, "aesop") && <> Lean ran it to fill in a part your proof left out, as some definitions in Mathlib have it do. Give that part yourself, or prove the goal without that definition.</>}
+              {leanRanIt(reply.forbidden, "aesop") && <> Lean ran it for a part your proof leaves out, as some definitions and theorems in Mathlib have it do. Give that part yourself, or do without that definition or theorem.</>}
             </Notice>
           )}
           {reply.refusal && <Notice tone="warn">{reply.refusal}</Notice>}

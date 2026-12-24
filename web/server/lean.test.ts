@@ -899,7 +899,12 @@ test("aesop run by Lean unasked is refused where it is forbidden, and only there
   assert.deepEqual((await checkExercise(leanServer(), base, side)).forbidden, ["disch"]);
   // One in the statement is the exercise's.
   assert.equal((await checkExercise(leanServer(), { ...base, statement: "(h : ({ Adj := fun a b => a ≠ b } : SimpleGraph ℕ).Adj 1 2) : 1 ≠ 2" }, "exact h")).solved, true);
-  // Accepted on purpose: inside positivity.
+  const written = "(by exact ({ Adj := fun a b => a ≠ b } : SimpleGraph Bool))";
+  assert.equal((await checkExercise(leanServer(), { ...base, statement: `(P Q : Prop) (h : P ∧ Q) (e : ${written} = ${written}) : Q ∧ P` }, "exact ⟨h.2, h.1⟩")).solved, true);
+  // Accepted on purpose: inside positivity, which the proof names or Lean runs; an aesop beside it counts.
+  assert.equal((await checkExercise(leanServer(), { ...base, statement: "(s : Finset ℕ) (h : s.Nonempty) : Continuous (fun x : ℝ => ((s.card : ℕ) : ℝ) ^ x)" }, "exact Real.continuous_const_rpow")).solved, true);
+  const given = await checkExercise(leanServer(), { ...base, statement: "(P Q : Prop) (h : P ∧ Q) : (0 : ℤ) < 1 ∧ Q ∧ P" }, `have t := ${term}\nexact ⟨by positivity, t⟩`);
+  assert.deepEqual(given.forbidden, ["aesop (which Lean ran for you)"]);
   assert.equal((await checkExercise(leanServer(), { ...base, statement: "(s : Finset ℕ) (h : s.Nonempty) : 0 < s.card" }, "positivity")).solved, true);
 });
 
