@@ -481,11 +481,24 @@ test("the proof map of a refused proof: the statement is never done, the step th
     [all, "induction n with\n| zero => exact h0\n| succ k ih => exact foo", ["⊢ P n worked", "induction n with -", "⊢ P 0 done", "| zero => exact h0 closes"]],
     [either, "constructor\n· cases h with\n  | inl a => exact hp a\n  | inr b => exact foo\n· exact hQ", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P worked", "right: ⊢ Q done", "cases h with -", "⊢ P done", "| inl a => exact hp a closes", "exact hQ closes"]],
   ];
+  // Level with its step: a `calc` line, the body of a `fun`, an open bracket.
+  const chain = "(P : Prop) (hP : P) (a b c : ℕ) (h1 : a = b) (h2 : b = c) : P ∧ a = c";
+  for (const last of ["foo", "by\n    exact foo"]) {
+    cases.push([chain, `constructor\n· exact hP\n· calc a = b := h1\n  _ = c := ${last}`, ["⊢ P ∧ a = c worked", "constructor -", "left: ⊢ P done", "right: ⊢ a = c worked", "exact hP closes", "calc a = b := h1 -"]]);
+  }
+  cases.push(["(P Q : Prop) (hP : P) : P ∧ (Q → Q)", "constructor\n· exact hP\n· exact fun h =>\n  foo", ["⊢ P ∧ (Q → Q) worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q → Q worked", "exact hP closes", "exact fun h => -"]]);
+  cases.push([pq, "constructor\n· exact hP\n· exact (id\n  foo)", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q worked", "exact hP closes", "exact (id -"]]);
+  // A case refused on its own line takes nothing from the case before it, nor from an earlier block.
+  cases.push([all, "induction n with\n| zero =>\n  exact h0\n| succ k ih => exact foo", ["⊢ P n worked", "induction n with -", "⊢ P 0 done", "exact h0 closes"]]);
+  cases.push([pq, "constructor\n· have k : P := by\n    exact hP\n  exact k\n· first\n  | exact foo\n  | exact hP", ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q open", "have k : P := by -", "⊢ P done", "exact hP closes", "⊢ P done", "exact k closes"]]);
   for (const [statement, body, want] of cases) {
     const r = await checkExercise(leanServer(), { ...exercise("use-it"), id: "map", statement, solution: "", forbid: [] }, body, undefined, true);
     assert.equal(r.solved, false, body);
     assert.deepEqual(buildMap(r.map!.start, r.map!.steps).nodes.filter((n) => n.kind !== "fact").map((n) => `${n.label} ${n.state ?? "-"}`), want, body);
   }
+  // Past the lines the map is drawn for.
+  const long = await checkExercise(leanServer(), { ...exercise("use-it"), id: "map", statement: pq, solution: "", forbid: [] }, `${"have := hP\n".repeat(59)}exact ⟨hP,\n  foo⟩`, undefined, true);
+  assert.equal(buildMap(long.map!.start, long.map!.steps).nodes.find((n) => n.kind === "goal")?.state, "worked");
 });
 
 test("a right move changes the goal; a wrong move is an error on its line", { skip }, async () => {

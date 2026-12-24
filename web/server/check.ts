@@ -511,6 +511,8 @@ function proofMapOf(result: LeanCheck, lines: ReturnType<typeof mapLines>, from:
     const unproved = assumed.written.has(l.line) || (assumed.searched.has(l.line) && !after.some((g) => g.id === before[0]?.id));
     steps.push({ line: l.line, text: l.text, before: before.map(mapGoal), after: after.map(mapGoal), ...(unproved ? { unproved: true as const } : {}) });
   });
+  // An error past the lines the map is drawn for still refuses the proof.
+  for (const line of errorLines) if (!lines.some((l) => l.line === line)) steps.push({ line, text: "", before: [], after: [], refused: true });
   const start = lines.length ? result.structured[from] : result.structured[0];
   return { start: (start ?? []).map(mapGoal), steps };
 }
