@@ -1883,7 +1883,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-7 beads, all small. "Needs" lists beads that must land first. Every level is
+8 beads, all small. "Needs" lists beads that must land first. Every level is
 written.
 
 ### Small fixes, found while Levels 5 to 8 were written
@@ -1895,5 +1895,6 @@ written.
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
 | `lii-jw1` | The proof map leaves some accepted proofs unfinished: cases joined with `\|`, `case'`, `<;> calc`, `calc` inside `rw` | 3 | |
+| `lii-acs` | The proof map ticks the wrong branch after `on_goal`, or a reorder and `next` on one line | 3 | |
 | `lii-h63` | Forbidding `aesop`: Lean can still run it unasked, through a library default argument | 3 | |
 | `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |

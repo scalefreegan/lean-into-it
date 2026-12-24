@@ -544,6 +544,19 @@ test("the proof map of a bare `calc`, of `case … =>` blocks, and of cases over
     [beside, "constructor\ncalc\n  a = b := h1\n  _ = c := by\n    exact h2", false, ["⊢ a = c ∧ P worked", "constructor -", "left: ⊢ a = c done", "right: ⊢ P open", "calc -", "⊢ b = c done", "exact h2 closes"]],
     // A `calc` that is a term proves its own fact, not the goal.
     ["(P : Prop) (a b c : ℕ) (h1 : a = b) (h2 : b = c) (f : a = c → P) : P", "have k := calc\n  a = b := h1\n  _ = c := by\n    exact h2", false, ["⊢ P worked", "have k := calc -", "⊢ P open", "⊢ b = c done", "exact h2 closes"]],
+    // Cases inside a step end that step's own lines, not the `calc`.
+    ...(["foo", "l y"] as const).map((last): [string, string, boolean, string[]] => {
+      const ok = last !== "foo";
+      const inr = ok ? ["⊢ b = c done", "exact l y closes"] : ["⊢ b = c open"];
+      const state = ok ? "done" : "worked";
+      return [
+        "(A B : Prop) (h : A ∨ B) (a b c d : ℕ) (h1 : a = b) (k : A → b = c) (l : B → b = c) (h3 : c = d) : a = d",
+        `calc\n  a = b := h1\n  _ = c := by\n    cases h with\n    | inl x =>\n      exact k x\n    | inr y =>\n      exact ${last}\n  _ = d := by\n    exact h3`,
+        ok, [`⊢ a = d ${state}`, "calc -", `⊢ b = c ${state}`, "cases h with -", "⊢ b = c done", "exact k x closes", ...inr, "⊢ c = d done", "exact h3 closes"],
+      ];
+    }),
+    // The goal a short `calc` leaves has `calc` in its name.
+    [chain, "calc a = b := h1\n  _ = b := rfl\ncase calc.step =>\n  exact h2", true, ["⊢ a = c done", "calc a = b := h1 -", "⊢ b = c done", "exact h2 closes"]],
     // The second case is the split's, not the first case's.
     [either, "cases h with\n| inl a =>\n  exact hp a\n| inr b =>\n  sorry", false, ["⊢ P worked", "cases h with -", "⊢ P done", "exact hp a closes", "⊢ P worked", "sorry -"]],
     [either, "cases h with\n| inl a =>\n  exact hp a\n| inr b =>\n  exact hq b", true, ["⊢ P done", "cases h with -", "⊢ P done", "exact hp a closes", "⊢ P done", "exact hq b closes"]],

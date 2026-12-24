@@ -99,7 +99,9 @@ const SPLITS = /\bwith\s*(\||$)/;
 /** `case inl a =>` and `next a =>`: the goal's case name (none for `next` and `case _`). */
 const FOCUS = /^\s*(?:[·•.]\s+)?(?:next\b|case\s+([^\s=|]+))[^|]*?=>/;
 /** A `calc` that is the tactic, not a term inside one (`have k := calc …`). */
-const CALC_TACTIC = /^\s*(?:(?:[·•.(|]|try|repeat|first|any_goals|all_goals|exact|refine|(?:case\b|next\b|\|)[^|=]*=>)\s*)*calc\b/;
+const CALC_TACTIC = /^\s*(?:(?:[·•.(|]|try|repeat|first|any_goals|all_goals|exact|refine|(?:case\b|next\b|\|)[^|=]*=>)\s*)*calc\b(?!\.)/;
+/** A line with a `calc` in it, and not only the goal a short one leaves (`case calc.step =>`). */
+const CALC = /(?<!\.)\bcalc\b(?!\.)/;
 
 const WORDS = /[\p{L}_][\p{L}\p{N}_'!?✝₀-₉⁰¹²³⁴-⁹]*|\S/gu;
 /** Whether two texts are the same but for names Lean made up (`n✝`), which `case … =>` renames. */
@@ -322,8 +324,22 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
   };
   /** The goals Lean says are still to prove when the proof ends. */
   const left = steps.filter((s) => s.refused && !s.text).flatMap((s) => s.before);
-  /** Whether a goal is still there after line `i`: Lean shows it again, or as left over. */
-  const still = (g: MapGoal, i: number): boolean => steps.slice(i + 1).some((s) => s.before.some((b) => b.id === g.id)) || left.some((l) => sameGoal(l, g));
+  /** Whether Lean shows a goal again after line `i`. */
+  const again = (g: MapGoal, i: number): boolean => steps.slice(i + 1).some((s) => s.before.some((b) => b.id === g.id));
+  /** Whether a goal is still to prove after line `i`: Lean shows it again, or as left
+   *  over, or does so with a goal it came from (a `try` that failed took back the steps
+   *  between, and the goal with them). */
+  const still = (g: MapGoal, i: number): boolean => {
+    if (again(g, i) || left.some((l) => sameGoal(l, g))) return true;
+    let from = [goalNode.get(g.id!)!.id];
+    while (from.length) {
+      from = [...children].filter(([, kids]) => kids.some((k) => from.includes(k))).map(([id]) => id);
+      // Goals of one proof are often alike (`cases` leaves the target as it was), so here the facts' types count too.
+      const said = (f: MapGoal) => f.facts.map((k) => factKey(k).replace(/\s+/g, " ")).sort().join("\n");
+      if ([...goalAt].some(([n, a]) => from.includes(n.id) && (again(a, i) || left.some((l) => sameGoal(l, a) && said(l) === said(a))))) return true;
+    }
+    return false;
+  };
   /** The `calc`s a line is written inside of, innermost last. On the lines of its
    *  steps Lean shows no goal of the `calc`'s own, only those that wait beside it
    *  (`outside`) and those the `by` of a step opens, which the `calc` makes. One
@@ -411,8 +427,11 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
     const ends = OPENS.test(code);
     const inline = !ends && /:=\s*by\b/.test(code);
     const opens = ends || inline;
-    if (/\bcalc\b/.test(code) && !step.refused) {
-      const under = steps.findIndex((s, i) => i > at && (indentOf(s.text) <= line.indent || /^\s*\|\s/.test(s.text)));
+    if (CALC.test(code) && !step.refused) {
+      // Its steps end at a line no further in, or at the next `|` of the `first` or the
+      // split it is in: not at a `|` inside one of the steps, which is further in than they are.
+      const first = steps[at + 1]?.text.search(/\S/) ?? 0;
+      const under = steps.findIndex((s, i) => i > at && (indentOf(s.text) <= line.indent || (/^\s*\|\s/.test(s.text) && s.text.search(/\S/) < first)));
       const end = under < 0 ? steps.length : under;
       if (end > at + 1) {
         const tactic = CALC_TACTIC.test(code);
