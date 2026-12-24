@@ -457,7 +457,7 @@ async function checkBody(lean: LeanServer, exercise: Exercise, body: string, wri
     diagnostics,
     forbidden: verdict.forbidden,
     refusal: verdict.refusal,
-    ...(map ? { map: proofMapOf(result, lines, mapFrom, new Set(diagnostics.flatMap((d) => (d.severity === "error" && d.line !== null ? [d.line] : []))), verdict.solved ? NOTHING_ASSUMED : assumedLines(body, diagnostics), unsolvedGoals(diagnostics), diagnostics.some((d) => d.severity === "error" && d.line === null)) } : {}),
+    ...(map ? { map: { ...(verdict.solved ? { accepted: true as const } : {}), ...proofMapOf(result, lines, mapFrom, new Set(diagnostics.flatMap((d) => (d.severity === "error" && d.line !== null ? [d.line] : []))), verdict.solved ? NOTHING_ASSUMED : assumedLines(body, diagnostics), unsolvedGoals(diagnostics), diagnostics.some((d) => d.severity === "error" && d.line === null)) } } : {}),
     ...(unchanged ? { unchanged: true as const } : {}),
   };
 }

@@ -275,6 +275,7 @@ export function TypedProof({ lessonId, exercise, solution, onSolved, encode = (b
         <ProofMap
           start={reply.map.start}
           steps={reply.map.steps}
+          accepted={reply.map.accepted}
           picked={caret.line}
           stale={live.checking}
           // The node's line, selected in the editor (and so its goals shown beside it).

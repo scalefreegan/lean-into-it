@@ -326,7 +326,7 @@ export function ProofBoard({ lessonId, exercise, solution, onSolved, ladder, mov
       </div>
       {now?.map && !trouble && (
         <div className="lg:col-span-2">
-          <ProofMap start={now.map.start} steps={now.map.steps} picked={picked} onPick={toggle} stale={busy} />
+          <ProofMap start={now.map.start} steps={now.map.steps} accepted={now.map.accepted} picked={picked} onPick={toggle} stale={busy} />
         </div>
       )}
     </div>

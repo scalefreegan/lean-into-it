@@ -80,6 +80,8 @@ function sayNode(n: MapNode): string {
 interface Props {
   start: MapGoal[];
   steps: StepGoals[];
+  /** Lean accepts the whole proof. */
+  accepted?: boolean;
   /** The body line, or lines, picked in the Lean beside it; their nodes are ringed. */
   picked?: number | readonly number[] | null;
   /** A node was clicked: the body line that made it. */
@@ -88,8 +90,8 @@ interface Props {
   stale?: boolean;
 }
 
-export function ProofMap({ start, steps, picked = null, onPick, stale = false }: Props) {
-  const map = useMemo(() => buildMap(start, steps), [start, steps]);
+export function ProofMap({ start, steps, accepted = false, picked = null, onPick, stale = false }: Props) {
+  const map = useMemo(() => buildMap(start, steps, accepted), [start, steps, accepted]);
   const [open, setOpen] = useState(true);
   const id = useId();
   const byId = new Map(map.nodes.map((n) => [n.id, n]));

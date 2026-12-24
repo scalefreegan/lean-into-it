@@ -61,8 +61,8 @@ export interface CheckReply {
    *  came), in plain words. */
   refusal: string | null;
   /** Asked for with `map`: the goals before the first line, and around each
-   *  line up to the first Lean refused. */
-  map?: { start: MapGoal[]; steps: StepGoals[] };
+   *  line up to the first Lean refused. `accepted`: the proof is solved, so no goal is left. */
+  map?: { start: MapGoal[]; steps: StepGoals[]; accepted?: true };
   /** The goals after the body's last line are the goals before it: on the
    *  board, whose last line is the one tactic just played, a step Lean took
    *  that got nowhere (norm_num on a goal it cannot touch). The board says

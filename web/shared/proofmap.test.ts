@@ -255,3 +255,32 @@ test("a goal `case … =>` renamed keeps its node; a fact two cases share keeps 
   ]);
   assert.deepEqual(no.nodes.filter((n) => n.kind === "goal").map((n) => n.state), ["worked", "open", "open"]);
 });
+
+test("an accepted proof has every goal done; an attempt taken back is not drawn; a turned line ticks its own goal", () => {
+  const goal = (id: string, target: string, caseName?: string): MapGoal => ({ id, target, facts: [], ...(caseName ? { caseName } : {}) });
+  const states = (m: ReturnType<typeof buildMap>) => m.nodes.map((n) => `${n.label} ${n.state ?? "-"}`);
+  const [g, l, r, k] = [goal("g", "P ∧ P"), goal("l", "P", "left"), goal("r", "P", "right"), goal("k", "Q")];
+  const split = { line: 0, text: "constructor", before: [g], after: [l, r] };
+  // One block Lean ran for both cases: its lines show one of them at most.
+  assert.deepEqual(states(buildMap([g], [split], false)), ["⊢ P ∧ P worked", "constructor -", "left: ⊢ P open", "right: ⊢ P open"]);
+  assert.deepEqual(states(buildMap([g], [split], true)), ["⊢ P ∧ P done", "constructor -", "left: ⊢ P done", "right: ⊢ P done"]);
+  // `try` / `apply f` failed further on: Lean shows the goal again.
+  const failed = [{ line: 0, text: "try", before: [g], after: [g] }, { line: 1, text: "  apply f", before: [g], after: [k] }];
+  assert.deepEqual(states(buildMap([g], failed)), ["⊢ P ∧ P worked", "apply f -", "⊢ Q open"]);
+  const back = buildMap([g], [...failed, { line: 2, text: "exact h", before: [g], after: [] }]);
+  assert.deepEqual(states(back), ["⊢ P ∧ P done", "exact h closes"]);
+  assert.ok(back.edges.every((e) => back.nodes.some((n) => n.id === e.from) && back.nodes.some((n) => n.id === e.to)));
+  // A fact the attempt made and a later line makes again belongs to the later line.
+  const more = (id: string): MapGoal => ({ id, target: "P ∧ P", facts: [{ name: "k", type: "P", inserted: true }] });
+  const twice = buildMap([g], [
+    { line: 0, text: "try", before: [g], after: [g] },
+    { line: 1, text: "  have k := h", before: [g], after: [more("m")] },
+    { line: 2, text: "have k := h", before: [g], after: [more("n")] },
+    { line: 3, text: "exact ⟨k, k⟩", before: [more("n")], after: [] },
+  ]);
+  assert.deepEqual(twice.nodes.filter((n) => n.kind === "fact").map((n) => [n.label, n.line]), [["k : P", 2]]);
+  assert.deepEqual(twice.edges.filter((e) => e.from === "fact:k : P" || e.to === "fact:k : P").map((e) => e.kind), ["makes", "uses"]);
+  assert.ok(twice.edges.every((e) => twice.nodes.some((n) => n.id === e.from) && twice.nodes.some((n) => n.id === e.to)));
+  // Lean no longer lists the right goal, so that is the one the line proved.
+  assert.deepEqual(states(buildMap([g], [split, { line: 1, text: "swap; exact h", before: [l, r], after: [l] }])), ["⊢ P ∧ P worked", "constructor -", "left: ⊢ P open", "right: ⊢ P done", "swap; exact h closes"]);
+});

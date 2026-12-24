@@ -1894,20 +1894,24 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   written (`lii-0lr`), in brackets where it shares a line; one that stops at
   `sorry` is called unfinished, and after `<;>`, where goals need different
   steps, it says so. With several lines, the search's line is named.
+- The proof map of a proof Lean accepts shows every goal done (`lii-jw1`),
+  also where its lines do not show how: one block for two cases, a `calc`
+  inside a `rw`. A line that turns to another goal (`on_goal 2 =>`,
+  `swap; …`) ticks that one (`lii-acs`), and what a failed `try` or `first`
+  drew is taken back once Lean shows its goal again. A proof so far that
+  ends in a `have … := by …` leaves its goal unticked.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-4 beads, all small. "Needs" lists beads that must land first. Every level is
+2 beads, both small. "Needs" lists beads that must land first. Every level is
 written.
 
 ### Small fixes, found while Levels 5 to 8 were written
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-jw1` | The proof map leaves some accepted proofs unfinished: cases joined with `\|`, `case'`, `<;> calc`, `calc` inside `rw` | 3 | |
-| `lii-acs` | The proof map ticks the wrong branch after `on_goal`, or a reorder and `next` on one line | 3 | |
 | `lii-h63` | Forbidding `aesop`: Lean can still run it unasked, through a library default argument | 3 | |
 | `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |
