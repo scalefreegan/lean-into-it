@@ -122,8 +122,16 @@ function notForFilterUpwards(fact: string, says: string, filter: string): string
   const takes = `filter_upwards takes, in its brackets, facts that say something holds eventually, here “∀ᶠ … in ${filter}, …”. ${fact} says “${says}”`;
   if (/^∀ᶠ|=ᶠ\[|≤ᶠ\[/.test(says)) return `${takes}, which is an “eventually”, but not about the same thing as the goal.`;
   if (/^∀.*ᶠ/.test(says)) return `${takes}: it is an “eventually” only once it is given what comes before that.`;
-  if (/^∀ /.test(says)) return `${takes}, a “for all”. Leave it out of the brackets and use it in a later line, given the first name after with.`;
-  if (filter === "Filter.atTop" && /^∃ (\S+), ∀ (\S+) ≥ \1, /.test(says)) return `${takes}. That means the same, but is not written as an “eventually”: Filter.eventually_atTop.mpr ${/\s/.test(fact) ? `(${fact})` : fact} is.`;
+  // "From some place on" written out, about n ≥ N in the goal's own kind of number or another: Lean's message does not say which.
+  const atTop = filter === "Filter.atTop";
+  const sameKind = "if it is about the same kind of number as the goal";
+  if (atTop && /^∀ \S+ > 0, ∃ (\S+), ∀ \S+ ≥ \1, /.test(says)) {
+    return `${takes}, which is one such fact for every positive number, written out. Choose the number first: for 1, Filter.eventually_atTop.mpr (${fact} 1 one_pos) is an “eventually” to put there, ${sameKind}.`;
+  }
+  if (atTop && /^∃ (\S+), ∀ \S+ ≥ \1, /.test(says)) {
+    return `${takes}, which is an “eventually” written out. Put Filter.eventually_atTop.mpr ${/\s/.test(fact) ? `(${fact})` : fact} there instead, ${sameKind}.`;
+  }
+  if (/^∀ /.test(says)) return `${takes}, a “for all”, which does not go in the brackets as it is. Where it is needed, use it in a later line, applied to the thing it is needed for.`;
   return `${takes}, which is not of that form.`;
 }
 
@@ -140,9 +148,12 @@ export function explain(message: string, context?: string, place?: Place): strin
   const move = /^[\p{L}_]+/u.exec(place?.text ?? "")?.[0] ?? "";
   let m: RegExpExecArray | null;
   // filter_upwards names library lemmas and unnamed sets (?m.26) the learner never wrote.
-  if ((m = /^Application type mismatch: The argument\n([\s\S]+?)\nhas type\n([\s\S]+?)\nbut is expected to have type\n\s*\?m\.\d+ ∈ ([\s\S]+?)\nin the application\n\s*Filter\.mp_mem\s/.exec(message))) {
-    const [fact, says, filter] = [m[1], m[2], m[3]].map((s) => flat(s).replace(/\?m\.\d+/g, "_"));
-    return notForFilterUpwards(fact, says, filter);
+  if (first === "Application type mismatch: The argument") {
+    const [fact, says, wanted, used] = message.slice(first.length).split(/\nhas type\n|\nbut is expected to have type\n|\nin the application\n/).map(flat);
+    if (/^\?m\.\d+ ∈ /.test(wanted) && /^Filter\.mp_mem /.test(used)) {
+      const plain = (s: string) => s.replace(/\?m\.\d+/g, "_");
+      return notForFilterUpwards(plain(fact), plain(says), plain(wanted).slice("_ ∈ ".length));
+    }
   }
   if (/^numerals are data in Lean, but the expected type is a proposition\n\s*\?m\.\d+ ∈ /.test(message)) {
     return "filter_upwards takes, in its brackets, facts that say something holds eventually. A number is not a fact.";
@@ -150,7 +161,8 @@ export function explain(message: string, context?: string, place?: Place): strin
   if (/^Tactic `apply` failed: could not unify the conclusion of the term\n[\s\S]*\(∀ \(a : α\), a ∈ s\) → s ∈ f(?:\n|$)/.test(message)) {
     return NOT_EVENTUALLY;
   }
-  if (place && /\bfilter_upwards\b/.test(place.before) && /\S ∈ \?m\.\d+/.test(message)) {
+  // A fact that says n ∈ ?m.26. (Where that is only what a lemma wants, the fact is not to blame.)
+  if (place && /\bfilter_upwards\b/.test(place.before) && /(?:has type|is a proof of)\n\s*\S+ ∈ \?m\.\d+\s*(?:\n|$)|^[^\s:]+ : \S+ ∈ \?m\.\d+$/m.test(message)) {
     return "This comes from the filter_upwards line before it: Lean refused a fact in its brackets, and so does not know what the names after with say. Put that line right first.";
   }
   if ((m = /^Tactic `apply` failed: could not unify the conclusion of `([^`]+)`\n\s*(.+)\nwith the goal\n\s*(.+)/.exec(message))) {
@@ -174,7 +186,7 @@ export function explain(message: string, context?: string, place?: Place): strin
   if ((m = /^Application type mismatch: The argument\n\s*(.+)\nhas type\n\s*(.+)\nbut is expected to have type\n\s*(.+)\nin the application\n\s*(.+)/.exec(message))) {
     return `In ${m[4].trim()}, ${m[1].trim()} says “${m[2].trim()}”, but what goes in that place has to say “${m[3].trim()}”.`;
   }
-  if (/^Type mismatch\n\s*Filter\.mp_mem \S+ \?m\.\d+\n/.test(message)) {
+  if (/^Type mismatch\n\s*Filter\.mp_mem\s/.test(message)) {
     return NOT_EVENTUALLY;
   }
   if ((m = /^Type mismatch\n\s*(.+)\nhas type\n\s*(.+)\nbut is expected to have type\n\s*(.+)/i.exec(message))) {
@@ -287,7 +299,7 @@ export function explain(message: string, context?: string, place?: Place): strin
     const where = workedOn(place?.text ?? "");
     if (Object.hasOwn(CASTS, move)) {
       const [from, to] = CASTS[move];
-      return `${move} restates a claim about ${from} as one about ${to}, and found nothing to restate in ${where}. It may be about ${to} already, or not compare numbers at all.`;
+      return `${move} restates a claim about ${from} as one about ${to}, and found nothing to restate in ${where}. Its numbers may be ${to} already, or of a larger kind, or it may not compare numbers at all.`;
     }
     return `simp found nothing in its library of facts that makes ${where} simpler.`;
   }
@@ -332,11 +344,13 @@ export function explain(message: string, context?: string, place?: Place): strin
   const NAME_IT = "To say which fact to use, end the line with using and its name, as in choose g hg using h.";
   if (/^expected a term of the shape `∀ xs, ∃ a, p xs a`/.test(first)) {
     const form = "choose works on a fact of the form “for every x there is a y such that …”. It takes a name for the function that gives the y, and one for what is true of it.";
-    return place && !using ? `${form} With no using, it took the first thing the goal introduces, and that is not of this form. ${NAME_IT}` : `${form} The fact after using is not of this form, or Lean could not read it, or there are more names than it has parts.`;
+    return place && !using ? `${form} With no using, it took the first thing the goal introduces, and either that is not of this form or there are more names than it has parts. ${NAME_IT}` : `${form} The fact after using is not of this form, or Lean could not read it, or there are more names than it has parts.`;
   }
   if (/^Tactic `introN?` failed: There are no additional binders/.test(first)) {
-    if (move === "choose" && !using) return `${NAME_IT} With no using, choose looks for a fact in front of the goal, and this goal is not an “if… then” or a “for all”.`;
-    if (/\bfilter_upwards\s*(?:\[[^\]]*\])?\s*with\s[^\n;]*$/.test(place?.before ?? "")) return "There is nothing left for this name. After with, filter_upwards takes one name for the thing, and then one for each fact in the brackets.";
+    // With one name, choose only introduces it, whatever using says.
+    if (move === "choose" && using) return "choose needs at least two names before using: one for the function, and one for what is true of it, as in choose g hg using h.";
+    if (move === "choose") return `${NAME_IT} With no using, choose looks for a fact in front of the goal, and this goal is not an “if… then” or a “for all”.`;
+    if (/\bfilter_upwards\s*(?:\[[^\]]*\])?\s*with\s(?:(?!\b(?:using|by)\b)[^\n;])*$/.test(place?.before ?? "")) return "There is nothing left for this name. After with, filter_upwards takes one name for the thing, and then one for each fact in the brackets.";
     return "There is nothing to assume here: intro only works when the goal is an “if… then”, a “not” or a “for all”.";
   }
   if (/^Tactic `constructor` failed/.test(first) || message === NOT_SPLITTABLE) {
