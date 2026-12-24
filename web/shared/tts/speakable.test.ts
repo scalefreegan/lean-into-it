@@ -177,3 +177,39 @@ test("a move named in bold is said as its name is; marking alone does not split 
   assert.equal(speakableText("Use **rw**, then **linarith**. Not **every** bold word.").text, "Use rewrite, then lin arith. Not every bold word.");
   assert.equal(speakableText("Two **P**s and x`h`y.").text, "Two Ps and x h y.");
 });
+
+test("an interval in brackets is said as one, not as a list", () => {
+  const said = (source: string) => speakableText(source).text;
+  assert.equal(said("f is continuous on [0, 1]."), "f is continuous on the interval from 0 to 1.");
+  assert.equal(said("x ∈ [0,1), so"), "x in the interval from 0 up to but not including 1, so.");
+  assert.equal(said("on (0, 1], then"), "on the interval from 0, not included, to 1, then.");
+  assert.equal(said("the **interval** [−1, 1] and [a, a + h]"), "the interval from minus 1 to 1 and the interval from a to a plus h.");
+  assert.equal(said("[0, ∞) or (−∞, 0]"), "the interval from 0 to infinity or the interval from minus infinity to 0.");
+  assert.equal(said("(on [0, 1))"), "(on the interval from 0 up to but not including 1).");
+  assert.equal(said("(x in [a, b])"), "(x in the interval from a to b).");
+  assert.equal(said("[f(a), (a + b)/2]"), "the interval from f(a) to (a plus b)/2.");
+  assert.equal(said("Take `[0, 1)`."), "Take the interval from 0 up to but not including 1.");
+  // A pair, a list and a list in code are not intervals.
+  assert.equal(said("the pair (a, b)"), "the pair (a, b).");
+  assert.equal(said("rev [x] = [x] and f [] = []"), "rev the list x equals the list x and f the empty list equals the empty list.");
+  assert.equal(said("the list [1, 2]"), "the list the list 1, 2.");
+  assert.equal(said("The input [1, 1] has 1 twice"), "The input the list 1, 1 has 1 twice.");
+  assert.equal(said("from [−2, −1]"), "from the interval from minus 2 to minus 1.");
+  assert.equal(said("Take `[0, 1]`."), "Take the list 0, 1.");
+});
+
+test("each word of an interval lights up for its own part of what is said", () => {
+  const [block] = spokenBlocks("On [0, 1) only");
+  assert.deepEqual(block.words.map((w) => [w.text, w.say, w.index, w.span]), [
+    ["On", "On", 0, 1],
+    ["[0,", "the interval from 0 up to but not including", 1, 9],
+    ["1)", "1", 10, 1],
+    ["only", "only.", 11, 1],
+  ]);
+});
+
+test("a bracket that is neither an interval nor plainly a list is reported", () => {
+  for (const text of ["[1, 2, 3]", "[as Euclid did, roughly]", "[0, sup A)", "[`a`, `b`]"]) assert.deepEqual(unsaidSymbols(text), ["["], text);
+  for (const text of ["[0, 1]", "[aₙ, b)", "rev [x] = []", "the list [1, 2, 3]", "(a, b)"]) assert.ok(!unsaidSymbols(text).includes("["), text);
+  assert.deepEqual(spokenGaps("`x ∈ [0, 1)` and `[0, 1)`").map((g) => g.code), ["x ∈ [0, 1)"]);
+});
