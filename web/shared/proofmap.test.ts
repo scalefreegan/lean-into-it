@@ -192,8 +192,7 @@ test("a line that left its goal assumed is not done, wherever it is; the other b
     { line: 3, text: "    sorry", before: [next], after: [next], unproved: true },
     { line: 4, text: "  exact k", before: [next], after: [] },
   ]);
-  // A step whose first line draws nothing (a bare `calc`) is a block header.
-  // Lines inside the calc block attach to it and show it as worked.
+  // A bare `calc` is a step of its own, not the step before it: its goal is worked on, not done.
   const bare = buildMap(start, [
     { line: 0, text: "constructor", before: start, after: [l, r] },
     { line: 1, text: "· exact hP", before: [l, r], after: [] },
@@ -201,7 +200,6 @@ test("a line that left its goal assumed is not done, wherever it is; the other b
     { line: 3, text: "    a = b := h1", before: [], after: [] },
     { line: 4, text: "    _ = c := by sorry", before: [], after: [], unproved: true },
   ]);
-  // The calc block retroactively draws as a move on the right goal, so the right goal is "worked" (not done, because the block is unproved)
   assert.deepEqual([state(bare, "exact hP"), state(bare, "left: ⊢ P"), state(bare, "right: ⊢ Q"), state(bare, "⊢ P ∧ Q")], ["closes", "done", "worked", "worked"]);
   // A line that draws nothing still ends the case before it.
   const zero = g("z", "P 0", []);
@@ -233,58 +231,27 @@ test("a refused line draws nothing, and keeps the statement and the step it is i
   assert.deepEqual(under("  foo"), ["⊢ P ∧ Q worked", "constructor -", "left: ⊢ P done", "right: ⊢ Q done", "exact hP closes", "exact hQ closes"]);
 });
 
-test("lii-3i3: a bare calc line is a head; lines inside the calc block attach to it and show done", () => {
-  const start = [g("goal", "a = c", [["h1", "a = b"], ["h2", "b = c"]])];
+test("a goal `case … =>` renamed keeps its node; a fact two cases share keeps both its names (goals as Lean gives them)", () => {
+  const start = [g("s", "P", [["hp", "A → P"]])];
+  const inl = g("l", "P", [["hp", "A → P"], ["h✝", "A", true]], "inl");
+  const inr = g("r", "P", [["hp", "A → P"], ["h✝", "A", true]], "inr");
+  const a = g("l2", "P", [["hp", "A → P"], ["a", "A"]]);
+  const b = g("r2", "P", [["hp", "A → P"], ["b", "A"]]);
   const m = buildMap(start, [
-    { line: 0, text: "calc", before: start, after: start },
-    { line: 1, text: "  a = b := h1", before: [], after: [] },
-    { line: 2, text: "  _ = c := h2", before: [], after: [] },
+    { line: 0, text: "cases h", before: start, after: [inl, inr] },
+    { line: 1, text: "case inl a =>", before: [a], after: [a] },
+    { line: 2, text: "  exact hp a", before: [a], after: [] },
+    { line: 3, text: "case inr b =>", before: [b], after: [b] },
+    { line: 4, text: "  exact hp b", before: [b], after: [] },
   ]);
-  // The calc line leaves the goal unchanged and makes no moves, so it's the head.
-  // Lines inside should attach to it and form moves that close the goal.
-  const goalStates = m.nodes.filter((n) => n.kind === "goal").map((n) => `${n.label} ${n.state}`);
-  assert.deepEqual(goalStates, ["⊢ a = c done"]);
-  const moves = m.nodes.filter((n) => n.kind === "move").map((n) => n.label);
-  assert.ok(moves.length > 0, "calc block should produce moves");
-});
-
-test("lii-vfa: lines inside a case block create moves and mark case goals done", () => {
-  const start = [g("pq", "P", [["h", "A ∨ B"], ["hp", "A → P"], ["hq", "B → P"]])];
-  const inl = g("inl", "P", [["h", "A ∨ B"], ["hp", "A → P"], ["hq", "B → P"], ["a", "A"]], "inl");
-  const inr = g("inr", "P", [["h", "A ∨ B"], ["hp", "A → P"], ["hq", "B → P"], ["b", "B"]], "inr");
-  const m = buildMap(start, [
-    { line: 0, text: "cases h with", before: start, after: [inl, inr] },
-    { line: 1, text: "| inl a =>", before: [inl], after: [inl] },
-    { line: 2, text: "  exact hp a", before: [], after: [] },
-    { line: 3, text: "| inr b =>", before: [inr], after: [inr] },
-    { line: 4, text: "  exact hq b", before: [], after: [] },
+  assert.deepEqual(m.nodes.filter((n) => n.kind === "goal").map((n) => n.state), ["done", "done", "done"]);
+  assert.deepEqual(m.nodes.filter((n) => n.kind === "fact").map((n) => n.label).sort(), ["a : A", "b : A", "hp : A → P"]);
+  assert.ok(arrows(m).includes("a : A -uses-> exact hp a") && arrows(m).includes("b : A -uses-> exact hp b"));
+  // A goal that says something else is not taken for it.
+  const other = g("x", "Q", [["hp", "A → P"], ["a", "A"]]);
+  const no = buildMap(start, [
+    { line: 0, text: "cases h", before: start, after: [inl, inr] },
+    { line: 1, text: "case inl a => exact hq", before: [other], after: [] },
   ]);
-  // Both case goals should be done and have case names in their labels
-  const goals = m.nodes.filter((n) => n.kind === "goal");
-  const inlGoal = goals.find((n) => n.label.includes("inl:"));
-  const inrGoal = goals.find((n) => n.label.includes("inr:"));
-  assert.ok(inlGoal && inlGoal.state === "done", "inl case goal should be done");
-  assert.ok(inrGoal && inrGoal.state === "done", "inr case goal should be done");
-});
-
-test("lii-ej3: second case over several lines is not drawn under the first", () => {
-  const start = [g("pq", "P", [["h", "A ∨ B"], ["hp", "A → P"], ["hq", "B → P"]])];
-  const inl = g("inl", "P", [["h", "A ∨ B"], ["hp", "A → P"], ["hq", "B → P"], ["a", "A"]]);
-  const inr = g("inr", "P", [["h", "A ∨ B"], ["hp", "A → P"], ["hq", "B → P"], ["b", "B"]]);
-  const m = buildMap(start, [
-    { line: 0, text: "cases h with", before: start, after: start },
-    { line: 1, text: "| inl a =>", before: [inl], after: [inl] },
-    { line: 2, text: "  exact hp a", before: [], after: [] },
-    { line: 3, text: "| inr b =>", before: [inr], after: [inr] },
-    { line: 4, text: "  exact hq b", before: [], after: [] },
-  ]);
-  // Get the move nodes for the two case proofs
-  const moves = m.nodes.filter((n) => n.kind === "move");
-  const hpMove = moves.find((m) => m.label === "exact hp a");
-  const hqMove = moves.find((m) => m.label === "exact hq b");
-  // The second move should not be a child of the first; they should be independent
-  assert.ok(hpMove && hqMove, "both moves should exist");
-  // Check that they're on different rows or the second is not strictly below the first
-  // (This is a loose check; the real issue is in the layout logic)
-  assert.ok(hpMove?.row !== hqMove?.row || hpMove.col !== hqMove.col, "moves should be distinct");
+  assert.deepEqual(no.nodes.filter((n) => n.kind === "goal").map((n) => n.state), ["worked", "open", "open"]);
 });

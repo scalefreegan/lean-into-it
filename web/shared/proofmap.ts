@@ -94,6 +94,22 @@ const codeOf = (text: string) => text.replace(/--.*$/, "").trimEnd();
 const CASE = /^\s*\|/;
 /** A line that ends by opening a block. */
 const OPENS = /(\bwith|\bby|=>|:=)\s*$/;
+/** A line that splits a goal into the `|` cases under it. */
+const SPLITS = /\bwith\s*(\||$)/;
+/** `case inl a =>` and `next a =>`: the goal's case name (none for `next` and `case _`). */
+const FOCUS = /^\s*(?:[·•.]\s+)?(?:next\b|case\s+([^\s=|]+))[^|]*?=>/;
+/** A `calc` whose first step is not finished on its own line. */
+const CALC = /\bcalc\b(?!.*:=)/;
+
+const WORDS = /[\p{L}_][\p{L}\p{N}_'!?✝₀-₉⁰¹²³⁴-⁹]*|\S/gu;
+/** Whether two texts are the same but for names Lean made up (`n✝`), which `case … =>` renames. */
+const sameButNames = (a: string, b: string): boolean => {
+  const [x, y] = [a.match(WORDS) ?? [], b.match(WORDS) ?? []];
+  return x.length === y.length && x.every((w, i) => w === y[i] || w.includes("✝") || y[i].includes("✝"));
+};
+/** Whether `b` is the goal `a` with names given to what Lean named itself. */
+const renamed = (a: MapGoal, b: MapGoal): boolean =>
+  sameButNames(a.target, b.target) && a.facts.length === b.facts.length && a.facts.every((f, i) => sameButNames(`${f.name} : ${f.type}`, `${b.facts[i].name} : ${b.facts[i].type}`));
 
 /**
  * The map of a proof: `start`, the goals before any line (the statement),
@@ -117,6 +133,8 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
   };
   /** Each goal's node, by Lean's goal id. */
   const goalNode = new Map<string, MapNode>();
+  /** The goal each goal node was last seen as, in the order they were drawn. */
+  const goalAt = new Map<MapNode, MapGoal>();
   let lanes = 0;
   /** Facts by name and type: one node for a fact, however many goals carry it. */
   const factNode = new Map<string, MapNode>();
@@ -135,6 +153,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
   const putGoal = (g: MapGoal, col: number, row: number, line: number | null, key: string, named: boolean): MapNode => {
     const n = add({ id: `goal:${key}`, kind: "goal", label: `${named && g.caseName ? `${g.caseName}: ` : ""}⊢ ${g.target}`, line, state: "open", col, row });
     if (g.id) goalNode.set(g.id, n);
+    goalAt.set(n, g);
     return n;
   };
 
@@ -250,7 +269,62 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
     }
     return found;
   };
+  /** Goals a `case … =>` or `next … =>` has already taken up. */
+  const focused = new Set<MapNode>();
+  /** The goal a `case inl a =>` or `next a =>` works on. Lean gives it a new id
+   *  when the line names something in it, so it is found by its case name and by
+   *  what it says: the latest made that nothing has worked on yet. */
+  const focus = (step: StepGoals, acted: MapGoal): MapNode | undefined => {
+    const tag = FOCUS.exec(step.text)![1];
+    const named = (g: MapGoal) => !tag || tag === "_" || g.caseName === tag || !!g.caseName?.endsWith(`.${tag}`);
+    let found: MapNode | undefined;
+    for (const [n, g] of goalAt) if (!worked.has(n.id) && !focused.has(n) && named(g) && renamed(g, acted) && (!found || n.row > found.row)) found = n;
+    if (!found) return undefined;
+    // It is shown from here on with the names the line gave.
+    const was = goalAt.get(found)!;
+    found.label = found.label.replace(/⊢ [^]*$/, () => `⊢ ${acted.target}`);
+    was.facts.forEach((f, i) => {
+      const [old, now] = [factKey(f), factKey(acted.facts[i])];
+      const fact = factNode.get(old);
+      if (old === now || !fact || factNode.has(now)) return;
+      // Another goal may have the fact under its old name: then this is one more.
+      if ([...goalAt].some(([n, g]) => n !== found && g.facts.some((k) => factKey(k) === old))) {
+        const more = putFact(acted.facts[i], found.row, fact.line);
+        for (const e of edges.filter((e) => e.to === fact.id && e.kind === "makes")) edges.push({ ...e, to: more.id });
+        return;
+      }
+      const id = `fact:${now}`;
+      for (const e of edges) {
+        if (e.from === fact.id) e.from = id;
+        if (e.to === fact.id) e.to = id;
+      }
+      byId.delete(fact.id);
+      fact.id = id;
+      fact.label = now;
+      byId.set(id, fact);
+      factNode.delete(old);
+      factNode.set(now, fact);
+    });
+    goalAt.set(found, acted);
+    goalNode.set(acted.id!, found);
+    focused.add(found);
+    return found;
+  };
+  /** A `calc` with its steps on the lines under it: Lean shows its goal on its own
+   *  line only, and nothing on the steps but the goals their `by` opens. It is
+   *  drawn at its first step, and makes those goals. */
+  let calc: { line: (typeof lines)[number]; from: MapNode; acted: MapGoal } | null = null;
   for (const step of steps) {
+    if (calc && indentOf(step.text) <= calc.line.indent) calc = null;
+    if (calc && !step.before.length) {
+      calc.line.drawn ??= { move: putMove(calc.line.step, [calc.from], calc.acted, true), on: [calc.from] };
+      const { move } = calc.line.drawn;
+      const made = step.after.filter((g) => g.id && !goalNode.has(g.id));
+      if (made.length) {
+        delete move.state;
+        putMade(move, [calc.from], made, step.line, (f) => !!f.inserted);
+      }
+    }
     // The steps this line is inside of (`exact ⟨hP,` then `sorry⟩`, `have h : P :=`
     // then `sorry`) assumed it too, or were refused with it.
     if (step.unproved || step.refused) for (const d of around(step)) {
@@ -272,59 +346,34 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
       if (split && /\bwith$/.test(codeOf(split.step.text))) blocked.add(split.from.id);
       continue;
     }
-
-    // If acted is undefined (no before goals reported by Lean), try to find a context
-    // from a previous block (e.g., inside a calc or case block).
-    let actuallyActed = acted;
-    if (!actuallyActed && step.before.length === 0) {
-      // Find the block this line is inside of
-      const indent = indentOf(step.text);
-      // Look for a previous line that is less indented and opened a block
-      const prevBlock = lines.slice(0, -1).reverse().find((l) => {
-        if (!l.goal || l.indent >= indent || !l.step.before.length) return false;
-        // Check if this line left its goal unchanged and made no new goals
-        const pOld = new Set(l.step.before.map((g) => g.id));
-        const pMade = l.step.after.filter((g) => g.id && !pOld.has(g.id));
-        const pKept = l.step.after.some((g) => g.id === l.step.before[0]!.id);
-        // A line that leaves its goal unchanged and makes no new goals is a block opener
-        return pKept && pMade.length === 0;
-      });
-
-      if (prevBlock && prevBlock.step.before[0]) {
-        // Found a previous block; use its goal
-        actuallyActed = prevBlock.step.before[0];
-        // If this block wasn't drawn, draw it now so lines inside can attach
-        if (!prevBlock.drawn && actuallyActed.id) {
-          const prevFrom = goalNode.get(actuallyActed.id);
-          if (prevFrom) {
-            const move = putMove(prevBlock.step, [prevFrom], actuallyActed, false);
-            prevBlock.drawn = { move, on: [prevFrom] };
-          }
-        }
-      }
+    if (!acted?.id) continue;
+    let from = goalNode.get(acted.id);
+    if (!from && FOCUS.test(step.text)) {
+      from = focus(step, acted);
+      if (!from) continue;
     }
-
-    if (!actuallyActed?.id) continue;
-    let from = goalNode.get(actuallyActed.id);
     if (!from) {
       // A refused line inside a step (`by exact foo)`) has a goal of its own, which no head made.
       if (!draws && (goesOnAt || lines.slice(0, -1).findLast((l) => l.goal && l.indent <= line.indent)?.indent !== line.indent)) continue;
       // First seen inside a block: made by the last line before it, no more
       // indented, that opened one (for \`| succ k ih => …\`, \`induction n with\`).
       const indent = step.text.search(/\S/);
-      const head = [...heads].reverse().find((h) => h.step.line < step.line && h.step.text.search(/\S/) <= indent && continues(h, actuallyActed));
+      // A case is never made by the case before it, but by the line that split the goal.
+      const isCase = CASE.test(step.text);
+      const above = heads.filter((h) => h.step.line < step.line && h.step.text.search(/\S/) <= indent && continues(h, acted) && !(isCase && CASE.test(h.step.text) && !SPLITS.test(codeOf(h.step.text))));
+      const head = (isCase ? above.findLast((h) => SPLITS.test(codeOf(h.step.text))) : undefined) ?? above.at(-1);
       if (!head) continue;
       head.move ??= putMove(head.step, [head.from], head.acted, false);
       // It finished its own part, not the goal it worked on: that goes on below.
       if (head.inline) delete head.move.state;
-      putMade(head.move, [head.from], [actuallyActed], head.step.line, () => true);
-      from = goalNode.get(actuallyActed.id)!;
+      putMade(head.move, [head.from], [acted], head.step.line, () => true);
+      from = goalNode.get(acted.id)!;
     }
     // Its goal is still to prove; the line itself did nothing.
     if (!draws) continue;
     const old = new Set(step.before.map((g) => g.id));
     const made = step.after.filter((g) => g.id && !old.has(g.id) && !goalNode.has(g.id));
-    const kept = step.after.some((g) => g.id === actuallyActed.id);
+    const kept = step.after.some((g) => g.id === acted.id);
     // \`all_goals t\`, \`t <;> u\`: the line works on every goal before it, not the first only.
     const every = /^\s*(all_goals|any_goals)\b|<;>/.test(step.text);
     const after = new Set(step.after.map((g) => g.id));
@@ -340,18 +389,17 @@ export function buildMap(start: MapGoal[], steps: StepGoals[]): ProofMap {
     if (kept && !made.length) {
       if (opens) heads.push({ step, from, acted, move: null, inline });
       if (step.refused) blocked.add(from.id);
+      else if (CALC.test(code)) calc = { line, from, acted };
       continue;
     }
-    const move = putMove(step, on.length ? on : [from], actuallyActed, !made.length && !step.unproved);
+    const move = putMove(step, on.length ? on : [from], acted, !made.length && !step.unproved);
     line.drawn = { move, on: on.length ? on : [from] };
     if (step.unproved) for (const n of on.length ? on : [from]) blocked.add(n.id);
-    if (opens) heads.push({ step, from, acted: actuallyActed, move, inline });
+    if (opens) heads.push({ step, from, acted, move, inline });
     // New: what Lean marks new, and a fact whose type the line changed
     // (\`obtain ⟨k, rfl⟩ := hp\` puts \`2 * k\` for \`p\` everywhere), which it
     // does not mark: one no goal before the line had.
-    // If step.before is empty (line inside a block), use actuallyActed's facts
-    const beforeFacts = step.before.length > 0 ? step.before : [actuallyActed];
-    const had = new Set(beforeFacts.flatMap((g) => g.facts.map(factKey)));
+    const had = new Set(step.before.flatMap((g) => g.facts.map(factKey)));
     putMade(move, on.length ? on : [from], made, step.line, (f) => !!f.inserted || !had.has(factKey(f)));
   }
 

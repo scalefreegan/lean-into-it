@@ -1869,13 +1869,19 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   `web/server/check.ts`): the statement stays unfinished, and so does the
   goal of the step the error is inside of. A goal left after a
   `have … := by` whose own line failed is drawn, open.
+- The proof map draws three kinds of proof it left open or misplaced: a `calc`
+  whose steps are all on the lines under it (`lii-3i3`), with the goals its
+  `:= by` steps open; the blocks of `case inl a =>` and `next a =>`, whose goal
+  Lean gives a new id when the line names something in it (`lii-vfa`); and a
+  second `|` case after one over several lines, which was drawn under the first
+  (`lii-ej3`).
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-9 beads, all small. "Needs" lists beads that must land first. Every level is
+6 beads, all small. "Needs" lists beads that must land first. Every level is
 written.
 
 ### Small fixes, found while Levels 5 to 8 were written
@@ -1886,8 +1892,5 @@ written.
 | `lii-hns` | Listen mode reads an interval in brackets as a list, and `--gaps` does not flag it | 3 | |
 | `lii-ud1` | Match exercise: its drop-downs widen the page on a phone | 3 | |
 | `lii-0lr` | `aesop?` in a typed proof: only the first line of its script is suggested | 3 | |
-| `lii-3i3` | The proof map draws a finished proof by a bare `calc` line as open | 3 | |
-| `lii-vfa` | The proof map draws nothing inside a `case inl a =>` block | 3 | |
-| `lii-ej3` | The proof map draws a second case over several lines under the first | 3 | |
 | `lii-h63` | Forbidding `aesop`: Lean can still run it unasked, through a library default argument | 3 | |
 | `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |
