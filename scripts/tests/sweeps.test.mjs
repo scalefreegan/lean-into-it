@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { ROOT } from "../env.mjs";
-import { changedFiles, swept, SWEPT, sweepNote } from "../sweeps.mjs";
+import { cannotRun, changedFiles, swept, SWEPT, sweepNote } from "../sweeps.mjs";
 
 /** What the sweeps import, directly or not, that cannot change what Lean is
  *  asked about an exercise or whether its answer passes. */
@@ -40,6 +40,16 @@ test("every file the sweeps import is on one list or the other, and every file o
 test("lessons, the Lean project and what checks a proof call for the sweeps; the page, the Tutor and the docs do not", () => {
   const yes = ["content/lessons/logic/1-01.md", "content/curriculum.yaml", "lean/lean-toolchain", "lean/LeanIntoIt/Ran.lean", "web/shared/proof.ts", "web/shared/moves.ts"];
   assert.deepEqual(swept([...yes, "web/src/index.css", "web/server/tutor.ts", "web/server/lean.test.ts", "docs/content/x.md", "web/shared/proof.test.ts"]), yes);
+});
+
+test("a full run with no Lean is refused, not passed; and arguments are refused, not dropped", () => {
+  assert.equal(cannotRun([], null), null);
+  assert.equal(cannotRun([], "no Lean"), null, "npm test skips its Lean tests, and says so");
+  assert.equal(cannotRun(["--full"], null), null);
+  assert.match(cannotRun(["--full"], "Lean's libraries are not installed yet."), /^NOT RUN[^]*not installed yet/);
+  const said = spawnSync(process.execPath, [path.join(ROOT, "scripts/test.mjs"), "web/shared/links.test.ts"], { encoding: "utf8" });
+  assert.equal(said.status, 1);
+  assert.match(said.stderr, /take no arguments \(web\/shared\/links\.test\.ts\)/);
 });
 
 test("what a branch changes: committed, not committed, new and moved; and the note says so", () => {

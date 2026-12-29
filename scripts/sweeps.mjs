@@ -9,6 +9,10 @@ import { execFileSync } from "node:child_process";
 export const SWEPT = [
   "content/",
   "lean/",
+  "scripts/lean-setup.sh",
+  // The YAML parser reads every statement and solution.
+  "web/package-lock.json",
+  "web/package.json",
   "web/server/boardreplay.ts",
   "web/server/check.ts",
   "web/server/lean.sweep.ts",
@@ -30,10 +34,21 @@ export const SWEPT = [
 /** Which of these files (paths from the repository's root) call for the sweeps. */
 export const swept = (files) => files.filter((f) => SWEPT.some((s) => (s.endsWith("/") ? f.startsWith(s) : f === s)));
 
+/** Why the test command may not start, or null. A full run with no Lean would
+ *  skip every exercise and still pass, and it is what a merge waits for. */
+export function cannotRun(args, leanProblem) {
+  const extra = args.filter((a) => a !== "--full");
+  if (extra.length) return `The test commands take no arguments (${extra.join(" ")}). For some of the tests: node --test <file>`;
+  if (args.includes("--full") && leanProblem) return `NOT RUN: npm run test:full gives every exercise to Lean, and there is none here. ${leanProblem}`;
+  return null;
+}
+
 /** Every file that differs from where this branch left main: committed,
  *  not committed, and new. On main itself, what is not pushed. */
 export function changedFiles(root) {
-  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  // This repository, whatever one the shell was told to look at.
+  const { GIT_DIR: _dir, GIT_WORK_TREE: _tree, GIT_INDEX_FILE: _index, ...env } = process.env;
+  const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   const names = (text) => text.split("\0").filter(Boolean);
   let base;
   try {

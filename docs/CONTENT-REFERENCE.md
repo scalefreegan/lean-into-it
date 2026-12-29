@@ -982,7 +982,7 @@ exercises:
 
 ## Moves
 
-The ids a board exercise's `moves` and a `move-list` widget may name. Each click on the proof board writes one line of Lean, and every line of a board exercise's `solution` must be a line one of its moves writes (`npm test` replays it against Lean's goals).
+The ids a board exercise's `moves` and a `move-list` widget may name. Each click on the proof board writes one line of Lean, and every line of a board exercise's `solution` must be a line one of its moves writes (`npm run test:full` replays it against Lean's goals).
 
 | Move | It needs | The line it writes | What it does |
 |---|---|---|---|

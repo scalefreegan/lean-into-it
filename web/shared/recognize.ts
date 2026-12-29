@@ -4,7 +4,7 @@
 // PREDICT is decided by Lean. The learner picks the state a move leaves;
 // the server runs the move after the exercise's `before` lines and compares
 // the goals Lean returns with the option picked. The `solution` an author
-// lists is only what `npm test` and `check:content` hold Lean to: the
+// lists is only what `test:full` and `check:content` hold Lean to: the
 // exercise is refused there if Lean's state is not that option, or is also
 // another one.
 //

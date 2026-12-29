@@ -28,7 +28,7 @@
 // False, with hc, the claim at their values, among the facts.
 //
 // THE WRONG SIDE. Lean has accepted the exercise's reference answer on its
-// own side (npm test checks it), so the other side cannot be proved: a
+// own side (check:content checks it), so the other side cannot be proved: a
 // learner who picks it is told so at once, with the exercise's `why`,
 // instead of being left to try something impossible. That is not a grade:
 // nothing is solved except by Lean.
