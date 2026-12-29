@@ -728,7 +728,7 @@ A statement to prove. Lean decides whether it is solved. On the proof board (lad
 | `moves` | a list of move ids (see Moves below): `[intro, exact]` | Board mode, required there: the moves on offer. Every line of the solution must be one of them. |
 | `forbid` | a list of text: `[a, b]` | Tactic and theorem names that may not appear in an answer. A name also forbids its family: itself followed by digits, `_…` or primes (`simp` forbids `simp_all`, `and_not_self` forbids `and_not_self_iff`). An entry `+name` lets that one family member through. Some names bring along tactics that do the same work (`aesop` forbids `bound`; docs/CONTENT.md lists them). Forbidding anything also forbids `try?`, `∎` and `hint`. The names are also checked against the theorems Lean reports the finished proof refers to, so a forbidden lemma reached through `have` or a rewrite is refused too. An entry with a `*` is a pattern over those theorems' full names only (`*jective*` refuses `OrderIso.surjective` and `StrictMono.injective`), not over the text: for a subject the library proves through structures no list could name, where a tactic's own lemmas rule out `theorems`. |
 | `theorems` | a list of text: `[a, b]` | The only library theorems the proof may refer to, by full name (`Set.ext`), judged on Lean's report of the finished proof, not on its text: any other is refused whatever it is called, and so is taking a law out of a library instance (transitivity through `Trans.trans` aside, written or under `calc`: forbid `calc` and `Trans` where that matters). The logic the moves produce (`And.left`, `Iff.mp`, `Iff.rfl`, `congrArg`…) is always allowed, and so is a definition's own equation (`Function.Injective.eq_1`, which `unfold` uses). An entry with a `*` is a pattern (`"Nat.*"`, quoted): it allows a whole namespace, such as the arithmetic a tactic like `omega` rests on. For exercises where some lemma would do the work and no forbid list could name them all. The reference solution must keep within it. |
-| `solution` (required) | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | A proof body, one tactic per line, that Lean accepts. `npm test` checks it against the real Lean. |
+| `solution` (required) | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | A proof body, one tactic per line, that Lean accepts. `npm run check:content` checks it against the real Lean. |
 
 ```yaml
 exercises:
@@ -770,8 +770,8 @@ A proof that is written out except for one step, marked `<gap>`. The learner sup
 | `statement` (required) | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | The Lean statement after the keyword: binders, a colon, the claim. Quote it: it contains colons. |
 | `given` | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | Lean definitions the statement is about, placed before the theorem. No `sorry`, no `axiom`. |
 | `proof` (required) | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | The proof body with `<gap>` exactly once, where the missing step goes: a whole line, or part of one. |
-| `solution` (required) | one line of text | What goes in the gap: one line. `npm test` checks the completed proof against the real Lean. |
-| `options` | a list of text: `[a, b]` | The choice form: two to five fills to choose from, the solution among them. `npm test` checks that Lean accepts the solution and refuses every other option. |
+| `solution` (required) | one line of text | What goes in the gap: one line. `npm run check:content` checks the completed proof against the real Lean. |
+| `options` | a list of text: `[a, b]` | The choice form: two to five fills to choose from, the solution among them. `npm run check:content` checks that Lean accepts the solution and refuses every other option. |
 | `forbid` | a list of text: `[a, b]` | Names that may not appear in what is typed into the gap (the proof around it may use them). A name also forbids its family: itself followed by digits, `_…` or primes (`simp` forbids `simp_all`, `and_not_self` forbids `and_not_self_iff`). An entry `+name` lets that one family member through. |
 
 ```yaml
@@ -811,7 +811,7 @@ A claim to decide. The learner says whether it is true or false, then backs that
 | `says` (required) | one line of text | The claim in plain English, as a mathematician would say it. Shown above the exercise. |
 | `statement` (required) | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | The claim in Lean: binder groups, a colon, the claim. A false claim's conditions go in the claim (`n > 0 → …`), not in binders: a counterexample gives a value for every `( )` binder. |
 | `given` | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | Lean definitions the statement is about, placed before the theorem. No `sorry`, no `axiom`. |
-| `truth` (required) | `true` or `false` | Whether the claim holds. `npm test` checks the reference answer on that side against the real Lean. |
+| `truth` (required) | `true` or `false` | Whether the claim holds. `npm run check:content` checks the reference answer on that side against the real Lean. |
 | `why` (required) | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | Said to a learner who picks the other side: why the claim is true, or where it fails, in a sentence or two. |
 | `solution` | text; when it runs over several lines, write `\|` after the colon and indent the lines under it | The reference proof: required when `truth` is true (a proof of the statement), and with `witness: proof` (a proof of False from hc, the claim at the counterexample's values). |
 | `counterexample` | one line of text | Required when `truth` is false: a value for each variable, in order, separated by commas, like `1` or `2, 3`. Numbers only. |
@@ -866,7 +866,7 @@ exercises:
 
 ### `predict` (shown as “Predict the goal”)
 
-Before a move runs, say what the goal becomes. The learner sees the state, the move, and states to choose from; Lean decides, by running the move and comparing the state it leaves with the one chosen. `npm test` holds the `solution` to Lean: it must be the state Lean leaves, and no other option may be.
+Before a move runs, say what the goal becomes. The learner sees the state, the move, and states to choose from; Lean decides, by running the move and comparing the state it leaves with the one chosen. `npm run check:content` holds the `solution` to Lean: it must be the state Lean leaves, and no other option may be.
 
 | Parameter | Value | |
 |---|---|---|
@@ -982,7 +982,7 @@ exercises:
 
 ## Moves
 
-The ids a board exercise's `moves` and a `move-list` widget may name. Each click on the proof board writes one line of Lean, and every line of a board exercise's `solution` must be a line one of its moves writes (`npm test` replays it against Lean's goals).
+The ids a board exercise's `moves` and a `move-list` widget may name. Each click on the proof board writes one line of Lean, and every line of a board exercise's `solution` must be a line one of its moves writes (`npm run test:full` replays it against Lean's goals).
 
 | Move | It needs | The line it writes | What it does |
 |---|---|---|---|

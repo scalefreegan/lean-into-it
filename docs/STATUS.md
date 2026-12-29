@@ -1924,6 +1924,13 @@ in the repo (`lii-2zf.5`).
   `lean-8-reading-statements` and `logic-8-trust` are links now, each
   address opened on 2026-12-29 (`lean-8-automation` names none).
 
+- `npm test` leaves out the two sweeps of the whole course (every reference
+  solution, every board solution replayed as clicks: about 7 of its 13
+  minutes) and ends by saying whether the branch changes anything that calls
+  for them (`scripts/sweeps.mjs`); `npm run test:full` runs them after the
+  rest (`lii-web`). The solutions are one test a level: as one test they had
+  grown past the 300 s a test is given.
+
 ## Remaining
 
 2 beads, both small. "Needs" lists beads that must land first. Every level is

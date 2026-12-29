@@ -2,7 +2,7 @@
 // textbook-style proof, sentence by sentence, each sentence tied to the
 // lines of a Lean proof that say the same thing. The Lean is an exercise's
 // own reference solution, which Lean already accepts (every solution is
-// checked by `npm test` and `npm run check:content`), so the widget never
+// checked by `npm run check:content` and `npm run test:full`), so the widget never
 // shows Lean that has not been checked.
 //
 // A step is written `<lines>: <sentence>`, the lines 1-based in the

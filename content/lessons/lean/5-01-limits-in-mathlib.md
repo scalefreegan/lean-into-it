@@ -41,7 +41,7 @@ exercises:
         rw [Metric.tendsto_atTop]
         rfl
     # The instances the library's theorem needs are reported with it; nothing else is allowed.
-    # These lists follow how Mathlib finds instances: after a Mathlib update, npm test says if one changed.
+    # These lists follow how Mathlib finds instances: after a Mathlib update, npm run check:content says if one changed.
     theorems: [tendsto_one_div_add_atTop_nhds_zero_nat, FloorSemiring.instCharZero, IsScalarTower.nnrat, NNRat.instContinuousSMulOfIsScalarTowerOfRat, NNRat.instContinuousSMulRatReal, Rat.instCharZero]
     solution: |
       rw [tendsTo_iff]

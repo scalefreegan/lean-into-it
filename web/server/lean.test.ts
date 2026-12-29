@@ -13,9 +13,10 @@ import { UNCHANGED, around, explain, placeOf, searchFound, whatIsLeft } from "..
 import { goalsText, sameGoals, unsolvedGoals, type Goal } from "../shared/goals.ts";
 import { LAB_FIRST_LINE, labSource, TACTIC_EXAMPLES } from "../shared/lab.ts";
 import { EXERCISES } from "../shared/registry.ts";
-import { misfit, moveLine, obtainLine, obtainMisfit, readLine } from "../shared/moves.ts";
+import { obtainLine } from "../shared/moves.ts";
 import { assemble, axiomsOf, bracketOf, commandInBody, commandsOf, commandsSource, judge, leftBrackets, ranUnnamed, replayOf, standInsFor, toBody, usesOf } from "../shared/proof.ts";
 import { buildMap, type ProofMap } from "../shared/proofmap.ts";
+import { replay } from "./boardreplay.ts";
 import { checkExercise, gapPlaces, handleCheck, handleGallery, handleLean, handlePlayground, leanError } from "./check.ts";
 import { checkSolution, checkWithLean } from "./contentcheck.ts";
 import { setDb, type Db } from "./db.ts";
@@ -82,27 +83,6 @@ async function call<T>(handler: (req: IncomingMessage, res: ServerResponse) => P
 
 const post = (body: Partial<CheckRequest>) => call<CheckReply>(handleCheck, body);
 
-test("every exercise's reference solution is accepted by Lean", { skip }, async () => {
-  assert.deepEqual(content.problems, []);
-  let checked = 0;
-  for (const l of content.lessons) {
-    for (const e of l.exercises) {
-      const reply = await checkExercise(leanServer(), e, e.solution);
-      assert.equal(reply.solved, true, `${l.id}/${e.id}: ${JSON.stringify(reply.diagnostics)}`);
-      // A prediction is solved when Lean's state after the move is the one
-      // picked, so it leaves goals; every other kind leaves none.
-      if (e.kind !== "predict") assert.deepEqual(reply.goals, [], `${l.id}/${e.id} leaves no goal`);
-      // Board exercises have their goals checked at every step by the replay below; a typed one, at its start.
-      if (e.kind === "prove" && e.mode === "typed") {
-        const start = await checkExercise(leanServer(), e, "");
-        assert.ok(start.goals.length && start.goals.every((g) => g.targetTagged), `${l.id}/${e.id}: Lean's structured goals`);
-      }
-      checked++;
-    }
-  }
-  assert.ok(checked >= 5, `checked ${checked} exercises`);
-});
-
 test("every Famous Proofs entry is a proof Lean accepts, its map draws every line and ends done, and /api/gallery records nothing", { skip }, async () => {
   const gallery = content.gallery ?? [];
   assert.ok(gallery.length >= 5, `${gallery.length} entries`);
@@ -128,33 +108,6 @@ test("every Famous Proofs entry is a proof Lean accepts, its map draws every lin
   await assert.rejects(call(handleGallery, { id: "no-such-proof" }), /no such proof/);
   await assert.rejects(call(handleGallery, {}), /required/);
 });
-
-test("every board solution is what the board's own clicks write, against the goals Lean reports", { skip }, async () => {
-  // The reference solutions are typed by hand; the board writes its lines
-  // with moveLine from Lean's goals. Replaying each solution through moveLine
-  // catches a name or a pattern the board would get wrong.
-  let lines = 0;
-  for (const l of content.lessons) for (const e of l.exercises.filter((x) => x.mode === "board")) lines += await replay(`${l.id}/${e.id}`, e);
-  assert.ok(lines >= 80, `replayed ${lines} lines`);
-});
-
-/** Replay a board exercise's solution as clicks: each line must be offered,
- *  fit the goal Lean reports there, and be the line the board would write. */
-async function replay(label: string, e: Exercise): Promise<number> {
-  const solution = e.solution.split("\n").filter((s) => s.trim());
-  for (let i = 0; i < solution.length; i++) {
-    const want = solution[i];
-    const read = readLine(want);
-    assert.ok(read && e.moves.includes(read.move.id), `${label}: "${want}" is not a move this exercise offers`);
-    const { move, arg } = read;
-    const state = await checkExercise(leanServer(), e, solution.slice(0, i).join("\n"));
-    assert.ok(state.goals.length && state.goals.every((g) => g.targetTagged), `${label} line ${i + 1}: Lean's structured goals`);
-    assert.equal(misfit(move, state.goals[0]), null, `${label} line ${i + 1}: the board would refuse "${want}"`);
-    if (move.id === "obtain") assert.equal(obtainMisfit(state.goals[0], arg ?? ""), null, `${label} line ${i + 1}: the board would refuse "${want}"`);
-    assert.equal(moveLine(move, state.goals[0], arg), want, `${label} line ${i + 1}`);
-  }
-  return solution.length;
-}
 
 test("obtain's patterns for exactly one, ∩, ∪ and False are ones Lean accepts, with the parts named as the board names them", { skip }, async () => {
   const cases: [string, string, string][] = [
