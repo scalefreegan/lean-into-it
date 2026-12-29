@@ -478,3 +478,13 @@ test("a Level 1 proof that switches tauto off switches the other common automati
   // The library has these two under many names, which only a list of what is allowed can keep out.
   for (const id of ["typed", "excluded-middle"]) assert.ok(level1.find(({ lesson, e }) => lesson === "logic-1-not" && e.id === id)!.e.theorems.length > 0, id);
 });
+
+test("a link in prose is accepted to a page on the web and refused to this machine, or where it cannot be read; code is not read", () => {
+  const withProse = (prose: string) => loadContent(fixture({ "curriculum.yaml": CURRICULUM, "lessons/logic/a.md": LESSON.replace("Opening prose.", prose) }));
+  assert.deepEqual(withProse("See [its page\non motivations](https://compcert.org/motivations.html).\n\n- `a[0](b)`\n\n```lean\n[x](y)\n```").problems, []);
+  for (const bad of ["[here](http://localhost:38800/api/lean)", "> [here](javascript:x)", "- [here](https://a.org/b c)"]) {
+    const { problems } = withProse(bad);
+    assert.equal(problems.length, 1, bad);
+    assert.match(problems[0].message, /link/);
+  }
+});

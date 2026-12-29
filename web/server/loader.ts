@@ -8,6 +8,8 @@
 // This checks shape only. Whether an exercise's reference solution really
 // proves its statement is Lean's call (web/server/lean.test.ts).
 
+import { linkProblems } from "../shared/links.ts";
+import { proseOf } from "../shared/tts/speakable.ts";
 import { isLadder, onBoard, resolveLadder, type Ladder } from "../shared/ladder.ts";
 import { forbiddenIn } from "../shared/proof.ts";
 import fs from "node:fs";
@@ -510,7 +512,10 @@ function parseBlocks(body: string, exercises: Exercise[], problem: (message: str
   let buf: string[] = [];
   const flush = () => {
     const markdown = buf.join("\n").trim();
-    if (markdown) blocks.push({ type: "prose", markdown });
+    if (markdown) {
+      blocks.push({ type: "prose", markdown });
+      for (const prose of proseOf(markdown)) for (const message of linkProblems(prose)) problem(message);
+    }
     buf = [];
   };
   let widgets = 0;
