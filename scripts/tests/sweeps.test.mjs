@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { ROOT } from "../env.mjs";
-import { cannotRun, changedFiles, swept, SWEPT, sweepNote } from "../sweeps.mjs";
+import { cannotRun, changedFiles, gitEnv, swept, SWEPT, sweepNote } from "../sweeps.mjs";
 
 /** What the sweeps import, directly or not, that cannot change what Lean is
  *  asked about an exercise or whether its answer passes. */
@@ -54,8 +54,12 @@ test("a full run with no Lean is refused, not passed; and arguments are refused,
 
 test("what a branch changes: committed, not committed, new and moved; and the note says so", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lii-sweeps-"));
+  // As in a hook: git told of another repository, which is neither read nor written.
+  const was = process.env.GIT_DIR;
+  const other = path.join(dir, "..", `${path.basename(dir)}-other`);
+  process.env.GIT_DIR = other;
   try {
-    const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: dir, stdio: "ignore" });
+    const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: dir, env: gitEnv(), stdio: "ignore" });
     const write = (file, text) => {
       fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
       fs.writeFileSync(path.join(dir, file), text);
@@ -77,7 +81,11 @@ test("what a branch changes: committed, not committed, new and moved; and the no
     git("mv", "content/old é.md", "moved.md");
     assert.ok(changedFiles(dir).includes("content/old é.md"));
     assert.match(sweepNote(dir), /NEEDS IT[^]*content\/old é\.md/);
+    assert.ok(!fs.existsSync(other), "nothing was made where GIT_DIR pointed");
   } finally {
+    if (was === undefined) delete process.env.GIT_DIR;
+    else process.env.GIT_DIR = was;
+    fs.rmSync(other, { recursive: true, force: true });
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

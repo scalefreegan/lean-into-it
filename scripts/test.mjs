@@ -14,7 +14,8 @@ let stopped = false;
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => {
     stopped = true;
-    child?.kill(signal);
+    // node --test ends its test files on the first two, not on SIGHUP.
+    child?.kill(signal === "SIGHUP" ? "SIGTERM" : signal);
   });
 }
 

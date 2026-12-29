@@ -43,12 +43,18 @@ export function cannotRun(args, leanProblem) {
   return null;
 }
 
+/** The environment without what points git at a repository: git sets these
+ *  for a hook or a `rebase --exec`, and they win over the folder git is run in. */
+export function gitEnv() {
+  const env = { ...process.env };
+  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_NAMESPACE", "GIT_OBJECT_DIRECTORY"]) delete env[name];
+  return env;
+}
+
 /** Every file that differs from where this branch left main: committed,
  *  not committed, and new. On main itself, what is not pushed. */
 export function changedFiles(root) {
-  // This repository, whatever one the shell was told to look at.
-  const { GIT_DIR: _dir, GIT_WORK_TREE: _tree, GIT_INDEX_FILE: _index, ...env } = process.env;
-  const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const git = (...args) => execFileSync("git", args, { cwd: root, env: gitEnv(), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   const names = (text) => text.split("\0").filter(Boolean);
   let base;
   try {
