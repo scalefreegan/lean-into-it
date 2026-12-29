@@ -487,4 +487,11 @@ test("a link in prose is accepted to a page on the web and refused to this machi
     assert.equal(problems.length, 1, bad);
     assert.match(problems[0].message, /link/);
   }
+  // Written right, and drawn as raw brackets because of the emphasis round it.
+  for (const bad of ["*see [the **key** page](https://a.org)*", "**see [the *key* page](https://a.org)**", "**[*i*](https://a.org)**", "*a [b* c](https://a.org)", "**see [x](https://a.org/*b)**"]) {
+    const { problems } = withProse(bad);
+    assert.ok(problems.length >= 1, bad);
+    assert.match(problems[0].message, /broken up by the \*/);
+  }
+  assert.deepEqual(withProse("**[bold](https://a.org)**, *see [it](https://a.org) there*, [**b** and *i*](https://a.org), [one](https://a.org)[two](https://b.org).").problems, []);
 });

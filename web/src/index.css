@@ -213,6 +213,10 @@ select.lean {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* A bold link is a link: the page puts the bold outside it, the passage being read inside. */
+.prose-lesson a strong {
+  color: inherit;
+}
 .prose-lesson pre {
   font-family: var(--font-mono);
   font-variant-ligatures: none;

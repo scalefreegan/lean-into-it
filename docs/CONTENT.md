@@ -396,7 +396,8 @@ A link opens in a new tab, and Listen mode says its words, never its address.
 Write words that name the page. The loader refuses a link whose words are an
 address, whose address is not `http://` or `https://`, or that leads to this
 machine or its network (`localhost`, a number, a tailnet name, a port). The
-words may hold `code`, bold and italic, but no square bracket; the address no
+words may hold `code`, bold and italic, but no square bracket (and a link with
+bold or italic in its words may not itself stand inside bold or italic); the address no
 space and no round bracket (write `%20`, `%28`, `%29`). Outside code, `](`
 always means a link, so one that cannot be read is refused.
 

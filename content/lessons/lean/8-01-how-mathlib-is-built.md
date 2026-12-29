@@ -181,7 +181,7 @@ Anyone may propose a change. It goes like this:
 - People review it. The review guide has them ask whether the result already exists, "possibly in a more general form with a different name", whether it is general enough, and whether it is in the right file.
 - One of the **maintainers**, who look after the library, gives the final approval. Then it is merged, and everyone can use it.
 
-(Source: Mathlib's own guides to contributing, naming and review, which start at [Contributing to mathlib](https://mathlib.org/contribute/).)
+(Source: Mathlib's own guides to contributing, naming and review, which start at the page [Contributing to mathlib](https://mathlib.org/contribute/).)
 
 > Lean checks that a proof is correct. People check that it belongs.
 

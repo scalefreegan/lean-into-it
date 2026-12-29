@@ -7,8 +7,10 @@
 // Why an address here is refused and not only a bad scheme: a person may not
 // have written the link (the Tutor writes lessons too), and a link clicked
 // on this app's own pages to this app's own server is, to the server, a
-// request from the app (web/server/origin.ts). So a link never leads to this
-// machine, its network or the tailnet.
+// request from the app (web/server/origin.ts). So an address may not name this
+// machine, its network or the tailnet, nor a port. That reads the name only:
+// a public name can still be pointed at this machine by whoever owns it, and
+// for that the server's own check of the Host stands.
 //
 // Pure: no DOM, no network. Nothing here opens an address: the author does.
 
@@ -61,3 +63,7 @@ export function linkProblems(prose: string): string[] {
   }
   return out;
 }
+
+/** The refusal of a link the page would draw as raw brackets, though it is
+ *  written right, because a * before it pairs with one inside it (speakable.ts rawLinks finds them). */
+export const brokenByEmphasis = (raw: string) => `“${raw.trim().slice(0, 60)}” has a link broken up by the * or ** around it: a link with bold or italic in its words may not stand inside other bold or italic, and a * in an address is written %2A`;

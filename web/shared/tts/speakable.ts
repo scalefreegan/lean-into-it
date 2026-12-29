@@ -252,6 +252,11 @@ function segmentBlocks(source: string): { kind: SpokenBlock["kind"]; raw: string
 /** The prose of a passage, block by block, as markdown: what is not a code block. */
 export const proseOf = (source: string): string[] => segmentBlocks(source).filter((b) => b.kind !== "code").map((b) => b.raw);
 
+/** The pieces of one block's prose in which a link was left as raw brackets.
+ *  Read off what is drawn, so it sees what emphasis does to a link, which
+ *  links.ts linkProblems, reading links alone, does not. */
+export const rawLinks = (prose: string): string[] => pieces(prose).filter((p) => !p.code && p.text.includes("](")).map((p) => p.text);
+
 /** The blocks of a passage, each with its words and what is said for them,
  *  the spoken words numbered through the passage: what the page needs to
  *  show the same blocks with a highlight that follows the SpokenWord[] the
