@@ -166,9 +166,9 @@ id: find-the-rewrite
 
 **From outside Lean**, three places to look, all free to open in a browser:
 
-- **The documentation**, made from the library's own files, with every definition and theorem on its file's page: `leanprover-community.github.io/mathlib4_docs`{say: the Mathlib 4 docs, on the Lean community's site}.
-- **Loogle** searches by the shape of a statement. You can give it a constant (`Real.sin`{say: real sine}), a piece of a name in quotes, or a pattern with blanks, such as `_ * (_ ^ _)`{say: something times, something to the power of something}: `loogle.lean-lang.org`{say: loogle dot lean lang dot org}.
-- **LeanSearch** takes a sentence in ordinary words: `leansearch.net`{say: lean search dot net}.
+- **[The documentation](https://leanprover-community.github.io/mathlib4_docs/)**, made from the library's own files, with every definition and theorem on its file's page.
+- **[Loogle](https://loogle.lean-lang.org/)** searches by the shape of a statement. You can give it a constant (`Real.sin`{say: real sine}), a piece of a name in quotes, or a pattern with blanks, such as `_ * (_ ^ _)`{say: something times, something to the power of something}.
+- **[LeanSearch](https://leansearch.net/)** takes a sentence in ordinary words.
 
 The documentation follows a newer Mathlib than this app's, and the other two may also be newer, so now and then a name they give will not be here. `#check` settles it.
 
@@ -181,7 +181,7 @@ Anyone may propose a change. It goes like this:
 - People review it. The review guide has them ask whether the result already exists, "possibly in a more general form with a different name", whether it is general enough, and whether it is in the right file.
 - One of the **maintainers**, who look after the library, gives the final approval. Then it is merged, and everyone can use it.
 
-(Source: Mathlib's own guides to contributing, naming and review, which start at `mathlib.org/contribute`{say: mathlib dot org, slash contribute}.)
+(Source: Mathlib's own guides to contributing, naming and review, which start at the page [Contributing to mathlib](https://mathlib.org/contribute/).)
 
 > Lean checks that a proof is correct. People check that it belongs.
 

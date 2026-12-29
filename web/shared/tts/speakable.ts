@@ -11,11 +11,13 @@
 //     from the tables in say.ts, and is one unit on the page however many
 //     words are said for it;
 //   - symbols in running text (a², ≤, ×) are said as words;
+//   - a link, [words](https://…), is said as its words, never its address;
 //   - a fenced block is shown and not read, unless its opening line gives a
 //     summary (```lean say: …), which is said while the block is marked.
 //
 // Pure: no DOM, no network.
 
+import { LINK, linkAt } from "../links.ts";
 import { intervalsIn, isTactic, sayCode, sayName, sayRuns, sayText } from "./say.ts";
 
 type Range = [number, number];
@@ -49,6 +51,12 @@ export interface WordPart {
   bold: boolean;
   italic: boolean;
   code: boolean;
+  /** The link it is in. Pieces of one link share the object: two links side by side to one address do not. */
+  link?: Link;
+}
+
+export interface Link {
+  href: string;
 }
 
 /** One block of a passage, in source order. A `code` block has one word,
@@ -62,7 +70,7 @@ export interface SpokenBlock {
   /** A list item's list (0, 1, … through the passage): items of one list share it. */
   list?: number;
   /** How the space after each word but the last is marked: as both its neighbours are. */
-  gaps: { bold: boolean; italic: boolean }[];
+  gaps: { bold: boolean; italic: boolean; link?: Link }[];
 }
 
 /** A `code` span no spoken form was written for and the tables are not sure of. */
@@ -78,34 +86,45 @@ interface Piece {
   bold: boolean;
   italic: boolean;
   code: boolean;
+  link?: Link;
   say?: string;
   /** A code span with no written form that the tables are not sure of. */
   unsure?: boolean;
 }
 
 /** The inline tokens, as markdown.tsx's `inline` reads them (code first, so
- *  a `*` inside backticks is not emphasis), plus a code span's spoken form. */
-export const INLINE = /(`[^`]+`(?:\{say: ?[^}]*\})?|\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g;
+ *  a `*` inside backticks is not emphasis), plus a code span's spoken form,
+ *  and links. A link whose address may not be linked to (links.ts) is a
+ *  token here and drawn and said as the plain text it is. */
+export const INLINE = new RegExp(`(\`[^\`]+\`(?:\\{say: ?[^}]*\\})?|${LINK.source}|\\*\\*[^*]+\\*\\*|\\*[^*\\s][^*]*\\*)`, "g");
 const CODE = /^`([^`]+)`(?:\{say: ?([^}]*)\})?$/;
 
-function pieces(source: string, bold = false, italic = false): Piece[] {
+function pieces(source: string, bold = false, italic = false, link?: Link): Piece[] {
   const out: Piece[] = [];
+  const mark = { bold, italic, ...(link ? { link } : {}) };
   const re = new RegExp(INLINE.source, "g");
   let last = 0;
   for (let m = re.exec(source); m; m = re.exec(source)) {
-    if (m.index > last) out.push({ text: source.slice(last, m.index), bold, italic, code: false });
+    if (m.index > last) out.push({ text: source.slice(last, m.index), ...mark, code: false });
     const tok = m[0];
     const code = CODE.exec(tok);
     if (code) {
       const said = code[2] === undefined ? sayCode(code[1]) : { text: code[2].trim(), sure: true };
-      out.push({ text: code[1], bold, italic, code: true, say: said.text, ...(said.sure ? {} : { unsure: true }) });
-    } else if (tok.startsWith("**")) out.push(...pieces(tok.slice(2, -2), true, italic));
-    else out.push(...pieces(tok.slice(1, -1), bold, true));
+      out.push({ text: code[1], ...mark, code: true, say: said.text, ...(said.sure ? {} : { unsure: true }) });
+    } else if (tok.startsWith("[")) {
+      const to = linkAt(tok);
+      if (to) out.push(...pieces(to.words, bold, italic, { href: to.href }));
+      else out.push({ text: tok, ...mark, code: false });
+    } else if (tok.startsWith("**")) out.push(...pieces(tok.slice(2, -2), true, italic, link));
+    else out.push(...pieces(tok.slice(1, -1), bold, true, link));
     last = m.index + tok.length;
   }
-  if (last < source.length) out.push({ text: source.slice(last), bold, italic, code: false });
+  if (last < source.length) out.push({ text: source.slice(last), ...mark, code: false });
   return out;
 }
+
+/** A line with its links as their words alone, for reading what its own brackets mean: a link's are not maths. */
+const unlinked = (source: string) => source.replace(new RegExp(LINK.source, "g"), (tok) => linkAt(tok)?.words ?? tok);
 
 /** One line's words: runs with no space in them outside code. */
 function wordsOf(source: string, firstIndex: number): { words: SpeakableWord[]; gaps: SpokenBlock["gaps"] } {
@@ -118,7 +137,8 @@ function wordsOf(source: string, firstIndex: number): { words: SpeakableWord[]; 
     if (!parts.length) return;
     if (words.length) {
       const before = words[words.length - 1].parts.at(-1)!;
-      gaps.push({ bold: before.bold && parts[0].bold, italic: before.italic && parts[0].italic });
+      const link = before.link && before.link === parts[0].link ? { link: before.link } : {};
+      gaps.push({ bold: before.bold && parts[0].bold, italic: before.italic && parts[0].italic, ...link });
     }
     const said = say.replace(/\s+/g, " ").trim();
     const span = said ? said.split(" ").length : 0;
@@ -137,15 +157,16 @@ function wordsOf(source: string, firstIndex: number): { words: SpeakableWord[]; 
   };
   /** The line so far, which can say what a bracket is ("the interval [0, 1]"). */
   let before = "";
+  const line = unlinked(source);
   for (const piece of pieces(source)) {
-    const mark = { bold: piece.bold, italic: piece.italic, code: piece.code };
+    const mark = { bold: piece.bold, italic: piece.italic, code: piece.code, ...(piece.link ? { link: piece.link } : {}) };
     if (piece.code) {
       parts.push({ text: piece.text, ...mark });
       add(piece.say ?? "", true);
       before += piece.text;
       continue;
     }
-    const said = sayRuns(piece.text, { line: source, before });
+    const said = sayRuns(piece.text, { line, before });
     before += piece.text;
     let n = 0;
     for (const run of piece.text.split(/(\s+)/)) {
@@ -228,6 +249,14 @@ function segmentBlocks(source: string): { kind: SpokenBlock["kind"]; raw: string
   return segments;
 }
 
+/** The prose of a passage, block by block, as markdown: what is not a code block. */
+export const proseOf = (source: string): string[] => segmentBlocks(source).filter((b) => b.kind !== "code").map((b) => b.raw);
+
+/** The pieces of one block's prose in which a link was left as raw brackets.
+ *  Read off what is drawn, so it sees what emphasis does to a link, which
+ *  links.ts linkProblems, reading links alone, does not. */
+export const rawLinks = (prose: string): string[] => pieces(prose).filter((p) => !p.code && p.text.includes("](")).map((p) => p.text);
+
 /** The blocks of a passage, each with its words and what is said for them,
  *  the spoken words numbered through the passage: what the page needs to
  *  show the same blocks with a highlight that follows the SpokenWord[] the
@@ -308,7 +337,7 @@ export function unsaidSymbols(source: string): string[] {
     for (const piece of pieces(raw)) {
       if (!piece.code) {
         for (const run of piece.text.split(/\s+/)) for (const ch of sayText(run).unknown) out.add(ch);
-        if (intervalsIn(piece.text, { line: raw, before }).unread) out.add("[");
+        if (intervalsIn(piece.text, { line: unlinked(raw), before }).unread) out.add("[");
       }
       before += piece.text;
     }

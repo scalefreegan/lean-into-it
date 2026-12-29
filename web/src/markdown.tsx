@@ -1,13 +1,24 @@
 import type { ReactNode } from "react";
-import { INLINE, isSounding, spokenBlocks, type SpokenBlock } from "../shared/tts/speakable.ts";
+import { linkAt } from "../shared/links.ts";
+import { INLINE, isSounding, spokenBlocks, type Link, type SpokenBlock } from "../shared/tts/speakable.ts";
 import { cx } from "./ui.tsx";
 
 // The small markdown subset lessons are written in (docs/CONTENT.md):
-// ## and ### headings, paragraphs, **bold**, *italic*, `code`, bulleted and
-// numbered lists, fenced code blocks, and > block quotes (shown as a "key
+// ## and ### headings, paragraphs, **bold**, *italic*, `code`, links to pages
+// outside the app, [words](https://…), bulleted and numbered lists, fenced
+// code blocks, and > block quotes (shown as a "key
 // idea" box). A code span's spoken form, `code`{say: …}, is for Listen mode
 // and is not shown. Rendered to React elements directly: lesson text never
 // becomes raw HTML. Ported from Fret Not, plus code fences.
+
+/** A link out of the app: a new tab, told nothing of where it was opened from. */
+function Outside({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" title={`${href} (opens in a new tab)`}>
+      {children}
+    </a>
+  );
+}
 
 function inline(text: string, keyBase: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -19,7 +30,11 @@ function inline(text: string, keyBase: string): ReactNode[] {
     const tok = m[0];
     const key = `${keyBase}-${n++}`;
     if (tok.startsWith("`")) out.push(<code key={key}>{tok.slice(1, tok.indexOf("`", 1))}</code>);
-    else if (tok.startsWith("**")) out.push(<strong key={key}>{inline(tok.slice(2, -2), key)}</strong>);
+    else if (tok.startsWith("[")) {
+      const to = linkAt(tok);
+      if (to) out.push(<Outside key={key} href={to.href}>{inline(to.words, key)}</Outside>);
+      else out.push(tok);
+    } else if (tok.startsWith("**")) out.push(<strong key={key}>{inline(tok.slice(2, -2), key)}</strong>);
     else out.push(<em key={key}>{inline(tok.slice(1, -1), key)}</em>);
     last = m.index + tok.length;
   }
@@ -93,9 +108,21 @@ const CODE_ON = "text-fg outline-2 outline-accent";
  *  nothing moves when a block starts being read): each word is cut where
  *  its marking changes, and a `code` span is one piece of code. Every piece
  *  of a word carries data-word (its first spoken word); the pieces of the
- *  word being said are marked, a whole formula at once. */
+ *  word being said are marked, a whole formula at once. A link's words and
+ *  the spaces between them are gathered into one link. */
 function renderWords(block: SpokenBlock, activeWord: number | null | undefined, keyBase: string): ReactNode[] {
   const out: ReactNode[] = [];
+  let open: { link: Link; nodes: ReactNode[] } | null = null;
+  const add = (node: ReactNode, link: Link | undefined) => {
+    if (!link) {
+      open = null;
+      out.push(node);
+    } else if (open?.link === link) open.nodes.push(node);
+    else {
+      open = { link, nodes: [node] };
+      out.push(<Outside key={`${keyBase}-l${out.length}`} href={link.href}>{open.nodes}</Outside>);
+    }
+  };
   const styled = (node: ReactNode, mark: { bold: boolean; italic: boolean }, key: string): ReactNode => {
     const em = mark.italic ? <em key={key}>{node}</em> : node;
     return mark.bold ? <strong key={key}>{em}</strong> : em;
@@ -103,13 +130,13 @@ function renderWords(block: SpokenBlock, activeWord: number | null | undefined, 
   block.words.forEach((w, j) => {
     if (j > 0) {
       const gap = block.gaps[j - 1];
-      out.push(gap.bold || gap.italic ? styled(" ", gap, `${keyBase}-g${j}`) : " ");
+      add(gap.bold || gap.italic ? styled(" ", gap, `${keyBase}-g${j}`) : " ", gap.link);
     }
     const on = isSounding(w, activeWord);
     w.parts.forEach((p, n) => {
       const key = `${keyBase}-${j}-${n}`;
       const mark = { "data-word": w.index, "data-reading": on || undefined };
-      out.push(
+      add(
         styled(
           p.code ? (
             <code key={key} {...mark} className={cx(on && CODE_ON)}>
@@ -123,6 +150,7 @@ function renderWords(block: SpokenBlock, activeWord: number | null | undefined, 
           p,
           key,
         ),
+        p.link,
       );
     });
   });

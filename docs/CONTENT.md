@@ -383,8 +383,28 @@ but the author (and a lesson the Tutor writes gets no Lean check of it).
 ### The body
 
 A small markdown subset: `##` and `###` headings, paragraphs, `**bold**`,
-`*italic*`, `` `code` ``, bulleted and numbered lists, fenced code blocks,
-and `>` block quotes, which are drawn as a "key idea" box.
+`*italic*`, `` `code` ``, links, bulleted and numbered lists, fenced code
+blocks, and `>` block quotes, which are drawn as a "key idea" box.
+
+**Links** lead to pages outside the app, mostly a lesson's sources:
+
+```text
+(Source: the CompCert website, [its page on motivations](https://compcert.org/motivations.html).)
+```
+
+A link opens in a new tab, and Listen mode says its words, never its address.
+Write words that name the page. The loader refuses a link whose words are an
+address, whose address is not `http://` or `https://`, or that leads to this
+machine or its network (`localhost`, a number, a tailnet name, a port). The
+words may hold `code`, bold and italic, but no square bracket (and a link with
+bold or italic in its words may not itself stand inside bold or italic); the address no
+space and no round bracket (write `%20`, `%28`, `%29`). Outside code, `](`
+always means a link, so one that cannot be read is refused.
+
+Nothing checks that the page is there or says what the lesson says it does:
+open every address before you write it. The Tutor may write links too, and
+cannot open a page, so it uses only addresses the learner gave it or that are
+already in the repository.
 
 An exercise is placed with a fence that names it:
 

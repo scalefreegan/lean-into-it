@@ -251,3 +251,22 @@ test("two things in brackets are a list where the line is about lists, or after 
   // Lean's own brackets in code say nothing about the line.
   assert.equal(said("By `rw [h]`, on [0, 1]"), "By rewrite h, on the interval from 0 to 1.");
 });
+
+test("a link is said as its words, never its address, and its words share one link", () => {
+  const source = "See [its *own* page on `rfl`](https://a.org/x), then [more](https://a.org/x) on [0, 1].";
+  const { text } = speakableText(source);
+  assert.ok(!/a\.org|https/.test(text), text);
+  assert.equal(text, speakableText("See its *own* page on `rfl`, then more on [0, 1].").text);
+  const [block] = spokenBlocks(source);
+  const links = block.words.flatMap((w) => w.parts).map((p) => p.link);
+  assert.equal(new Set(links.filter(Boolean)).size, 2, "two links, though to one address");
+  assert.deepEqual(block.gaps.map((g) => !!g.link), block.words.slice(1).map((w, i) => !!w.parts[0].link && w.parts[0].link === block.words[i].parts.at(-1)!.link));
+  assert.equal(block.words[5].text, "rfl,");
+  assert.equal(block.words[5].parts[1].link, undefined, "the comma after a link is not in it");
+});
+
+test("a link that may not be followed is plain text", () => {
+  const [block] = spokenBlocks("[x](http://localhost:38800/)");
+  assert.equal(block.words.map((w) => w.text).join(" "), "[x](http://localhost:38800/)");
+  assert.ok(block.words.every((w) => w.parts.every((p) => !p.link)));
+});

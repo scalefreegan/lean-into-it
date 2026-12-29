@@ -153,7 +153,7 @@ id: not-the-compiler
 
 **In the kernel itself.** It is a program, and programs have bugs. For that reason other people have written checkers of their own that can check the same proofs, such as `nanoda`{say: nanoda}. A wrong proof that is checked by several of them would have to get past each one. This app uses only Lean's own kernel.
 
-(Sources: "Validating a Lean Proof" and "Axioms", two parts of the Lean language reference; the repository `nanoda_lib`{say: nanoda lib} under ammkrn on GitHub.)
+(Sources: ["Validating a Lean Proof"](https://lean-lang.org/doc/reference/latest/ValidatingProofs/) and ["Axioms"](https://lean-lang.org/doc/reference/latest/Axioms/), two parts of the Lean language reference; the repository [`nanoda_lib`{say: nanoda lib}](https://github.com/ammkrn/nanoda_lib) under ammkrn on GitHub.)
 
 ## What it does not tell you
 

@@ -223,7 +223,7 @@ The authors of large formalisations know that readers have this question, and la
 - **The Liquid Tensor Experiment** put the statement of its main theorem in one file, `challenge.lean`{say: challenge dot lean}. Beside it is a folder of examples: facts any correct definition should satisfy, proved for the project's own definitions. The project says they "should form convincing evidence that we did not make a mistake in formalizing the necessary definitions".
 - **The Polynomial Freiman–Ruzsa project** has a file of examples. The first is labelled "A self-contained version of the PFR conjecture using only Mathlib definitions", so a reader of it has none of the project's own definitions to check.
 
-(Sources: the repositories `lean-liquid`{say: lean liquid}, under leanprover-community, and `pfr`{say: P F R}, under teorth, both on GitHub; and the post "Definitions in the liquid tensor experiment" on the Lean community blog.)
+(Sources: the repositories [`lean-liquid`{say: lean liquid}](https://github.com/leanprover-community/lean-liquid), under leanprover-community, and [`pfr`{say: P F R}](https://github.com/teorth/pfr), under teorth, both on GitHub; and the post ["Definitions in the liquid tensor experiment"](https://leanprover-community.github.io/blog/posts/lte-examples/) on the Lean community blog.)
 
 You can use the same two ideas on any statement. Rest it on as few new definitions as you can, and prove small facts about each new one: something that should satisfy it does, and something that should not does not.
 

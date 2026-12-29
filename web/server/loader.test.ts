@@ -478,3 +478,20 @@ test("a Level 1 proof that switches tauto off switches the other common automati
   // The library has these two under many names, which only a list of what is allowed can keep out.
   for (const id of ["typed", "excluded-middle"]) assert.ok(level1.find(({ lesson, e }) => lesson === "logic-1-not" && e.id === id)!.e.theorems.length > 0, id);
 });
+
+test("a link in prose is accepted to a page on the web and refused to this machine, or where it cannot be read; code is not read", () => {
+  const withProse = (prose: string) => loadContent(fixture({ "curriculum.yaml": CURRICULUM, "lessons/logic/a.md": LESSON.replace("Opening prose.", prose) }));
+  assert.deepEqual(withProse("See [its page\non motivations](https://compcert.org/motivations.html).\n\n- `a[0](b)`\n\n```lean\n[x](y)\n```").problems, []);
+  for (const bad of ["[here](http://localhost:38800/api/lean)", "> [here](javascript:x)", "- [here](https://a.org/b c)"]) {
+    const { problems } = withProse(bad);
+    assert.equal(problems.length, 1, bad);
+    assert.match(problems[0].message, /link/);
+  }
+  // Written right, and drawn as raw brackets because of the emphasis round it.
+  for (const bad of ["*see [the **key** page](https://a.org)*", "**see [the *key* page](https://a.org)**", "**[*i*](https://a.org)**", "*a [b* c](https://a.org)", "**see [x](https://a.org/*b)**"]) {
+    const { problems } = withProse(bad);
+    assert.ok(problems.length >= 1, bad);
+    assert.match(problems[0].message, /broken up by the \*/);
+  }
+  assert.deepEqual(withProse("**[bold](https://a.org)**, *see [it](https://a.org) there*, [**b** and *i*](https://a.org), [one](https://a.org)[two](https://b.org).").problems, []);
+});

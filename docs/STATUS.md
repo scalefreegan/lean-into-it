@@ -1612,9 +1612,8 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   runs (a `flaw`: a C rewrite on 64-bit numbers does not inherit the
   theorem). A paragraph on CompCert and seL4, each fact taken from its
   authors' own pages (compcert.org's page on motivations, sel4.systems'
-  FAQ and its page on the proof's assumptions), read on 2026-12-16 and named in words: lesson prose
-  has no links yet (`lii-g7l`; an address in a code span overflowed the
-  page at 390 px). It points forward to Level 8's
+  FAQ and its page on the proof's assumptions), read on 2026-12-16 and linked
+  since `lii-g7l`. It points forward to Level 8's
   `logic-8-trust` for the kernel and the axioms. 7 exercises;
   check:content: 7 solutions, 3 wrong options, no problems, no Listen
   gaps.
@@ -1706,8 +1705,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   Lean. A section on real blueprints (Patrick Massot's tool and its key;
   sphere eversion; the Liquid Tensor Experiment; the Polynomial
   Freiman–Ruzsa project), each fact quoted from the project's own pages,
-  read on 2026-12-21 and named in words (no links in lesson prose yet:
-  `lii-g7l`). 7 exercises; check:content: 7 solutions, 2 wrong options,
+  read on 2026-12-21 and linked since `lii-g7l`. 7 exercises; check:content: 7 solutions, 2 wrong options,
   1 snippet, 3 library names, no problems, no Listen gaps. Seen in the
   real app with Level 8 opened in the browser only (the page's replies
   rewritten, and checks sent without `record`, so no attempt or level
@@ -1726,8 +1724,7 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   the one lemma to find, two to look up with a search, a `read` of
   `le_antisymm`, a `flaw` on proposing a lemma. Every outside address was
   opened, and the naming, contributing and review guides read, on
-  2026-12-22; addresses are written out in the prose, not links
-  (`lii-g7l`).
+  2026-12-22; they are links since `lii-g7l`.
 
 - "Reading a statement you cannot yet prove" (`lii-0lv.4.4`,
   `lean-8-reading-statements`): a statement is its hypotheses, its
@@ -1914,6 +1911,19 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
 
+- Links in lesson prose (`lii-g7l`): `[words](https://address)` to pages
+  outside the app, in a new tab, said in Listen mode as its words. One rule
+  (`web/shared/links.ts`) for the loader, which refuses a bad one, and the
+  page, which shows it as plain text: http(s) only, never this machine, its
+  network or the tailnet, no port and no user name. The Tutor may write
+  links in lessons (decided 2026-12-29) under the same rule, and is told to
+  use only addresses the learner gave it or the repository has, since it
+  cannot open a page; nothing checks that it did. Its replies in the drawer
+  are drawn by the same code, so a link in one works too. The sources named in
+  `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`,
+  `lean-8-reading-statements` and `logic-8-trust` are links now, each
+  address opened on 2026-12-29 (`lean-8-automation` names none).
+
 ## Remaining
 
 2 beads, both small. "Needs" lists beads that must land first. Every level is
@@ -1923,5 +1933,5 @@ written.
 
 | Bead | Title | P | Needs |
 |---|---|---|---|
-| `lii-g7l` | Lesson prose: links to outside sources (then link the sources of `programs-7-what-verified-means`, `lean-8-mathlib`, `lean-8-blueprints`, `lean-8-reading-statements`, `lean-8-automation` and `logic-8-trust`) | 3 | |
 | `lii-hr3` | Proof map: three rare layouts of an unfinished proof miss a tick or misplace a goal | 4 | |
+| `lii-czz` | Unasked `aesop`: letting `disch` or `says` through a `forbid` list switches the whole check off, and the docs overstate what Lean keeps no record of | 4 | |
