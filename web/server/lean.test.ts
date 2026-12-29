@@ -563,6 +563,50 @@ test("the proof map: an accepted proof has no goal open, and a line that turns t
   assert.deepEqual((await goals(both, "constructor\nrepeat\n  apply Eq.trans h1")).goals, ["⊢ a = c ∧ a = c worked", "left: ⊢ a = c worked", "right: ⊢ a = c open", "⊢ b = c open"]);
 });
 
+test("the proof map: each goal goes on under its own line, and a case left unfinished is counted once (lii-hr3)", { skip }, async () => {
+  /** The goals drawn, each with the line that made it. */
+  const drawn = async (statement: string, body: string) => {
+    const r = await checkExercise(leanServer(), { ...exercise("use-it"), id: "map", statement, solution: "", forbid: [] }, body, undefined, true);
+    const m = buildMap(r.map!.start, r.map!.steps, r.map!.accepted);
+    const maker = (id: string) => m.nodes.find((n) => n.id === m.edges.find((e) => e.to === id && e.kind === "makes")?.from)?.label.split(" ")[0];
+    return m.nodes.filter((n) => n.kind === "goal").slice(1).map((n) => `${n.label} ${n.state} (${maker(n.id)})`);
+  };
+  const two = "(P Q R : Prop) (h : P ∨ P) (g : P → Q) (r : P → R) (hP : P) : Q ∧ R";
+  const sides = (left: string, right: string) => [`left: ⊢ Q ${left} (constructor)`, `right: ⊢ R ${right} (constructor)`];
+  // The `by` is in a bracket that closes on a later line, where Lean shows the goal again.
+  const bracket = "have k : Q := g (by\n    exact hP)";
+  const inline = "have k : Q := by exact g hP";
+  const cases: [string, string[]][] = [
+    [bracket, [...sides("worked", "open"), "⊢ P done (have)", "⊢ Q open (have)"]],
+    [`${bracket}\nexact k`, [...sides("done", "open"), "⊢ P done (have)", "⊢ Q done (have)"]],
+    ["have k : Q ∧ Q := ⟨by\n    exact g hP, by\n    exact g hP⟩\nexact k.1", [...sides("done", "open"), "⊢ Q done (have)", "⊢ Q done (exact)", "⊢ Q done (have)"]],
+    ["have k : Q := g (by\n    exact hP\n    )\nexact k", [...sides("done", "open"), "⊢ P done (have)", "⊢ Q done (have)"]],
+    ["have k : Q ∧ Q := ⟨by exact g hP,\n  by exact g hP⟩\nexact k.1", [...sides("done", "open"), "⊢ Q done (have)", "⊢ Q done (have)"]],
+    ["obtain a | a : P ∨ P := id (by\n    exact h)\n· exact g a", [...sides("worked", "open"), "⊢ P ∨ P done (obtain)", "left.inl: ⊢ Q done (obtain)", "left.inr: ⊢ Q open (obtain)"]],
+    ["have k : Q := g (by\n    exact foo)\nexact k", [...sides("worked", "open"), "⊢ P open (have)", "⊢ Q done (have)"]],
+    // Two goals wait to go on, each made by its own line.
+    [`${inline}\ncase' right => obtain a | a : P ∨ P := by exact h\nskip`, [...sides("worked", "worked"), "right.inl: ⊢ R open (case')", "right.inr: ⊢ R open (case')", "⊢ Q open (have)"]],
+    [`${inline}\ncase' right => have m : P := by exact hP\nswap\nexact g hP`, [...sides("done", "worked"), "⊢ R open (case')", "⊢ Q done (have)"]],
+    [`${inline}\ncase' right => have m : R := r (by\n    exact hP)\nexact m`, [...sides("worked", "done"), "⊢ P done (case')", "⊢ R done (case')", "⊢ Q open (have)"]],
+    ["suffices j : P by exact g j\ncase' right => have m : R := by exact r hP\nexact m", [...sides("worked", "done"), "⊢ R done (case')", "⊢ P open (suffices)"]],
+  ];
+  for (const [body, want] of cases) assert.deepEqual(await drawn(two, `constructor\n${body}`), want, body);
+  // Goals that read alike: a case with its goal left over is no second goal, so the one proved keeps its tick.
+  const alike = "(P Q R : Prop) (h : P ∨ P) (g : P → Q) (hP : P) (f : Q → Q → R) : R";
+  const split = (inl: string, inr: string) => `apply f\n· exact g hP\n· match h with\n  | .inl a => ${inl}\n  | .inr b => ${inr}`;
+  for (const [inl, inr, made] of [
+    ["exact g a", "skip", ["⊢ Q done (match)"]],
+    ["skip", "exact g b", ["⊢ Q done (match)"]],
+    ["skip", "skip", []],
+    ["exact g a", "exact foo", ["⊢ Q done (match)"]],
+  ] as [string, string, string[]][]) {
+    const got = await drawn(alike, split(inl, inr));
+    assert.deepEqual([got[0], ...got.slice(2)], ["⊢ Q done (apply)", ...made], `${inl}, ${inr}`);
+    assert.doesNotMatch(got[1], / done /, `${inl}, ${inr}`);
+  }
+  // A goal the case leaves besides its own may be either of them: then neither is ticked.
+  assert.doesNotMatch((await drawn(alike, split("have z : Q := by skip", "exact g b")))[0], / done /);
+});
 test("the proof map of a refused proof: the statement is never done, the step the error is inside of is not, and what was proved still is (lii-2zt)", { skip }, async () => {
   const pq = "(P Q : Prop) (hP : P) (hQ : Q) : P ∧ Q";
   const all = "(P : ℕ → Prop) (h0 : P 0) (hs : ∀ n, P n → P (n + 1)) (n : ℕ) : P n";

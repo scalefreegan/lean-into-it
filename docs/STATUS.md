@@ -1908,7 +1908,11 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   inside a `rw`. A line that turns to another goal (`on_goal 2 =>`,
   `swap; …`) ticks that one (`lii-acs`), and what a failed `try` or `first`
   drew is taken back once Lean shows its goal again. A proof so far that
-  ends in a `have … := by …` leaves its goal unticked.
+  ends in a `have … := by …` leaves its goal unticked. A goal goes on under
+  the line that worked on it (`lii-hr3`), also where the `by` is in a bracket
+  closed further down or two goals wait at once, and a case left unfinished
+  does not cost a proved goal that reads the same its tick, unless the case
+  leaves more goals like it.
 
 `docs/hero.png` (1600×900, generated from `docs/hero-image-prompt.md`) is
 in the repo (`lii-2zf.5`).
@@ -1935,11 +1939,4 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-1 bead, a small one. "Needs" lists beads that must land first. Every level is
-written.
-
-### Small fixes, found while Levels 5 to 8 were written
-
-| Bead | Title | P | Needs |
-|---|---|---|---|
-| `lii-hr3` | Proof map: three rare layouts of an unfinished proof miss a tick or misplace a goal | 4 | |
+No open beads. Every level is written.
