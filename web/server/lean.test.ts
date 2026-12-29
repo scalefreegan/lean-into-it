@@ -850,6 +850,15 @@ test("aesop run by Lean unasked is refused where it is forbidden, and only there
   assert.deepEqual((await checkExercise(leanServer(), base, `simpa? using ${term} says`)).forbidden, ["says"]);
   const side = `classical\nhave c : (if Q ∧ P then 0 else 1) = 0 := by\n  simp (disch := exact ${term}) only [if_pos]\nby_contra n\nrw [if_neg n] at c\nexact absurd c Nat.one_ne_zero`;
   assert.deepEqual((await checkExercise(leanServer(), base, side)).forbidden, ["disch"]);
+  // A list that lets the word through still refuses the aesop Lean has a record of, a fun_prop's side condition included (lii-czz); a simp's it has not.
+  const letThrough = { ...base, forbid: ["aesop", "+disch"] };
+  assert.deepEqual((await checkExercise(leanServer(), letThrough, graph(""))).forbidden, ["aesop (which Lean ran for you)"]);
+  const smooth = { ...letThrough, statement: "(P Q : Prop) (h : P ∧ Q) : Continuous (fun x : ℝ => 1 / (x ^ 2 + 1))" };
+  const discharged = (first: string) => `fun_prop (disch := (${first}intro x; positivity))`;
+  const plain = await checkExercise(leanServer(), smooth, discharged(""));
+  assert.deepEqual([plain.solved, plain.forbidden], [true, []], JSON.stringify(plain.diagnostics));
+  assert.deepEqual((await checkExercise(leanServer(), smooth, discharged(`have t := ${term}; `))).forbidden, ["aesop (which Lean ran for you)"]);
+  assert.equal((await checkExercise(leanServer(), letThrough, side)).solved, true, "why the word is switched off with aesop");
   // One in the statement is the exercise's.
   assert.equal((await checkExercise(leanServer(), { ...base, statement: "(h : ({ Adj := fun a b => a ≠ b } : SimpleGraph ℕ).Adj 1 2) : 1 ≠ 2" }, "exact h")).solved, true);
   const written = "(by exact ({ Adj := fun a b => a ≠ b } : SimpleGraph Bool))";

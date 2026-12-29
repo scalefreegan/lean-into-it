@@ -1824,6 +1824,8 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   linter reads Lean's record of the tactics it ran (`lean/LeanIntoIt/Ran.lean`)
   and the server requires its report. Lean keeps no record of what runs before
   `says` or as a `simp`'s `disch := …`, so those are switched off with `aesop`.
+  A list may let one of those words through (`+disch`) and the check for an
+  unasked `aesop` stays on (`lii-czz`).
   Accepted on purpose: `aesop` inside a `positivity`, named or run by Lean.
   An `aesop` in an attempt the proof gave up (`first`, `try`) still counts.
 
@@ -1933,7 +1935,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-2 beads, both small. "Needs" lists beads that must land first. Every level is
+1 bead, a small one. "Needs" lists beads that must land first. Every level is
 written.
 
 ### Small fixes, found while Levels 5 to 8 were written
@@ -1941,4 +1943,3 @@ written.
 | Bead | Title | P | Needs |
 |---|---|---|---|
 | `lii-hr3` | Proof map: three rare layouts of an unfinished proof miss a tick or misplace a goal | 4 | |
-| `lii-czz` | Unasked `aesop`: letting `disch` or `says` through a `forbid` list switches the whole check off, and the docs overstate what Lean keeps no record of | 4 | |

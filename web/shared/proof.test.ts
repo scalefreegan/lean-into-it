@@ -232,6 +232,11 @@ test("aesop is refused where Lean ran it unasked, by its own report, which must 
   assert.deepEqual(ranUnnamed([], ["aesop"], "none"), []);
   assert.deepEqual(ranUnnamed([], ["simp"], "aesop"), [], "aesop is allowed here");
   assert.deepEqual(ranUnnamed([], ["aesop", "+continuity"], "aesop"), [], "a list that lets through a tactic that runs it");
+  for (const word of ["disch", "says", "discharger"]) {
+    assert.deepEqual(ranUnnamed([], ["aesop", `+${word}`], "aesop"), said, `+${word} lets the word through, not aesop (lii-czz)`);
+    assert.deepEqual(forbiddenIn(`x ${word} y`, ["aesop", `+${word}`]), [], word);
+    assert.deepEqual(forbiddenIn(`x ${word} y`, ["aesop"]), [word]);
+  }
   const verdict = judgeWith([], "exact k", ["aesop"], [], "ok", "exact k", [], [], "aesop");
   assert.deepEqual([verdict.solved, verdict.forbidden], [false, said]);
   assert.equal(leanRanIt(verdict.forbidden, "aesop"), true);

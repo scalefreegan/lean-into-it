@@ -745,13 +745,19 @@ const UNSOLVED = /^unsolved goals/;
  *  registered with it (`aesop`, `tauto`, `bound`, `grind` …). */
 export const SEARCH_EVERYTHING = ["try?", "∎", "hint"];
 
+/** Words switched off with `aesop` though they run nothing themselves. Lean
+ *  keeps no record of what it runs in front of `says`, or as what a `simp` is
+ *  given for its side conditions (`disch`, once `discharger`; `fun_prop`'s
+ *  it does record), so an `aesop` it ran unasked there would not be reported
+ *  (`ranOf`). */
+const UNRECORDED = ["says", "disch", "discharger"];
+
 /**
  * Tactics that do a forbidden one's work under a name its family does not
  * cover. `aesop`'s are Mathlib's names for it with a set of rules added, most
  * of them with all its usual ones as well; `cfc_cont_tac` is `fun_prop` with
- * `aesop` proving its side conditions. `says`, `disch` and `discharger` are
- * no tactics: Lean keeps no record of what it runs for them, so an `aesop` it
- * ran unasked there would not be reported (`ranOf`). `lia` (once `cutsat`) decides the same
+ * `aesop` proving its side conditions. The last three are words and no
+ * tactics (`UNRECORDED`). `lia` (once `cutsat`) decides the same
  * arithmetic as `omega`; the others listed there run `omega` itself:
  * `fin_omega` after a rewrite (`bv_omega` too, but escapesIn refuses every
  * `bv_…`), Mathlib's `valid`, and the ones Lean keeps for termination and
@@ -769,7 +775,7 @@ export const SEARCH_EVERYTHING = ["try?", "∎", "hint"];
  * the pinned Lean and Mathlib; `lean.test.ts` checks each there.
  */
 const STAND_INS: Record<string, string[]> = {
-  aesop: ["bound", "cat_disch", "continuity", "measurability", "cfc_tac", "cfc_zero_tac", "cfc_cont_tac", "finiteness", "arith_mult", "restrict_tac", "says", "disch", "discharger"],
+  aesop: ["bound", "cat_disch", "continuity", "measurability", "cfc_tac", "cfc_zero_tac", "cfc_cont_tac", "finiteness", "arith_mult", "restrict_tac", ...UNRECORDED],
   omega: ["lia", "cutsat", "fin_omega", "valid", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"],
   grind: ["membership", "closedness", "compactness", "sym", "grobner", "vcgen"],
   simp: ["decreasing_with", "decreasing_tactic", "decreasing_trivial", "get_elem_tactic"],
@@ -840,7 +846,8 @@ export function forbiddenIn(body: string, forbidden: string[]): string[] {
  *
  * `lia` counts only where `grind`, which leaves the same marks, is forbidden
  * too, and nothing counts where the list lets through (`+`) a tactic that
- * does the same work.
+ * does the same work. Letting through `disch` or `says`, which are no tactics,
+ * lets through that word only.
  *
  * Accepted on purpose (lii-by2): `simp` and `trivial`, which `xs[i]` tries
  * before `omega`. The theorems `simp` leaves behind do not tell it apart from
@@ -854,7 +861,7 @@ export function forbiddenIn(body: string, forbidden: string[]): string[] {
  * gave up (`first`, `try`) counts all the same.
  */
 export function ranUnnamed(uses: string[], forbid: string[], ran: "aesop" | "none" = "none"): string[] {
-  const off = (tactic: string) => forbid.includes(tactic) && !standInsFor(tactic).some((t) => forbid.includes(`+${t}`));
+  const off = (tactic: string) => forbid.includes(tactic) && !standInsFor(tactic).some((t) => !UNRECORDED.includes(t) && forbid.includes(`+${t}`));
   const out: string[] = [];
   if (off("omega")) {
     if (uses.some((n) => n.startsWith("Lean.Omega."))) out.push("omega");
