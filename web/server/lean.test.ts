@@ -614,6 +614,18 @@ test("the proof map: each goal goes on under its own line, and a case left unfin
     const got = await drawn(alike, `apply f\nswap\n· sorry\n${have}\n                 exact g hP`);
     assert.doesNotMatch(got[0], / done /, have);
   }
+  // Nor where the rest of the `by` is further left than its first tactic.
+  const align = "\n                 exact g hP";
+  for (const have of [
+    `have k : R := by apply f; exact g <|\n  hP${align}`,
+    `have k : R := by apply f; exact\n  g hP${align}`,
+    `have k : R := by apply f; exact g <| by\n  exact hP${align}`,
+    `have k : R := by apply f; exact g <|\nhP${align}`,
+    "have k : R := by apply f\n  <;> exact g hP",
+    "have k : R := by\napply f\nexact g hP\nexact g hP",
+    "have k : Q := by cases h with\n  | inl x => exact g x\n  | inr x => exact g x",
+    "have k : Q := by match h with\n  | .inl x => exact g x\n  | .inr x => exact g x",
+  ]) assert.doesNotMatch((await drawn(alike, `apply f\nswap\n· sorry\n${have}`))[0], / done /, have);
   // Nor where the last `by` on the line is closed, and the one it is in is not.
   assert.doesNotMatch((await drawn(alike, "apply f\nswap\n· sorry\nhave k : R := by apply f; exact g hP; exact (by exact g hP)"))[0], / done /);
   // A goal the case leaves besides its own may be either of them: then neither is ticked.
