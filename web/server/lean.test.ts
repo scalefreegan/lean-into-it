@@ -609,6 +609,13 @@ test("the proof map: each goal goes on under its own line, and a case left unfin
     const got = await drawn(alike, `apply f\nswap\n· ${second}\nhave k : R := by apply f\n                 exact g hP\n                 exact g hP`);
     assert.doesNotMatch(got[0], / done /, second);
   }
+  // Nor where the line ends at a comma, inside that `by` or not.
+  for (const have of ["have k : R := by apply f; exact g (And.left ⟨hP,\n  hP⟩)", "have k : R := by apply f; exact g (And.left ⟨by exact hP,\n  hP⟩)", "have k : R := by apply f; exact g (by\n  exact hP)", "have k : R := by apply f; exact g (id hP\n  )", "have k : R ∧ P := ⟨by apply f; exact g (id (And.left ⟨hP,\n  hP⟩)),\n  hP⟩"]) {
+    const got = await drawn(alike, `apply f\nswap\n· sorry\n${have}\n                 exact g hP`);
+    assert.doesNotMatch(got[0], / done /, have);
+  }
+  // Nor where the last `by` on the line is closed, and the one it is in is not.
+  assert.doesNotMatch((await drawn(alike, "apply f\nswap\n· sorry\nhave k : R := by apply f; exact g hP; exact (by exact g hP)"))[0], / done /);
   // A goal the case leaves besides its own may be either of them: then neither is ticked.
   assert.doesNotMatch((await drawn(alike, split("have z : Q := by skip", "exact g b")))[0], / done /);
 });
