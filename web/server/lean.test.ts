@@ -604,6 +604,11 @@ test("the proof map: each goal goes on under its own line, and a case left unfin
     assert.deepEqual([got[0], ...got.slice(2)], ["⊢ Q done (apply)", ...made], `${inl}, ${inr}`);
     assert.doesNotMatch(got[1], / done /, `${inl}, ${inr}`);
   }
+  // The goals a tactic after `by` makes on the line may read as the goal the `have` works on: that is not it, gone on.
+  for (const second of ["sorry", "exact foo", "match h with\n  | _ => have z : R := by skip\n         exact g hP"]) {
+    const got = await drawn(alike, `apply f\nswap\n· ${second}\nhave k : R := by apply f\n                 exact g hP\n                 exact g hP`);
+    assert.doesNotMatch(got[0], / done /, second);
+  }
   // A goal the case leaves besides its own may be either of them: then neither is ticked.
   assert.doesNotMatch((await drawn(alike, split("have z : Q := by skip", "exact g b")))[0], / done /);
 });

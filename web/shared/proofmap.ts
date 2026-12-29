@@ -34,9 +34,9 @@ export interface StepGoals {
    *  it is the head of a block whose lines Lean still ran (\`induction n with\`
    *  missing a case). Neither the statement nor the goal of a step it is written inside of is ever done. */
   refused?: true;
-  /** All Lean has against a refused line is that it leaves goals, so they are also
-   *  among those the last step lists as left over. */
-  leaves?: true;
+  /** All Lean has against a refused line is that it leaves these goals, which are also
+   *  among those the last step lists as left over: its own goal, or others it led to. */
+  leaves?: MapGoal[];
   /** Lean let the line pass with its goal assumed, not proved: a `sorry`, or an
    *  `apply?` that found no finished line. No goal is left after it, but the
    *  goal it worked on is never done. */
@@ -620,8 +620,9 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
         if (tactic && !on.length) continue;
       }
     }
-    // (Unless Lean lists it already, by its case's name: `⟨by exact h,` with the rest of the bracket below.)
-    const listedOn = !every && !!acted.caseName && made.some((g) => g.caseName && goesOnAs({ acted }, g));
+    // (Unless Lean lists it already, by its case's name, as the `by` ends at a comma: `⟨by exact h,` with the
+    // rest of the bracket below. Before that, a goal of the same name may be one the `by` made.)
+    const listedOn = /,$/.test(code) && !every && !!acted.caseName && made.some((g) => g.caseName && goesOnAs({ acted }, g));
     if (later && !listedOn) for (const n of on.length ? on : [from]) goingOn.set(n, step);
     // A line that leaves the goal it works on as it was, and makes nothing, is
     // the head of a step written over several lines: drawn when its block shows what it made.
@@ -656,14 +657,17 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
   // missed how a goal went on, and no goal that reads like it is called done.
   const reads = (a: MapGoal, b: MapGoal) => sameButNames(a.target, b.target) && (!a.caseName || !b.caseName || within(a.caseName, b.caseName));
   // The goal of a case refused on its own line is not drawn: the goal that was split stands for it, and for no other.
+  // Of what such a case leaves, that is the one goal which is its own, perhaps with more facts.
   const over = [...left];
+  const facts = (g: MapGoal) => g.facts.map(factKey);
   for (const [s] of inSplit) {
-    const at = s.leaves ? over.findIndex((l) => reads(l, s.before[0]) && s.before[0].facts.every((f) => l.facts.some((k) => factKey(k) === factKey(f)))) : -1;
+    const own = s.leaves?.find((l) => reads(l, s.before[0]) && facts(s.before[0]).every((f) => facts(l).includes(f)));
+    const at = own ? over.findIndex((l) => sameGoal(l, own) && facts(l).join("\n") === facts(own).join("\n")) : -1;
     if (at >= 0) over.splice(at, 1);
   }
   const split = new Set(inSplit.values());
-  // (A refused line that only leaves its goal has it in `left` already.)
-  const toProve = [...over, ...steps.filter((s) => s.refused && s.text && !inSplit.has(s)).flatMap((s) => s.before.slice(0, 1).filter((g) => (!g.id || !goalNode.has(g.id)) && !(s.leaves && left.some((l) => reads(l, g)))))];
+  // (A refused line that leaves its own goal has it in `left` already.)
+  const toProve = [...over, ...steps.filter((s) => s.refused && s.text && !inSplit.has(s)).flatMap((s) => s.before.slice(0, 1).filter((g) => (!g.id || !goalNode.has(g.id)) && !s.leaves?.some((l) => reads(l, g))))];
   const missed = toProve.filter((g) => toProve.filter((o) => reads(o, g)).length > [...goalAt].filter(([n, o]) => !done(n.id) && !split.has(n) && !(children.get(n.id) ?? []).some((c) => !done(c)) && reads(o, g)).length);
   for (const [n, g] of goalAt) if (missed.some((o) => reads(o, g))) blocked.add(n.id);
   memo.clear();
