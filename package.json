@@ -7,7 +7,8 @@
   "description": "Lean Into It — a visual app for learning mathematical proof and formal verification with Lean 4",
   "scripts": {
     "dev": "npm --prefix web run dev",
-    "test": "node --test --test-timeout=300000 \"web/shared/**/*.test.ts\" \"web/server/**/*.test.ts\" \"scripts/tests/*.test.mjs\"",
+    "test": "node scripts/test.mjs",
+    "test:full": "node scripts/test.mjs --full",
     "lint": "npm --prefix web run lint",
     "typecheck": "cd web && npx tsc -b",
     "check:content": "node scripts/check-content.ts",

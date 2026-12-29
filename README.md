@@ -103,6 +103,7 @@ On a Mac, `./macos/build-app.sh` installs a Dock app that starts the server and 
 
 ```sh
 npm test                    # node --test: database tests on an in-process PGlite, proof tests on the real Lean
+npm run test:full           # npm test, then every exercise in the course given to Lean
 npm run check:content       # every lesson: structure, then solutions and Lean snippets against the real Lean (about a minute)
 npm run typecheck
 npm run lint

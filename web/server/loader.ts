@@ -6,7 +6,7 @@
 // are small, and an edit shows up at once.
 //
 // This checks shape only. Whether an exercise's reference solution really
-// proves its statement is Lean's call (web/server/lean.test.ts).
+// proves its statement is Lean's call (web/server/lean.sweep.ts).
 
 import { brokenByEmphasis, linkProblems } from "../shared/links.ts";
 import { proseOf, rawLinks } from "../shared/tts/speakable.ts";

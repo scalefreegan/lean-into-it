@@ -546,7 +546,7 @@ export const EXERCISES: Record<ExerciseKind, ExerciseSpec> = {
       moves: { type: "move[]", doc: "Board mode, required there: the moves on offer. Every line of the solution must be one of them." },
       forbid: { type: "string[]", doc: "Tactic and theorem names that may not appear in an answer. A name also forbids its family: itself followed by digits, `_…` or primes (`simp` forbids `simp_all`, `and_not_self` forbids `and_not_self_iff`). An entry `+name` lets that one family member through. Some names bring along tactics that do the same work (`aesop` forbids `bound`; docs/CONTENT.md lists them). Forbidding anything also forbids `try?`, `∎` and `hint`. The names are also checked against the theorems Lean reports the finished proof refers to, so a forbidden lemma reached through `have` or a rewrite is refused too. An entry with a `*` is a pattern over those theorems' full names only (`*jective*` refuses `OrderIso.surjective` and `StrictMono.injective`), not over the text: for a subject the library proves through structures no list could name, where a tactic's own lemmas rule out `theorems`." },
       theorems: { type: "string[]", doc: "The only library theorems the proof may refer to, by full name (`Set.ext`), judged on Lean's report of the finished proof, not on its text: any other is refused whatever it is called, and so is taking a law out of a library instance (transitivity through `Trans.trans` aside, written or under `calc`: forbid `calc` and `Trans` where that matters). The logic the moves produce (`And.left`, `Iff.mp`, `Iff.rfl`, `congrArg`…) is always allowed, and so is a definition's own equation (`Function.Injective.eq_1`, which `unfold` uses). An entry with a `*` is a pattern (`\"Nat.*\"`, quoted): it allows a whole namespace, such as the arithmetic a tactic like `omega` rests on. For exercises where some lemma would do the work and no forbid list could name them all. The reference solution must keep within it." },
-      solution: { type: "text", required: true, doc: "A proof body, one tactic per line, that Lean accepts. `npm test` checks it against the real Lean." },
+      solution: { type: "text", required: true, doc: "A proof body, one tactic per line, that Lean accepts. `npm run check:content` checks it against the real Lean." },
     },
     examples: [
       {
@@ -582,8 +582,8 @@ export const EXERCISES: Record<ExerciseKind, ExerciseSpec> = {
       statement: { type: "text", required: true, doc: "The Lean statement after the keyword: binders, a colon, the claim. Quote it: it contains colons." },
       given: { type: "text", doc: "Lean definitions the statement is about, placed before the theorem. No `sorry`, no `axiom`." },
       proof: { type: "text", required: true, doc: `The proof body with \`${GAP}\` exactly once, where the missing step goes: a whole line, or part of one.` },
-      solution: { type: "string", required: true, doc: "What goes in the gap: one line. `npm test` checks the completed proof against the real Lean." },
-      options: { type: "string[]", doc: "The choice form: two to five fills to choose from, the solution among them. `npm test` checks that Lean accepts the solution and refuses every other option." },
+      solution: { type: "string", required: true, doc: "What goes in the gap: one line. `npm run check:content` checks the completed proof against the real Lean." },
+      options: { type: "string[]", doc: "The choice form: two to five fills to choose from, the solution among them. `npm run check:content` checks that Lean accepts the solution and refuses every other option." },
       forbid: { type: "string[]", doc: "Names that may not appear in what is typed into the gap (the proof around it may use them). A name also forbids its family: itself followed by digits, `_…` or primes (`simp` forbids `simp_all`, `and_not_self` forbids `and_not_self_iff`). An entry `+name` lets that one family member through." },
     },
     examples: [
@@ -631,7 +631,7 @@ export const EXERCISES: Record<ExerciseKind, ExerciseSpec> = {
       says: { type: "string", required: true, doc: "The claim in plain English, as a mathematician would say it. Shown above the exercise." },
       statement: { type: "text", required: true, doc: "The claim in Lean: binder groups, a colon, the claim. A false claim's conditions go in the claim (`n > 0 → …`), not in binders: a counterexample gives a value for every `( )` binder." },
       given: { type: "text", doc: "Lean definitions the statement is about, placed before the theorem. No `sorry`, no `axiom`." },
-      truth: { type: "boolean", required: true, doc: "Whether the claim holds. `npm test` checks the reference answer on that side against the real Lean." },
+      truth: { type: "boolean", required: true, doc: "Whether the claim holds. `npm run check:content` checks the reference answer on that side against the real Lean." },
       why: { type: "text", required: true, doc: "Said to a learner who picks the other side: why the claim is true, or where it fails, in a sentence or two." },
       solution: { type: "text", doc: "The reference proof: required when `truth` is true (a proof of the statement), and with `witness: proof` (a proof of False from hc, the claim at the counterexample's values)." },
       counterexample: { type: "string", doc: "Required when `truth` is false: a value for each variable, in order, separated by commas, like `1` or `2, 3`. Numbers only." },
@@ -690,7 +690,7 @@ export const EXERCISES: Record<ExerciseKind, ExerciseSpec> = {
     },
   },
   predict: {
-    doc: "Before a move runs, say what the goal becomes. The learner sees the state, the move, and states to choose from; Lean decides, by running the move and comparing the state it leaves with the one chosen. `npm test` holds the `solution` to Lean: it must be the state Lean leaves, and no other option may be.",
+    doc: "Before a move runs, say what the goal becomes. The learner sees the state, the move, and states to choose from; Lean decides, by running the move and comparing the state it leaves with the one chosen. `npm run check:content` holds the `solution` to Lean: it must be the state Lean leaves, and no other option may be.",
     label: "Predict the goal",
     params: {
       says: { type: "string", required: true, doc: "What the proof is about, in plain English. Shown above the exercise." },

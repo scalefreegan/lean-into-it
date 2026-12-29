@@ -130,7 +130,8 @@ web/src/pages/           Home (the Path), Lesson, Review (#/review), Moves (#/mo
 - Never change a lesson `id` or an exercise `id` once live: progress is keyed
   on them.
 - Every exercise needs a reference `solution` that Lean accepts;
-  `web/server/lean.test.ts` checks all of them against the real Lean.
+  `web/server/lean.sweep.ts` (`npm run test:full`) and `check:content` check
+  all of them against the real Lean.
 - Adding a board move starts in `web/shared/moves.ts`. Adding a widget or an
   exercise kind starts in `web/shared/registry.ts` (`docs/CONTENT.md` has
   the steps).
@@ -147,7 +148,7 @@ web/src/pages/           Home (the Path), Lesson, Review (#/review), Moves (#/mo
   worktree refuses without its own `DATABASE_URL`).
 - Changing the Lean or Mathlib version: `lean/lean-toolchain` and the Mathlib
   `rev` in `lean/lakefile.toml` move together, then `npm run lean:setup` and
-  `npm test` (error-message wording in `web/shared/explain.ts` is
+  `npm run test:full` (error-message wording in `web/shared/explain.ts` is
   version-specific).
 - Keep `docs/STATUS.md` true: the PR that closes a bead moves its row to Done.
 
@@ -158,7 +159,9 @@ npm run lean:setup          # once: Lean toolchain + Mathlib cache (about 10 GB 
 npm run db:setup            # once per machine (Postgres 17 running); idempotent
 npm run db:backup           # pg_dump into backups/, newest 14 kept (docs/DATA.md: restore, daily job)
 npm run dev                 # http://localhost:38800
-npm test                    # node --test: shared logic, loader, database, real Lean
+npm test                    # node --test: shared logic, loader, database, real Lean; ends by saying whether this branch needs test:full
+npm run test:full           # npm test, then every exercise in the course given to Lean (about 7 minutes more). Required before
+                            #   merging a change to what scripts/sweeps.mjs lists: lessons, what checks a proof, the moves, lean/
 npm run check:content       # content/ only: structure, every solution and Lean snippet against the real Lean
                             #   -- --no-lean (structure only), --lesson <id>, --gaps, --lean (fail if Lean is missing)
 npm run gen:reference       # after editing web/shared/registry.ts or moves.ts; commit docs/CONTENT-REFERENCE.md (a test fails if stale)
