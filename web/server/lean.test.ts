@@ -628,6 +628,16 @@ test("the proof map: each goal goes on under its own line, and a case left unfin
   ]) assert.doesNotMatch((await drawn(alike, `apply f\nswap\n· sorry\n${have}`))[0], / done /, have);
   // Nor where the last `by` on the line is closed, and the one it is in is not.
   assert.doesNotMatch((await drawn(alike, "apply f\nswap\n· sorry\nhave k : R := by apply f; exact g hP; exact (by exact g hP)"))[0], / done /);
+  // Nor where the tactic after `by` is in a bracket of its own, or the step goes on into another `by` after its bracket.
+  for (const have of [
+    ...["(apply f)", "(refine f ?_ ?_)", "try (apply f)", "skip; (apply f)"].map((t) => `have k : R := by ${t}${align}${align}`),
+    "have k : R := f (by\n    exact g hP) <| by\n    exact g hP",
+    "have k : R := f (by\n    exact g hP) <| by\n  skip\n  exact g hP",
+    "case' _ => have k : R := by apply f; focus\n    exact g hP",
+  ]) assert.doesNotMatch((await drawn(alike, `apply f\nswap\n· sorry\n${have}`))[0], / done /, have);
+  // A bracket on the first line, closed by a step inside it that has a `by` too.
+  const first = await drawn("(P Q : Prop) (g : P → Q) (hP : P) : Q", "have k : Q := g (by\n    have z : P := by\n      exact hP)\nexact k");
+  assert.ok(first.some((g) => g.startsWith("⊢ P ") && !g.includes(" done ")), first.join("; "));
   // A goal the case leaves besides its own may be either of them: then neither is ticked.
   assert.doesNotMatch((await drawn(alike, split("have z : Q := by skip", "exact g b")))[0], / done /);
 });

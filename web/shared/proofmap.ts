@@ -124,7 +124,7 @@ const byInBracket = (code: string): boolean => openIn(code.slice(0, Math.max(0, 
 /** A line that is the rest of the one before it, or the case of a split. */
 const RESTS = /^\s*(?:<;>|\||,|<\||\$)/;
 /** A line that leaves its term or tactic to be finished on the next. */
-const UNENDED = /(?:<;>|<\||\|>|[$;,=+*/<>≤≥∧∨→↔∘▸({[⟨|-]|\b(?:by|exact|refine|apply|from|fun|at|with|using|show|rw|simp only|if|then|else|do))$/;
+const UNENDED = /(?:<;>|<\||\|>|[$;,=+*/<>≤≥∧∨→↔↦∘▸({[⟨|-]|\b(?:by|exact|refine|apply|from|fun|at|with|using|show|rw|simp only|if|then|else|do|try|first|repeat|focus|all_goals|any_goals))$/;
 /** What may fail without an error: Lean takes back what was done in it. */
 const ATTEMPT = /(?<![.\w])(?:try|first|repeat|iterate|any_goals|solve|fail_if_success)\b/;
 /** What runs the lines in it more than once: Lean lists the goals of every run on them together. */
@@ -458,26 +458,29 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
       const like = (list: MapGoal[]) => list.filter((o) => sameGoal(o, g)).length;
       return g.id && goalNode.has(g.id) && !step.after.some((a) => a.id === g.id) && !again(g, i) && like(left) <= like(step.after);
     });
-  /** Whether line `i` comes after the `by` that line `h` ends inside of, or with. If that is in a bracket: once
-   *  the bracket has closed. If not: where the block `h` is in goes on, which Lean wants no further in than `h`
-   *  starts (its `have`, after a `=>` or a bullet), and not with the rest of a term or a tactic of the `by`. */
+  /** Whether line `i` comes after the step that line `h` starts and leaves inside of a `by`: every bracket is
+   *  closed, and the block `h` is in goes on, which Lean wants where `h` starts (its `have`, after a `=>` or a
+   *  bullet) or further out, and not with the rest of a term or a tactic. */
   const past = (h: StepGoals, i: number): boolean => {
     const from = steps.indexOf(h);
+    if (i <= from) return false;
     const code = codeOf(h.text);
     const line = codeOf(steps[i].text);
     const open = openIn(steps.slice(from, i).map((s) => codeOf(s.text)).join("\n"));
     // (A line that only closes the bracket: Lean shows there the goal after it.)
-    if (byInBracket(code)) return open <= 0 || (/^\s*[)\]}⟩]+$/.test(line) && open + openIn(line) <= 0);
+    if (byInBracket(code) && /^\s*[)\]}⟩]+$/.test(line) && open + openIn(line) <= 0) return true;
     if (open > 0 || RESTS.test(line) || UNENDED.test(codeOf(steps[i - 1].text))) return false;
     const at = line.search(/\S/);
     // The `by` may have its block on the lines below it, as far left as `h`.
     if (/\bby$/.test(code) && (from + 1 >= i || at >= steps[from + 1].text.search(/\S/))) return false;
-    const starts = /^.*?(?:=>|[·•.{(])\s*(?=(?:have|haveI|let|letI|obtain|rcases|replace|suffices|refine|apply)\b)/.exec(code)?.[0].length ?? 0;
-    return at <= Math.max(starts, indentOf(h.text));
+    const starts = /^.*?(?:=>|[·•.{(])\s*(?=(?:have|haveI|let|letI|obtain|rcases|replace|suffices|refine|apply)\b)/.exec(code.slice(0, Math.max(0, openBy(code))))?.[0].length ?? 0;
+    return at === starts || at <= indentOf(h.text);
   };
   /** The line whose `by`, inside a bracket (`have k : Q := g (by`), line `i` ends by closing the
    *  bracket: the outermost, with its goal still to go on. Lean shows that goal again at the end of line `i`. */
   const closedBy = (i: number): (typeof heads)[number] | undefined => {
+    // The step goes on after the bracket (`exact hP) <| by`).
+    if (UNENDED.test(codeOf(steps[i].text)) || openBy(codeOf(steps[i].text)) >= 0) return undefined;
     const open = (h: StepGoals, to: number) => openIn(steps.slice(steps.indexOf(h), to).map((s) => codeOf(s.text)).join("\n")) > 0;
     // Open at the end of every line from the `by` to here: not a bracket a line after it opened.
     return heads.find((h) => goingOn.get(h.from) === h.step && byInBracket(codeOf(h.step.text)) && !open(h.step, i + 1) && steps.slice(steps.indexOf(h.step), i).every((_, k) => open(h.step, steps.indexOf(h.step) + k + 1)));
