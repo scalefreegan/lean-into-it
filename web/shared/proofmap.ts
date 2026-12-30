@@ -560,7 +560,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
     // it is what the goal before it goes on as (`⟨by exact h,` lists it already, with the rest of the bracket below).
     for (const h of waitingAt(heads, at)) {
       const made = new Set(edges.filter((e) => e.from === h.move?.id && e.kind === "makes").map((e) => e.to));
-      if (step.before.some((g) => g.id && made.has(goalNode.get(g.id)?.id ?? "") && reaches(h, g)) && !enclosing(REPEATS, h.step).length) goingOn.delete(h.from);
+      if (step.before.some((g) => g.id && made.has(goalNode.get(g.id)?.id ?? "") && h.step.after.some((a) => a.id === g.id) && reaches(h, g)) && !enclosing(REPEATS, h.step).length) goingOn.delete(h.from);
     }
     const goesOnAt = goesOn(step);
     const line: (typeof lines)[number] = { step, indent: indentOf(step.text), text: step.text, goal: step.before.length > 0, drawn: null };

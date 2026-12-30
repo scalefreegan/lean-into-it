@@ -649,6 +649,11 @@ test("the proof map: each goal goes on under its own line, and a case left unfin
     "suffices j : P ∨ P by cases j; exact let q := g hP\nq\n                      exact g hP",
     "refine (fun _ : R => ?_) <| by apply f; exact let q := g hP\nq\n                               exact g hP",
   ]) assert.doesNotMatch((await drawn(alike, `apply f\nswap\n· sorry\n${have}`))[0], / done /, have);
+  // Nor where the `by` starts on the next line, with a tactic whose own block may be further left.
+  for (const block of ["open Nat in", "classical"]) {
+    assert.doesNotMatch((await drawn(alike, `apply f\nswap\n· sorry\nhave _ : R := by\n    ${block}\nexact f (g hP) (g hP)`))[0], / done /, block);
+    assert.deepEqual(await drawn("(P Q : Prop) (g : P → Q) (hP : P) : Q ∧ P", `constructor\nswap\n· exact hP\nsuffices P by\n    ${block}\nexact g this`), ["left: ⊢ Q worked (constructor)", "right: ⊢ P done (constructor)", "⊢ Q done (suffices)"], block);
+  }
   // But what each step brings in does show that its goal has gone on.
   for (const step of [
     "have k : Q := by exact g hP\nexact k",
