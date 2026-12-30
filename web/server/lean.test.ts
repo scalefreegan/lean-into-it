@@ -563,6 +563,114 @@ test("the proof map: an accepted proof has no goal open, and a line that turns t
   assert.deepEqual((await goals(both, "constructor\nrepeat\n  apply Eq.trans h1")).goals, ["⊢ a = c ∧ a = c worked", "left: ⊢ a = c worked", "right: ⊢ a = c open", "⊢ b = c open"]);
 });
 
+test("the proof map: each goal goes on under its own line, and a case left unfinished is counted once (lii-hr3)", { skip }, async () => {
+  /** The goals drawn, each with the line that made it. */
+  const drawn = async (statement: string, body: string) => {
+    const r = await checkExercise(leanServer(), { ...exercise("use-it"), id: "map", statement, solution: "", forbid: [] }, body, undefined, true);
+    const m = buildMap(r.map!.start, r.map!.steps, r.map!.accepted);
+    const maker = (id: string) => m.nodes.find((n) => n.id === m.edges.find((e) => e.to === id && e.kind === "makes")?.from)?.label.split(" ")[0];
+    return m.nodes.filter((n) => n.kind === "goal").slice(1).map((n) => `${n.label} ${n.state} (${maker(n.id)})`);
+  };
+  const two = "(P Q R : Prop) (h : P ∨ P) (g : P → Q) (r : P → R) (hP : P) : Q ∧ R";
+  const sides = (left: string, right: string) => [`left: ⊢ Q ${left} (constructor)`, `right: ⊢ R ${right} (constructor)`];
+  // The `by` is in a bracket that closes on a later line, where Lean shows the goal again.
+  const bracket = "have k : Q := g (by\n    exact hP)";
+  const inline = "have k : Q := by exact g hP";
+  const cases: [string, string[]][] = [
+    [bracket, [...sides("worked", "open"), "⊢ P done (have)", "⊢ Q open (have)"]],
+    [`${bracket}\nexact k`, [...sides("done", "open"), "⊢ P done (have)", "⊢ Q done (have)"]],
+    ["have k : Q ∧ Q := ⟨by\n    exact g hP, by\n    exact g hP⟩\nexact k.1", [...sides("done", "open"), "⊢ Q done (have)", "⊢ Q done (exact)", "⊢ Q done (have)"]],
+    ["have k : Q := g (by\n    exact hP\n    )\nexact k", [...sides("done", "open"), "⊢ P done (have)", "⊢ Q done (have)"]],
+    ["have k : Q ∧ Q := ⟨by exact g hP,\n  by exact g hP⟩\nexact k.1", [...sides("done", "open"), "⊢ Q done (have)", "⊢ Q done (have)"]],
+    ["obtain a | a : P ∨ P := id (by\n    exact h)\n· exact g a", [...sides("worked", "open"), "⊢ P ∨ P done (obtain)", "left.inl: ⊢ Q done (obtain)", "left.inr: ⊢ Q open (obtain)"]],
+    ["have k : Q := g (by\n    exact foo)\nexact k", [...sides("worked", "open"), "⊢ P open (have)", "⊢ Q done (have)"]],
+    // Two goals wait to go on, each made by its own line.
+    [`${inline}\ncase' right => obtain a | a : P ∨ P := by exact h\nskip`, [...sides("worked", "worked"), "right.inl: ⊢ R open (case')", "right.inr: ⊢ R open (case')", "⊢ Q open (have)"]],
+    [`${inline}\ncase' right => have m : P := by exact hP\nswap\nexact g hP`, [...sides("done", "worked"), "⊢ R open (case')", "⊢ Q done (have)"]],
+    [`${inline}\ncase' right => have m : R := r (by\n    exact hP)\nexact m`, [...sides("worked", "done"), "⊢ P done (case')", "⊢ R done (case')", "⊢ Q open (have)"]],
+    ["suffices j : P by exact g j\ncase' right => have m : R := by exact r hP\nexact m", [...sides("worked", "done"), "⊢ R done (case')", "⊢ P open (suffices)"]],
+  ];
+  for (const [body, want] of cases) assert.deepEqual(await drawn(two, `constructor\n${body}`), want, body);
+  // Goals that read alike: a case with its goal left over is no second goal, so the one proved keeps its tick.
+  const alike = "(P Q R : Prop) (h : P ∨ P) (g : P → Q) (hP : P) (f : Q → Q → R) : R";
+  const split = (inl: string, inr: string) => `apply f\n· exact g hP\n· match h with\n  | .inl a => ${inl}\n  | .inr b => ${inr}`;
+  for (const [inl, inr, made] of [
+    ["exact g a", "skip", ["⊢ Q done (match)"]],
+    ["skip", "exact g b", ["⊢ Q done (match)"]],
+    ["skip", "skip", []],
+    ["exact g a", "exact foo", ["⊢ Q done (match)"]],
+  ] as [string, string, string[]][]) {
+    const got = await drawn(alike, split(inl, inr));
+    assert.deepEqual([got[0], ...got.slice(2)], ["⊢ Q done (apply)", ...made], `${inl}, ${inr}`);
+    assert.doesNotMatch(got[1], / done /, `${inl}, ${inr}`);
+  }
+  // The goals a tactic after `by` makes on the line may read as the goal the `have` works on: that is not it, gone on.
+  for (const second of ["sorry", "exact foo", "match h with\n  | _ => have z : R := by skip\n         exact g hP"]) {
+    const got = await drawn(alike, `apply f\nswap\n· ${second}\nhave k : R := by apply f\n                 exact g hP\n                 exact g hP`);
+    assert.doesNotMatch(got[0], / done /, second);
+  }
+  // Nor where the line ends at a comma, inside that `by` or not.
+  for (const have of ["have k : R := by apply f; exact g (And.left ⟨hP,\n  hP⟩)", "have k : R := by apply f; exact g (And.left ⟨by exact hP,\n  hP⟩)", "have k : R := by apply f; exact g (by\n  exact hP)", "have k : R := by apply f; exact g (id hP\n  )", "have k : R ∧ P := ⟨by apply f; exact g (id (And.left ⟨hP,\n  hP⟩)),\n  hP⟩"]) {
+    const got = await drawn(alike, `apply f\nswap\n· sorry\n${have}\n                 exact g hP`);
+    assert.doesNotMatch(got[0], / done /, have);
+  }
+  // Nor where the rest of the `by` is further left than its first tactic.
+  const align = "\n                 exact g hP";
+  for (const have of [
+    `have k : R := by apply f; exact g <|\n  hP${align}`,
+    `have k : R := by apply f; exact\n  g hP${align}`,
+    `have k : R := by apply f; exact g <| by\n  exact hP${align}`,
+    `have k : R := by apply f; exact g <|\nhP${align}`,
+    "have k : R := by apply f\n  <;> exact g hP",
+    "have k : R := by\napply f\nexact g hP\nexact g hP",
+    "have k : Q := by cases h with\n  | inl x => exact g x\n  | inr x => exact g x",
+    "have k : Q := by match h with\n  | .inl x => exact g x\n  | .inr x => exact g x",
+  ]) assert.doesNotMatch((await drawn(alike, `apply f\nswap\n· sorry\n${have}`))[0], / done /, have);
+  // Nor where the last `by` on the line is closed, and the one it is in is not.
+  assert.doesNotMatch((await drawn(alike, "apply f\nswap\n· sorry\nhave k : R := by apply f; exact g hP; exact (by exact g hP)"))[0], / done /);
+  // Nor where the tactic after `by` is in a bracket of its own, or the step goes on into another `by` after its bracket.
+  for (const have of [
+    ...["(apply f)", "(refine f ?_ ?_)", "try (apply f)", "skip; (apply f)"].map((t) => `have k : R := by ${t}${align}${align}`),
+    "have k : R := f (by\n    exact g hP) <| by\n    exact g hP",
+    "have k : R := f (by\n    exact g hP) <| by\n  skip\n  exact g hP",
+    "case' _ => have k : R := by apply f; focus\n    exact g hP",
+  ]) assert.doesNotMatch((await drawn(alike, `apply f\nswap\n· sorry\n${have}`))[0], / done /, have);
+  // Nor where the rest of a term or a tactic is as far left as the `have`, whatever it starts with.
+  for (const rest of ["exact id\n∘ g <| hP", "exact g\n∘ id <| hP", "simp only [g hP]\nat *", "convert g hP\nusing 1", "cases h\nwith | inl x => exact g x | inr x => exact g x", "exact let q := g hP\nq", "exact have q := g hP\nq"]) {
+    assert.doesNotMatch((await drawn(alike, `apply f\nswap\n· sorry\nhave k : R := by apply f; ${rest}${align}`))[0], / done /, rest);
+  }
+  // Nor where the step brings in nothing with a name, or a fact in its `by` has the same name.
+  for (const have of [
+    "have _ : R := by apply f; exact let q := g hP\nq\n                 exact g hP",
+    "have _ : R := by apply f; classical\nexact g hP\n                 exact g hP",
+    "obtain _ : R := by apply f; exact let q := g hP\nq\n                   exact g hP",
+    "have k : P → R := by intro k; apply f; exact let q := g k\nq\n                     exact g k",
+    "have k : R := by have k := g hP; apply f; exact let q := k\nq\n                 exact k",
+    "suffices j : P ∨ P by cases j; exact let q := g hP\nq\n                      exact g hP",
+    "refine (fun _ : R => ?_) <| by apply f; exact let q := g hP\nq\n                               exact g hP",
+  ]) assert.doesNotMatch((await drawn(alike, `apply f\nswap\n· sorry\n${have}`))[0], / done /, have);
+  // Nor where the `by` starts on the next line, with a tactic whose own block may be further left.
+  for (const block of ["open Nat in", "classical"]) {
+    assert.doesNotMatch((await drawn(alike, `apply f\nswap\n· sorry\nhave _ : R := by\n    ${block}\nexact f (g hP) (g hP)`))[0], / done /, block);
+    assert.deepEqual(await drawn("(P Q : Prop) (g : P → Q) (hP : P) : Q ∧ P", `constructor\nswap\n· exact hP\nsuffices P by\n    ${block}\nexact g this`), ["left: ⊢ Q worked (constructor)", "right: ⊢ P done (constructor)", "⊢ Q done (suffices)"], block);
+  }
+  // But what each step brings in does show that its goal has gone on.
+  for (const step of [
+    "have k : Q := by exact g hP\nexact k",
+    "have : Q := by exact g hP\nexact this",
+    "have k (x : P) : Q := by exact g x\nexact k hP",
+    "have n : ℕ := by exact 3\nexact g hP",
+    "obtain ⟨a, _⟩ : P ∧ P := by exact ⟨hP, hP⟩\nexact g a",
+    "obtain ⟨n, hn⟩ : ∃ n : ℕ, n = 3 := by exact ⟨3, rfl⟩\nexact g hP",
+    "replace hP : Q := by\n  exact g hP\nexact hP",
+    "suffices j : P by exact g j\nexact hP",
+  ]) assert.match((await drawn(alike, `apply f\nswap\n· sorry\n${step}`))[0], / done /, step);
+  // A bracket on the first line, closed by a step inside it that has a `by` too.
+  const first = await drawn("(P Q : Prop) (g : P → Q) (hP : P) : Q", "have k : Q := g (by\n    have z : P := by\n      exact hP)\nexact k");
+  assert.ok(first.some((g) => g.startsWith("⊢ P ") && !g.includes(" done ")), first.join("; "));
+  // A goal the case leaves besides its own may be either of them: then neither is ticked.
+  assert.doesNotMatch((await drawn(alike, split("have z : Q := by skip", "exact g b")))[0], / done /);
+});
 test("the proof map of a refused proof: the statement is never done, the step the error is inside of is not, and what was proved still is (lii-2zt)", { skip }, async () => {
   const pq = "(P Q : Prop) (hP : P) (hQ : Q) : P ∧ Q";
   const all = "(P : ℕ → Prop) (h0 : P 0) (hs : ∀ n, P n → P (n + 1)) (n : ℕ) : P n";

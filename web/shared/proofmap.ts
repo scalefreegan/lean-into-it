@@ -34,6 +34,9 @@ export interface StepGoals {
    *  it is the head of a block whose lines Lean still ran (\`induction n with\`
    *  missing a case). Neither the statement nor the goal of a step it is written inside of is ever done. */
   refused?: true;
+  /** All Lean has against a refused line is that it leaves these goals, which are also
+   *  among those the last step lists as left over: its own goal, or others it led to. */
+  leaves?: MapGoal[];
   /** Lean let the line pass with its goal assumed, not proved: a `sorry`, or an
    *  `apply?` that found no finished line. No goal is left after it, but the
    *  goal it worked on is never done. */
@@ -105,12 +108,28 @@ const REORDERS = turnsBy("on_goal|pick_goal|swap|rotate_left|rotate_right|next|c
 const GOES_INTO = turnsBy("on_goal|next|case'?", ".*=>");
 /** A line after which the goal it works on goes on, with more facts or another target. */
 const GOES_ON = /(?:^|[;|>·•]|\b(?:try|all_goals|any_goals))\s*(?:(?:have|haveI|let|letI|obtain|rcases|replace|suffices)\b|(?:refine|apply)\b.*\?_)/;
-/** Whether a line ends inside a `by`, where Lean lists only the goals of that `by`. */
-const endsInBy = (code: string): boolean => {
-  const at = code.search(/\bby\b(?!.*\bby\b)/);
-  let depth = 0;
-  return at >= 0 && [...code.slice(at)].every((c) => (depth += /[([{⟨]/.test(c) ? 1 : /[)\]}⟩]/.test(c) ? -1 : 0) >= 0);
+/** How many brackets a text leaves open. */
+const openIn = (text: string): number => (text.match(/[([{⟨]/g)?.length ?? 0) - (text.match(/[)\]}⟩]/g)?.length ?? 0);
+/** Where the outermost `by` starts that a line ends inside of, where Lean lists only the goals of that `by`; -1 if it ends
+ *  in none. A line may have others, closed (`f (by simp)`) or inside that one (`by apply f; exact g (by`). */
+const openBy = (code: string): number => {
+  const open = (at: number) => {
+    let depth = 0;
+    return [...code.slice(at)].every((c) => (depth += openIn(c)) >= 0);
+  };
+  return [...code.matchAll(/\bby\b/g)].find((m) => open(m.index))?.index ?? -1;
 };
+/** Where on its line the step starts whose `by` that is: after a `=>` or a bullet, if there is one. */
+const startOf = (code: string): number =>
+  (/^.*?(?:=>|[·•.{(])\s*(?=(?:have|haveI|let|letI|obtain|rcases|replace|suffices|refine|apply)\b)/.exec(code.slice(0, Math.max(0, openBy(code)))) ?? /^\s*/.exec(code)!)[0].length;
+/** Whether that `by` is in a bracket of its line: where the bracket closes, the `by` has ended. */
+const byInBracket = (code: string): boolean => openIn(code.slice(0, Math.max(0, openBy(code)))) > 0;
+/** A line that is the rest of the one before it, or the case of a split: it starts as no tactic does. */
+const RESTS = /^\s*(?:[^\s\p{L}_·•.({⟨)\]}⟩]|\.(?!\s)|(?:at|with|using|from|then|else|in|generalizing)(?![\p{L}\p{N}_.'!?]))/u;
+/** What a step brings in, before the `:` of its type: a name, a pattern, or nothing (`this`). */
+const BRINGS = /^(have|haveI|let|letI|obtain|replace|suffices)(?![\p{L}\p{N}_.])\s*([^:]*?)\s*:(?!=)\s*(.*?)\s*(?::=|\bfrom\b|\bby\b|$)/u;
+/** A line that leaves its term or tactic to be finished on the next. */
+const UNENDED = /(?:<;>|<\||\|>|[$;,=+*/<>≤≥∧∨→↔↦∘▸({[⟨|-]|\b(?:by|exact|refine|apply|from|fun|at|with|using|show|rw|simp only|if|then|else|do|try|first|repeat|focus|all_goals|any_goals))$/;
 /** What may fail without an error: Lean takes back what was done in it. */
 const ATTEMPT = /(?<![.\w])(?:try|first|repeat|iterate|any_goals|solve|fail_if_success)\b/;
 /** What runs the lines in it more than once: Lean lists the goals of every run on them together. */
@@ -130,6 +149,8 @@ const sameButNames = (a: string, b: string): boolean => {
   const [x, y] = [a.match(WORDS) ?? [], b.match(WORDS) ?? []];
   return x.length === y.length && x.every((w, i) => w === y[i] || w.includes("✝") || y[i].includes("✝"));
 };
+/** Whether two case names are one, or one a case of the other (`left` may go on as `left.inr`). */
+const within = (a: string, b: string): boolean => a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`);
 /** Whether two goals say the same, one perhaps read from an error's text (no id). */
 const sameGoal = (a: MapGoal, b: MapGoal): boolean => {
   const said = (g: MapGoal) => [g.target.replace(/\s+/g, " "), ...g.facts.map((f) => f.name).sort()].join("\n");
@@ -214,6 +235,38 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
    *  fact it had. Not the next case of an \`induction … with\` it sits in. */
   const continues = (h: (typeof heads)[number], g: MapGoal) => !h.inline || (g.target === h.acted.target && h.acted.facts.every((f) => g.facts.some((k) => sameButNames(factKey(k), factKey(f)))));
 
+  /** Whether `g` is the goal head `h` worked on, gone on: its case (`left` may go on as `left.inr`), its target and its facts. */
+  const goesOnAs = (h: (typeof heads)[number], g: MapGoal): boolean =>
+    (!h.acted.caseName || within(g.caseName ?? "", h.acted.caseName)) && g.target === h.acted.target && h.acted.facts.every((f) => g.facts.some((k) => sameButNames(factKey(k), factKey(f))));
+  /** Whether goal `g` can be what head `h`'s goal goes on as: with the fact the step brings in (`have k`), or for
+   *  `suffices` without it. How the lines are set does not always tell (`by …; exact let q := …`, then `q` under
+   *  the `have`). True where the line does not say what fact to look for. */
+  const reaches = (h: (typeof heads)[number], g: MapGoal): boolean => {
+    const code = codeOf(h.step.text);
+    // What Lean lists at the end of a line inside of a `by` is that `by`'s own, but for the rest of a `⟨by …,`.
+    if (!(code.endsWith(",") && byInBracket(code)) && h.step.after.some((a) => a.id === g.id) && !h.step.before.some((b) => b.id === g.id)) return false;
+    const step = BRINGS.exec(code.slice(startOf(code)));
+    if (!step) return true;
+    const [, word, pattern, type] = step;
+    const names = pattern ? [...namesInLine(pattern)] : ["this"];
+    // `_` and `rfl` give no name, and an object (`n : ℕ`) is no fact.
+    if (names.some((n) => n === "_" || n === "rfl") || isObject({ names, type })) return true;
+    const had = new Set(h.acted.facts.map(factKey));
+    const brought = g.facts.some((f) => names.includes(f.name) && (!had.has(factKey(f)) || g.facts.length > h.acted.facts.length));
+    return word === "suffices" ? !brought : brought;
+  };
+  /** Draw goals under head `h`, wherever Lean first shows them: a part to prove in its block, or
+   *  (`goes`) what its own goal goes on as. */
+  const goOn = (h: (typeof heads)[number], goals: MapGoal[], goes: boolean): void => {
+    h.move ??= putMove(h.step, [h.from], h.acted, false);
+    // It finished its own part, not the goal it worked on: that goes on below.
+    if (h.inline) delete h.move.state;
+    // A fact that lost its name to a new one is not one more.
+    putMade(h.move, [h.from], goals, h.step.line, (f) => !(f.name.includes("✝") && h.acted.facts.some((k) => sameButNames(factKey(k), factKey(f)))));
+    // (Of a line run for several goals, this is one of them only.)
+    if (goes && goals.some((g) => reaches(h, g)) && !enclosing(REPEATS, h.step).length) goingOn.delete(h.from);
+  };
+
   /** A move node for a line, on the goals it works on, with arrows from the facts it names. */
   const putMove = (step: StepGoals, from: MapNode[], acted: MapGoal, closes: boolean): MapNode => {
     const move = add({ id: `move:${step.line}`, kind: "move", label: step.text.trim().replace(/^[·•]\s*/, ""), line: step.line, ...(closes ? { state: "closes" as const } : {}), col: from[0].col, row: row++ });
@@ -268,7 +321,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
   /** Whether the step last begun, no further in than `indent`, has a bracket still open. */
   const unclosed = (indent: number) => {
     const text = lines.slice(Math.max(0, lines.findLastIndex((l) => l.goal && l.indent <= indent))).map((l) => codeOf(l.text)).join("\n");
-    return (text.match(/[([{⟨]/g)?.length ?? 0) > (text.match(/[)\]}⟩]/g)?.length ?? 0);
+    return openIn(text) > 0;
   };
   /** Whether a line goes on with the step before it, though no further in. It is
    *  known by Lean having no goal there, or only the goal that comes after the
@@ -305,6 +358,8 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
     }
     return found;
   };
+  /** Cases refused on their own line, whose goal is not drawn, each with the goal that was split. */
+  const inSplit = new Map<StepGoals, MapNode>();
   /** Goals a `case … =>` or `next … =>` has already taken up. */
   const focused = new Set<MapNode>();
   /** What a goal said before a `case` line gave its facts names, which is how Lean lists it when it is left over. */
@@ -425,15 +480,53 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
       const like = (list: MapGoal[]) => list.filter((o) => sameGoal(o, g)).length;
       return g.id && goalNode.has(g.id) && !step.after.some((a) => a.id === g.id) && !again(g, i) && like(left) <= like(step.after);
     });
-  /** Whether line `i` comes after the `by` that line `h` ends inside of, or with: further left than
-   *  the first tactic in it, with no bracket of the lines between still open. */
+  /** Whether line `i` comes after the step that line `h` starts and leaves inside of a `by`: every bracket is
+   *  closed, and the block `h` is in goes on, which Lean wants where `h` starts (its `have`, after a `=>` or a
+   *  bullet) or further out, and not with the rest of a term or a tactic. */
   const past = (h: StepGoals, i: number): boolean => {
     const from = steps.indexOf(h);
-    const text = steps.slice(from, i).map((s) => codeOf(s.text)).join("\n");
-    if ((text.match(/[([{⟨]/g)?.length ?? 0) > (text.match(/[)\]}⟩]/g)?.length ?? 0)) return false;
-    const by = /^.*\bby\b\s*/.exec(codeOf(h.text))?.[0].length ?? 0;
-    const body = by < codeOf(h.text).trimEnd().length ? by : from + 1 < i ? steps[from + 1].text.search(/\S/) : 0;
-    return steps[i].text.search(/\S/) < body;
+    if (i <= from) return false;
+    const code = codeOf(h.text);
+    const line = codeOf(steps[i].text);
+    const open = openIn(steps.slice(from, i).map((s) => codeOf(s.text)).join("\n"));
+    // (A line that only closes the bracket: Lean shows there the goal after it.)
+    if (byInBracket(code) && /^\s*[)\]}⟩]+$/.test(line) && open + openIn(line) <= 0) return true;
+    if (open > 0 || RESTS.test(line) || UNENDED.test(codeOf(steps[i - 1].text))) return false;
+    const at = line.search(/\S/);
+    // The `by` may have its block on the lines below it, as far left as `h`.
+    if (/\bby$/.test(code) && (from + 1 >= i || at >= steps[from + 1].text.search(/\S/))) return false;
+    return at === startOf(code) || at <= indentOf(h.text);
+  };
+  /** The line whose `by`, inside a bracket (`have k : Q := g (by`), line `i` ends by closing the
+   *  bracket: the outermost, with its goal still to go on. Lean shows that goal again at the end of line `i`. */
+  const closedBy = (i: number): (typeof heads)[number] | undefined => {
+    // The step goes on after the bracket (`exact hP) <| by`).
+    if (UNENDED.test(codeOf(steps[i].text)) || openBy(codeOf(steps[i].text)) >= 0) return undefined;
+    const open = (h: StepGoals, to: number) => openIn(steps.slice(steps.indexOf(h), to).map((s) => codeOf(s.text)).join("\n")) > 0;
+    // Open at the end of every line from the `by` to here: not a bracket a line after it opened.
+    return heads.find((h) => goingOn.get(h.from) === h.step && byInBracket(codeOf(h.step.text)) && !open(h.step, i + 1) && steps.slice(steps.indexOf(h.step), i).every((_, k) => open(h.step, steps.indexOf(h.step) + k + 1)));
+  };
+  /** Of some heads, those whose goal is still to go on when line `i` starts. Several may be, each
+   *  with its own (`have … := by …`, then `case' right => have … := by …`). */
+  const waitingAt = (some: typeof heads, i: number) => some.filter((h) => goingOn.get(h.from) === h.step && past(h.step, i));
+  /** The head a goal comes from: `last`, unless it is of another's case (`left`, not `right`), or
+   *  reads as what another's goal goes on as, and not `last`'s. */
+  const ownerOf = <H extends (typeof heads)[number] | undefined>(g: MapGoal, last: H, waiting: typeof heads): H | (typeof heads)[number] => {
+    if (!last) return last;
+    const ofCase = (h: (typeof heads)[number]) => !!g.caseName && !!h.acted.caseName && within(g.caseName, h.acted.caseName);
+    const others = waiting.filter((h) => h !== last && !listedAt(h, g));
+    const named = last.acted.caseName && g.caseName && !ofCase(last) ? others.filter(ofCase) : [];
+    return named.findLast((h) => goesOnAs(h, g)) ?? named.at(-1) ?? (goesOnAs(last, g) && !listedAt(last, g) ? last : others.findLast((h) => goesOnAs(h, g))) ?? last;
+  };
+  /** Whether Lean listed a goal before a head's line, which then did not make it. */
+  const listedAt = (h: (typeof heads)[number], g: MapGoal): boolean => h.step.before.some((b) => b.id === g.id);
+  /** Draw new goals each under the head it comes from, `last` where nothing says otherwise; `acted`, if given, under `last`. */
+  const share = (goals: MapGoal[], last: (typeof heads)[number], waiting: typeof heads, acted?: MapGoal): void => {
+    const owners = goals.map((g) => (g === acted ? last : ownerOf(g, last, waiting)));
+    for (const h of new Set(owners)) {
+      const own = goals.filter((g, i) => owners[i] === h && (g === acted || !listedAt(h, g)));
+      if (own.length) goOn(h, own, true);
+    }
   };
   /** The `calc`s a line is written inside of, innermost last. On the lines of its
    *  steps Lean shows no goal of the `calc`'s own, only those that wait beside it
@@ -463,6 +556,12 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
     }
     // An attempt that failed was taken back: Lean shows its goals again, or lists them as left over.
     for (const a of [...attempts]) if (attempts.includes(a) && a.on.every((n) => (step.refused && !step.text ? leftOver(n) : step.before.some((g) => g.id && goalNode.get(g.id) === n)))) undo(a);
+    // A goal drawn under the line with the `by` that Lean lists again after the `by` is no part proved in it:
+    // it is what the goal before it goes on as (`⟨by exact h,` lists it already, with the rest of the bracket below).
+    for (const h of waitingAt(heads, at)) {
+      const made = new Set(edges.filter((e) => e.from === h.move?.id && e.kind === "makes").map((e) => e.to));
+      if (step.before.some((g) => g.id && made.has(goalNode.get(g.id)?.id ?? "") && h.step.after.some((a) => a.id === g.id) && reaches(h, g)) && !enclosing(REPEATS, h.step).length) goingOn.delete(h.from);
+    }
     const goesOnAt = goesOn(step);
     const line: (typeof lines)[number] = { step, indent: indentOf(step.text), text: step.text, goal: step.before.length > 0, drawn: null };
     lines.push(line);
@@ -475,7 +574,10 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
       const indent = step.text.search(/\S/);
       const above = lines.slice(0, -1).findLast((l) => l.text.search(/\S/) <= indent && (!CASE.test(l.text) || /\bwith$/.test(codeOf(l.text))));
       const split = heads.findLast((h) => h.step === above?.step);
-      if (split && /\bwith$/.test(codeOf(split.step.text))) blocked.add(split.from.id);
+      if (split && /\bwith$/.test(codeOf(split.step.text))) {
+        blocked.add(split.from.id);
+        if (step.before.length) inSplit.set(step, split.from);
+      }
       continue;
     }
     if (!acted?.id) continue;
@@ -497,20 +599,16 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
       const indent = step.text.search(/\S/);
       // A case is never made by the case before it, but by the line that split the goal.
       const isCase = CASE.test(step.text);
-      const above = heads.filter((h) => h.step.line > (calc?.line.step.line ?? -1) && h.step.line < step.line && h.step.text.search(/\S/) <= indent && continues(h, acted) && !(isCase && CASE.test(h.step.text) && !SPLITS.test(codeOf(h.step.text))));
-      const head = (isCase ? above.findLast((h) => SPLITS.test(codeOf(h.step.text))) : undefined) ?? above.at(-1);
+      const over = heads.filter((h) => h.step.line > (calc?.line.step.line ?? -1) && h.step.line < step.line && h.step.text.search(/\S/) <= indent);
+      const above = over.filter((h) => continues(h, acted) && !(isCase && CASE.test(h.step.text) && !SPLITS.test(codeOf(h.step.text))));
+      const last = (isCase ? above.findLast((h) => SPLITS.test(codeOf(h.step.text))) : undefined) ?? above.at(-1);
+      const waiting = waitingAt(over, at);
+      const head = isCase ? last : ownerOf(acted, last, waiting);
       if (head) {
-        head.move ??= putMove(head.step, [head.from], head.acted, false);
-        // It finished its own part, not the goal it worked on: that goes on below.
-        if (head.inline) delete head.move.state;
-        // A fact that lost its name to a new one is not one more.
-        // The goal itself again, not the part proved in the `by`: all it goes on as (`obtain a | b := by …`).
-        const goes = goingOn.get(head.from) === head.step && past(head.step, at);
-        const before = new Set(head.step.before.map((g) => g.id));
-        const all = goes ? [acted, ...step.before.slice(1).filter((g) => g.id && !goalNode.has(g.id) && !before.has(g.id))] : [acted];
-        putMade(head.move, [head.from], all, head.step.line, (f) => !(f.name.includes("✝") && head.acted.facts.some((k) => sameButNames(factKey(k), factKey(f)))));
-        // (Of a line run for several goals, this is one of them only.)
-        if (goes && !enclosing(REPEATS, head.step).length) goingOn.delete(head.from);
+        // The goal itself again, not the part proved in the `by`: all it goes on as (`obtain a | b := by …`),
+        // and what the others that wait go on as.
+        if (waiting.includes(head)) share([acted, ...step.before.slice(1).filter((g) => g.id && !goalNode.has(g.id))], head, waiting, acted);
+        else goOn(head, [acted], false);
       } else if (calc?.line.drawn && draws) {
         // Or by the `calc` it is written inside of.
         delete calc.line.drawn.move.state;
@@ -541,6 +639,9 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
     const there = rerun ? new Set(rerun.step.before.map((g) => g.id)) : old;
     const made = step.after.filter((g, i) => g.id && !there.has(g.id) && !goalNode.has(g.id) && step.after.findIndex((a) => a.id === g.id) === i);
     const kept = step.after.some((g) => g.id === acted.id);
+    // Where it closes the bracket a `by` is in, what it leaves is not its own, but what the goal before the `by` goes on as.
+    const closed = made.length && !kept ? closedBy(at) : undefined;
+    const goneOn = closed ? made.splice(0) : [];
     const on = every ? finished(near, step, at).map((g) => goalNode.get(g.id!)!) : turned.length ? turned : [from];
     // A line that opens a block, or (\`have h : P := by linarith\`) proves a
     // part on the spot: the rest of the proof comes back under a new goal.
@@ -548,7 +649,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
     const ends = OPENS.test(code);
     const inline = !ends && /:=\s*by\b/.test(code);
     // Or it ends inside the `by` of a `have`: its goal goes on, which Lean does not list yet.
-    const later = GOES_ON.test(code.trim()) && endsInBy(code);
+    const later = GOES_ON.test(code.trim()) && openBy(code) >= 0;
     const opens = ends || inline || later;
     if (CALC.test(code) && !step.refused) {
       // Its steps end at a line no further in, or at the next `|` of the `first` or the
@@ -581,6 +682,8 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
     // does not mark: one no goal before the line had.
     const had = new Set(step.before.flatMap((g) => g.facts.map(factKey)));
     putMade(move, on.length ? on : [from], made, step.line, (f) => !!f.inserted || !had.has(factKey(f)));
+    // (Those that waited when the step with the bracket began.)
+    if (closed) share(goneOn, closed, waitingAt(heads, steps.indexOf(closed.step)));
   }
 
   // Done: worked on, and everything it led to done (a move that made nothing closed it).
@@ -594,11 +697,20 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
   };
   // What Lean lists as still to prove is drawn open somewhere. Where it is not, the map
   // missed how a goal went on, and no goal that reads like it is called done.
-  // (`left` may go on as `left.inr`.)
-  const within = (a: string, b: string) => a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`);
   const reads = (a: MapGoal, b: MapGoal) => sameButNames(a.target, b.target) && (!a.caseName || !b.caseName || within(a.caseName, b.caseName));
-  const toProve = [...left, ...steps.filter((s) => s.refused && s.text).flatMap((s) => s.before.slice(0, 1).filter((g) => !g.id || !goalNode.has(g.id)))];
-  const missed = toProve.filter((g) => toProve.filter((o) => reads(o, g)).length > [...goalAt].filter(([n, o]) => !done(n.id) && !(children.get(n.id) ?? []).some((c) => !done(c)) && reads(o, g)).length);
+  // The goal of a case refused on its own line is not drawn: the goal that was split stands for it, and for no other.
+  // Of what such a case leaves, that is the one goal which is its own, perhaps with more facts.
+  const over = [...left];
+  const facts = (g: MapGoal) => g.facts.map(factKey);
+  for (const [s] of inSplit) {
+    const own = s.leaves?.find((l) => reads(l, s.before[0]) && facts(s.before[0]).every((f) => facts(l).includes(f)));
+    const at = own ? over.findIndex((l) => sameGoal(l, own) && facts(l).join("\n") === facts(own).join("\n")) : -1;
+    if (at >= 0) over.splice(at, 1);
+  }
+  const split = new Set(inSplit.values());
+  // (A refused line that leaves its own goal has it in `left` already.)
+  const toProve = [...over, ...steps.filter((s) => s.refused && s.text && !inSplit.has(s)).flatMap((s) => s.before.slice(0, 1).filter((g) => (!g.id || !goalNode.has(g.id)) && !s.leaves?.some((l) => reads(l, g))))];
+  const missed = toProve.filter((g) => toProve.filter((o) => reads(o, g)).length > [...goalAt].filter(([n, o]) => !done(n.id) && !split.has(n) && !(children.get(n.id) ?? []).some((c) => !done(c)) && reads(o, g)).length);
   for (const [n, g] of goalAt) if (missed.some((o) => reads(o, g))) blocked.add(n.id);
   memo.clear();
   for (const n of nodes) if (n.kind === "goal") n.state = accepted || done(n.id) ? "done" : worked.has(n.id) ? "worked" : "open";

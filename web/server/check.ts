@@ -449,6 +449,10 @@ async function checkBody(lean: LeanServer, exercise: Exercise, body: string, wri
   const verdict = judge(diagnostics, body, exercise.forbid, axiomsOf(result.diagnostics, body, given), replayOf(result.diagnostics, body, given), written, usesOf(result.diagnostics, body, given), exercise.theorems, ranOf(result.diagnostics, given));
   // The last step got nowhere: Lean took it, and the goals are as they were before it.
   const unchanged = !verdict.solved && !verdict.error && !verdict.refusal && last !== null && sameGoals(goalsAt(result, 0), goalsAt(result, mapFrom - 1));
+  // For the proof map: the lines with an error, and what those leave that have no other than goals left over.
+  const errors = diagnostics.flatMap((d) => (d.severity === "error" && d.line !== null ? [{ line: d.line, leaves: unsolvedGoals([d]) }] : []));
+  const errorLines = new Set(errors.map((e) => e.line));
+  const leaving = new Map([...errorLines].map((line) => [line, errors.filter((e) => e.line === line).map((e) => e.leaves)] as const).filter(([, l]) => l.every((g) => g.length)).map(([line, l]) => [line, l.flat()]));
   return {
     solved: verdict.solved,
     goals: result.structured[0] ? withRemoved(result.structured[0], last ? result.structured[mapFrom - 1] : null) : parseGoals(result.goals[0] ?? []),
@@ -457,7 +461,7 @@ async function checkBody(lean: LeanServer, exercise: Exercise, body: string, wri
     diagnostics,
     forbidden: verdict.forbidden,
     refusal: verdict.refusal,
-    ...(map ? { map: { ...(verdict.solved ? { accepted: true as const } : {}), ...proofMapOf(result, lines, mapFrom, new Set(diagnostics.flatMap((d) => (d.severity === "error" && d.line !== null ? [d.line] : []))), verdict.solved ? NOTHING_ASSUMED : assumedLines(body, diagnostics), unsolvedGoals(diagnostics), diagnostics.some((d) => d.severity === "error" && d.line === null)) } } : {}),
+    ...(map ? { map: { ...(verdict.solved ? { accepted: true as const } : {}), ...proofMapOf(result, lines, mapFrom, errorLines, leaving, verdict.solved ? NOTHING_ASSUMED : assumedLines(body, diagnostics), unsolvedGoals(diagnostics), diagnostics.some((d) => d.severity === "error" && d.line === null)) } } : {}),
     ...(unchanged ? { unchanged: true as const } : {}),
   };
 }
@@ -494,16 +498,16 @@ const NOTHING_ASSUMED: ReturnType<typeof assumedLines> = { written: new Set(), s
  *  goals around each line. A line with an error is sent as refused, with the
  *  goals it started from on both sides (what Lean reports after it is its
  *  recovery, not the line's work): the step it is written inside of is not
- *  done either. A line Lean gave no goals for (after an error, the rest of
- *  its block) is left out. */
-function proofMapOf(result: LeanCheck, lines: ReturnType<typeof mapLines>, from: number, errorLines: Set<number>, assumed: ReturnType<typeof assumedLines>, left: Goal[], onStatement: boolean): NonNullable<CheckReply["map"]> {
+ *  done either. One in `leaving` is refused only for the goals it leaves. A line
+ *  Lean gave no goals for (after an error, the rest of its block) is left out. */
+function proofMapOf(result: LeanCheck, lines: ReturnType<typeof mapLines>, from: number, errorLines: Set<number>, leaving: Map<number, Goal[]>, assumed: ReturnType<typeof assumedLines>, left: Goal[], onStatement: boolean): NonNullable<CheckReply["map"]> {
   const steps: StepGoals[] = [];
   lines.forEach((l, i) => {
     const before = result.structured[from + 2 * i];
     const after = result.structured[from + 2 * i + 1];
     if (errorLines.has(l.line)) {
       const goals = (before ?? []).map(mapGoal);
-      steps.push({ line: l.line, text: l.text, before: goals, after: goals, refused: true });
+      steps.push({ line: l.line, text: l.text, before: goals, after: goals, refused: true, ...(leaving.has(l.line) ? { leaves: leaving.get(l.line)!.map((goal) => mapGoal({ id: null, goal })) } : {}) });
       return;
     }
     if (!before || !after) return;
