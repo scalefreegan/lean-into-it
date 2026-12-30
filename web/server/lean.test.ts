@@ -639,6 +639,16 @@ test("the proof map: each goal goes on under its own line, and a case left unfin
   for (const rest of ["exact id\n∘ g <| hP", "exact g\n∘ id <| hP", "simp only [g hP]\nat *", "convert g hP\nusing 1", "cases h\nwith | inl x => exact g x | inr x => exact g x", "exact let q := g hP\nq", "exact have q := g hP\nq"]) {
     assert.doesNotMatch((await drawn(alike, `apply f\nswap\n· sorry\nhave k : R := by apply f; ${rest}${align}`))[0], / done /, rest);
   }
+  // Nor where the step brings in nothing with a name, or a fact in its `by` has the same name.
+  for (const have of [
+    "have _ : R := by apply f; exact let q := g hP\nq\n                 exact g hP",
+    "have _ : R := by apply f; classical\nexact g hP\n                 exact g hP",
+    "obtain _ : R := by apply f; exact let q := g hP\nq\n                   exact g hP",
+    "have k : P → R := by intro k; apply f; exact let q := g k\nq\n                     exact g k",
+    "have k : R := by have k := g hP; apply f; exact let q := k\nq\n                 exact k",
+    "suffices j : P ∨ P by cases j; exact let q := g hP\nq\n                      exact g hP",
+    "refine (fun _ : R => ?_) <| by apply f; exact let q := g hP\nq\n                               exact g hP",
+  ]) assert.doesNotMatch((await drawn(alike, `apply f\nswap\n· sorry\n${have}`))[0], / done /, have);
   // But what each step brings in does show that its goal has gone on.
   for (const step of [
     "have k : Q := by exact g hP\nexact k",

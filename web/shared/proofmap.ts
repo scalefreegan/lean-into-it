@@ -243,6 +243,8 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
    *  the `have`). True where the line does not say what fact to look for. */
   const reaches = (h: (typeof heads)[number], g: MapGoal): boolean => {
     const code = codeOf(h.step.text);
+    // What Lean lists at the end of a line inside of a `by` is that `by`'s own, but for the rest of a `⟨by …,`.
+    if (!(code.endsWith(",") && byInBracket(code)) && h.step.after.some((a) => a.id === g.id) && !h.step.before.some((b) => b.id === g.id)) return false;
     const step = BRINGS.exec(code.slice(startOf(code)));
     if (!step) return true;
     const [, word, pattern, type] = step;
