@@ -635,6 +635,21 @@ test("the proof map: each goal goes on under its own line, and a case left unfin
     "have k : R := f (by\n    exact g hP) <| by\n  skip\n  exact g hP",
     "case' _ => have k : R := by apply f; focus\n    exact g hP",
   ]) assert.doesNotMatch((await drawn(alike, `apply f\nswap\n· sorry\n${have}`))[0], / done /, have);
+  // Nor where the rest of a term or a tactic is as far left as the `have`, whatever it starts with.
+  for (const rest of ["exact id\n∘ g <| hP", "exact g\n∘ id <| hP", "simp only [g hP]\nat *", "convert g hP\nusing 1", "cases h\nwith | inl x => exact g x | inr x => exact g x", "exact let q := g hP\nq", "exact have q := g hP\nq"]) {
+    assert.doesNotMatch((await drawn(alike, `apply f\nswap\n· sorry\nhave k : R := by apply f; ${rest}${align}`))[0], / done /, rest);
+  }
+  // But what each step brings in does show that its goal has gone on.
+  for (const step of [
+    "have k : Q := by exact g hP\nexact k",
+    "have : Q := by exact g hP\nexact this",
+    "have k (x : P) : Q := by exact g x\nexact k hP",
+    "have n : ℕ := by exact 3\nexact g hP",
+    "obtain ⟨a, _⟩ : P ∧ P := by exact ⟨hP, hP⟩\nexact g a",
+    "obtain ⟨n, hn⟩ : ∃ n : ℕ, n = 3 := by exact ⟨3, rfl⟩\nexact g hP",
+    "replace hP : Q := by\n  exact g hP\nexact hP",
+    "suffices j : P by exact g j\nexact hP",
+  ]) assert.match((await drawn(alike, `apply f\nswap\n· sorry\n${step}`))[0], / done /, step);
   // A bracket on the first line, closed by a step inside it that has a `by` too.
   const first = await drawn("(P Q : Prop) (g : P → Q) (hP : P) : Q", "have k : Q := g (by\n    have z : P := by\n      exact hP)\nexact k");
   assert.ok(first.some((g) => g.startsWith("⊢ P ") && !g.includes(" done ")), first.join("; "));

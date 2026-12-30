@@ -119,10 +119,15 @@ const openBy = (code: string): number => {
   };
   return [...code.matchAll(/\bby\b/g)].find((m) => open(m.index))?.index ?? -1;
 };
+/** Where on its line the step starts whose `by` that is: after a `=>` or a bullet, if there is one. */
+const startOf = (code: string): number =>
+  (/^.*?(?:=>|[·•.{(])\s*(?=(?:have|haveI|let|letI|obtain|rcases|replace|suffices|refine|apply)\b)/.exec(code.slice(0, Math.max(0, openBy(code)))) ?? /^\s*/.exec(code)!)[0].length;
 /** Whether that `by` is in a bracket of its line: where the bracket closes, the `by` has ended. */
 const byInBracket = (code: string): boolean => openIn(code.slice(0, Math.max(0, openBy(code)))) > 0;
-/** A line that is the rest of the one before it, or the case of a split. */
-const RESTS = /^\s*(?:<;>|\||,|<\||\$)/;
+/** A line that is the rest of the one before it, or the case of a split: it starts as no tactic does. */
+const RESTS = /^\s*(?:[^\s\p{L}_·•.({⟨)\]}⟩]|\.(?!\s)|(?:at|with|using|from|then|else|in|generalizing)(?![\p{L}\p{N}_.'!?]))/u;
+/** What a step brings in, before the `:` of its type: a name, a pattern, or nothing (`this`). */
+const BRINGS = /^(have|haveI|let|letI|obtain|replace|suffices)(?![\p{L}\p{N}_.])\s*([^:]*?)\s*:(?!=)\s*(.*?)\s*(?::=|\bfrom\b|\bby\b|$)/u;
 /** A line that leaves its term or tactic to be finished on the next. */
 const UNENDED = /(?:<;>|<\||\|>|[$;,=+*/<>≤≥∧∨→↔↦∘▸({[⟨|-]|\b(?:by|exact|refine|apply|from|fun|at|with|using|show|rw|simp only|if|then|else|do|try|first|repeat|focus|all_goals|any_goals))$/;
 /** What may fail without an error: Lean takes back what was done in it. */
@@ -233,6 +238,21 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
   /** Whether `g` is the goal head `h` worked on, gone on: its case (`left` may go on as `left.inr`), its target and its facts. */
   const goesOnAs = (h: (typeof heads)[number], g: MapGoal): boolean =>
     (!h.acted.caseName || within(g.caseName ?? "", h.acted.caseName)) && g.target === h.acted.target && h.acted.facts.every((f) => g.facts.some((k) => sameButNames(factKey(k), factKey(f))));
+  /** Whether goal `g` can be what head `h`'s goal goes on as: with the fact the step brings in (`have k`), or for
+   *  `suffices` without it. How the lines are set does not always tell (`by …; exact let q := …`, then `q` under
+   *  the `have`). True where the line does not say what fact to look for. */
+  const reaches = (h: (typeof heads)[number], g: MapGoal): boolean => {
+    const code = codeOf(h.step.text);
+    const step = BRINGS.exec(code.slice(startOf(code)));
+    if (!step) return true;
+    const [, word, pattern, type] = step;
+    const names = pattern ? [...namesInLine(pattern)] : ["this"];
+    // `_` and `rfl` give no name, and an object (`n : ℕ`) is no fact.
+    if (names.some((n) => n === "_" || n === "rfl") || isObject({ names, type })) return true;
+    const had = new Set(h.acted.facts.map(factKey));
+    const brought = g.facts.some((f) => names.includes(f.name) && (!had.has(factKey(f)) || g.facts.length > h.acted.facts.length));
+    return word === "suffices" ? !brought : brought;
+  };
   /** Draw goals under head `h`, wherever Lean first shows them: a part to prove in its block, or
    *  (`goes`) what its own goal goes on as. */
   const goOn = (h: (typeof heads)[number], goals: MapGoal[], goes: boolean): void => {
@@ -242,7 +262,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
     // A fact that lost its name to a new one is not one more.
     putMade(h.move, [h.from], goals, h.step.line, (f) => !(f.name.includes("✝") && h.acted.facts.some((k) => sameButNames(factKey(k), factKey(f)))));
     // (Of a line run for several goals, this is one of them only.)
-    if (goes && !enclosing(REPEATS, h.step).length) goingOn.delete(h.from);
+    if (goes && goals.some((g) => reaches(h, g)) && !enclosing(REPEATS, h.step).length) goingOn.delete(h.from);
   };
 
   /** A move node for a line, on the goals it works on, with arrows from the facts it names. */
@@ -473,8 +493,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
     const at = line.search(/\S/);
     // The `by` may have its block on the lines below it, as far left as `h`.
     if (/\bby$/.test(code) && (from + 1 >= i || at >= steps[from + 1].text.search(/\S/))) return false;
-    const starts = /^.*?(?:=>|[·•.{(])\s*(?=(?:have|haveI|let|letI|obtain|rcases|replace|suffices|refine|apply)\b)/.exec(code.slice(0, Math.max(0, openBy(code))))?.[0].length ?? 0;
-    return at === starts || at <= indentOf(h.text);
+    return at === startOf(code) || at <= indentOf(h.text);
   };
   /** The line whose `by`, inside a bracket (`have k : Q := g (by`), line `i` ends by closing the
    *  bracket: the outermost, with its goal still to go on. Lean shows that goal again at the end of line `i`. */
@@ -539,7 +558,7 @@ export function buildMap(start: MapGoal[], steps: StepGoals[], accepted = false)
     // it is what the goal before it goes on as (`⟨by exact h,` lists it already, with the rest of the bracket below).
     for (const h of waitingAt(heads, at)) {
       const made = new Set(edges.filter((e) => e.from === h.move?.id && e.kind === "makes").map((e) => e.to));
-      if (step.before.some((g) => g.id && made.has(goalNode.get(g.id)?.id ?? "")) && !enclosing(REPEATS, h.step).length) goingOn.delete(h.from);
+      if (step.before.some((g) => g.id && made.has(goalNode.get(g.id)?.id ?? "") && reaches(h, g)) && !enclosing(REPEATS, h.step).length) goingOn.delete(h.from);
     }
     const goesOnAt = goesOn(step);
     const line: (typeof lines)[number] = { step, indent: indentOf(step.text), text: step.text, goal: step.before.length > 0, drawn: null };
