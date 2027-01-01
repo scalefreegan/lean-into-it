@@ -42,7 +42,7 @@ export function ListenToggle() {
 
   if (!listen.ready) return null;
   return (
-    <div ref={box} className="relative ml-auto" data-listen={listen.on ? "on" : "off"}>
+    <div ref={box} className="relative" data-listen={listen.on ? "on" : "off"}>
       <button
         type="button"
         aria-expanded={open}

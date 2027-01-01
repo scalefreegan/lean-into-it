@@ -659,10 +659,15 @@ Landed in the first PR, the foundation slice:
   each entry's shape; `npm test` and `npm run check:content` check every
   proof against the real Lean, and `npm test` that its map reaches the last
   line with every goal done.
-- The header fits a phone (`lii-h1d`): below 768 px the sections (Path,
-  Review, Moves, Lab, Playground) take a row of their own under the name and
-  the Listen button, and scroll within it if they must, so no page scrolls
-  sideways from the header at 390 px. From 768 px up it is one row as before.
+- A light/dark switch in the header (`lii-f8d`): Light, Auto and Dark, all in
+  view, words beside the icons where there is room. Auto, the default, is as
+  the device is set, as before. The choice is kept in the browser
+  (`web/src/theme.ts`).
+- The header fits a phone (`lii-h1d`): below 1024 px (768 until the
+  light/dark switch came) the sections (Path, Review, Moves, Lab, Playground)
+  take a row of their own under the name, the switch and the Listen button,
+  and scroll within it if they must, so no page scrolls sideways from the
+  header at 390 px. From 1024 px up it is one row.
 - Time per attempt (`lii-zjf.7`): every attempt row keeps `elapsed_ms`,
   the working time on the exercise before that check: how long it had been
   on screen (some of it in the middle 80% of the window) with the tab
