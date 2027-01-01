@@ -1949,3 +1949,5 @@ Every level is written. Open:
 
 - `lii-19o`: in a key-idea box, Listen mode's word highlight is the colour of
   the box and cannot be seen.
+- `lii-ovh`: on a phone, the Ask the Tutor button covers Listen mode's Stop
+  and speed controls.
