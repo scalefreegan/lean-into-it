@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Gallery } from "./pages/Gallery.tsx";
 import { Home } from "./pages/Home.tsx";
@@ -14,6 +14,7 @@ import { AppProvider, useApp } from "./state.tsx";
 import { TutorDrawer } from "./tutor/Drawer.tsx";
 import { TutorProvider } from "./tutor/TutorProvider.tsx";
 import { useTutor } from "./tutor/store.ts";
+import { ThemeSwitch } from "./ThemeSwitch.tsx";
 import { Button, cx, Notice } from "./ui.tsx";
 import { ListenProvider } from "./listen/ListenProvider.tsx";
 import { ListenToggle } from "./listen/ListenToggle.tsx";
@@ -35,20 +36,26 @@ export function App() {
   );
 }
 
-/** Tailwind's md breakpoint (48rem): from here the header is one row. */
-const WIDE = "(min-width: 48rem)";
-const subscribeWide = (change: () => void) => {
-  const query = window.matchMedia(WIDE);
-  query.addEventListener("change", change);
-  return () => query.removeEventListener("change", change);
-};
-const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches);
+/** Whether the header has room for one row: from 64rem, or with the Tutor's
+ *  drawer open beside it (28rem, from Tailwind's lg) from 88rem. */
+function useWide(drawer: boolean): boolean {
+  const room = drawer ? "(min-width: 88rem)" : "(min-width: 64rem)";
+  const subscribe = useCallback(
+    (change: () => void) => {
+      const query = window.matchMedia(room);
+      query.addEventListener("change", change);
+      return () => query.removeEventListener("change", change);
+    },
+    [room],
+  );
+  return useSyncExternalStore(subscribe, () => window.matchMedia(room).matches);
+}
 
 function Shell() {
   const route = useRoute();
   const { review } = useApp();
   const { open } = useTutor();
-  const wide = useWide();
+  const wide = useWide(open);
   const tabs = [
     { name: "home", label: "Path", active: route.name === "home" || route.name === "lesson" || route.name === "level" },
     { name: "review", label: "Review", active: route.name === "review" },
@@ -57,23 +64,29 @@ function Shell() {
     { name: "playground", label: "Playground", active: route.name === "playground" },
     { name: "notes", label: "Field notes", active: route.name === "notes" },
   ];
+  const controls = (
+    <div key="controls" className="ml-auto flex items-stretch gap-1 sm:gap-2">
+      <ThemeSwitch />
+      <ListenToggle />
+    </div>
+  );
   return (
     <div className={cx("flex min-h-dvh flex-col", open && "lg:pr-[28rem]")}>
-      <header className="sticky top-0 z-10 border-b border-line bg-panel/95 px-4 backdrop-blur sm:px-6">
-        {/* Below md the sections take a row of their own under the name and
-            Listen, and scroll within it if they must: the page never does.
+      <header className="@container sticky top-0 z-10 border-b border-line bg-panel/95 px-4 backdrop-blur sm:px-6">
+        {/* Without room for one row the sections take a row of their own under the name,
+            the light/dark switch and Listen, and scroll within it if they must: the page never does.
             The nav's padding (taken back by its negative margin) is room for
             the 4 px focus ring, which the scrolling box would clip. The nav
-            and Listen swap places in the page itself, not only on screen, so
+            and these controls swap places in the page itself, not only on screen, so
             Tab goes in the order the eye reads at either width; being keyed,
-            Listen keeps its state when they swap. */}
-        <div className="mx-auto flex max-w-[2400px] flex-wrap items-center gap-x-6 gap-y-2 py-3">
+            they keep their state when they swap. */}
+        <div className="mx-auto flex max-w-[2400px] flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-6 py-3">
           <a href={href("home")} className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent font-mono text-lg font-bold text-accent-ink">⊢</span>
             <span className="font-display text-xl font-semibold text-fg">Lean Into It</span>
           </a>
-          {!wide && <ListenToggle key="listen" />}
-          <nav key="sections" className="-m-1 flex w-[calc(100%+0.5rem)] gap-1 overflow-x-auto p-1 md:m-0 md:w-auto md:overflow-visible md:p-0" aria-label="Sections">
+          {!wide && controls}
+          <nav key="sections" className={cx("flex gap-1", !wide && "-m-1 w-[calc(100%+0.5rem)] overflow-x-auto p-1")} aria-label="Sections">
             {tabs.map((t) => (
               <a
                 key={t.name}
@@ -91,7 +104,7 @@ function Shell() {
               </a>
             ))}
           </nav>
-          {wide && <ListenToggle key="listen" />}
+          {wide && controls}
         </div>
       </header>
       <main className="flex-1 px-4 py-8 sm:px-6">

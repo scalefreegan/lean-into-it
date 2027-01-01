@@ -11,13 +11,14 @@
    the proof map all use the same three, so the eye reads "known",
    "wanted", "done" before the mind reads the symbols.
 
-   Raw values live on :root and flip with the colour scheme; the
+   Raw values live on :root and flip with its data-theme (theme.ts: the
+   system's scheme, or the one chosen in the header); the
    @theme inline block maps them to Tailwind utilities (bg-panel,
    text-fg-2, border-line …) so components never write a raw hex or dark:.
    ============================================================ */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --ground: #f2f0e9;
   --panel: #fdfcf8;
   --raised: #e9e6dc;
@@ -47,35 +48,34 @@
   --grid: rgb(27 29 42 / 0.045);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ground: #111219;
-    --panel: #191b25;
-    --raised: #232634;
-    --line: #2e3243;
-    --line-strong: #4a4f66;
-    --fg: #ecebf5;
-    --fg-2: #c5c6d6;
-    --fg-3: #9698ad;
-    --accent: #9a9bfa;
-    --accent-hover: #b0b1fb;
-    --accent-ink: #12122b;
-    --accent-soft: #25264a;
-    --fact: #62dccb;
-    --fact-soft: #12302d;
-    --fact-line: #23615a;
-    --goal: #f5bb4f;
-    --goal-soft: #33270f;
-    --goal-line: #6e5318;
-    --good: #6fd696;
-    --good-soft: #17301f;
-    --good-line: #2c6a43;
-    --bad: #f28b82;
-    --bad-soft: #3b1e1b;
-    --warn: #f0c060;
-    --warn-soft: #3a2f18;
-    --grid: rgb(236 235 245 / 0.04);
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #111219;
+  --panel: #191b25;
+  --raised: #232634;
+  --line: #2e3243;
+  --line-strong: #4a4f66;
+  --fg: #ecebf5;
+  --fg-2: #c5c6d6;
+  --fg-3: #9698ad;
+  --accent: #9a9bfa;
+  --accent-hover: #b0b1fb;
+  --accent-ink: #12122b;
+  --accent-soft: #25264a;
+  --fact: #62dccb;
+  --fact-soft: #12302d;
+  --fact-line: #23615a;
+  --goal: #f5bb4f;
+  --goal-soft: #33270f;
+  --goal-line: #6e5318;
+  --good: #6fd696;
+  --good-soft: #17301f;
+  --good-line: #2c6a43;
+  --bad: #f28b82;
+  --bad-soft: #3b1e1b;
+  --warn: #f0c060;
+  --warn-soft: #3a2f18;
+  --grid: rgb(236 235 245 / 0.04);
 }
 
 @theme inline {

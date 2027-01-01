@@ -42,13 +42,13 @@ export function ListenToggle() {
 
   if (!listen.ready) return null;
   return (
-    <div ref={box} className="relative ml-auto" data-listen={listen.on ? "on" : "off"}>
+    <div ref={box} className="relative" data-listen={listen.on ? "on" : "off"}>
       <button
         type="button"
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((o) => !o)}
-        className={cx("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors", listen.on ? "bg-accent text-accent-ink hover:bg-accent-hover" : "border border-line-strong text-fg-2 hover:bg-raised")}
+        className={cx("flex h-full items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors", listen.on ? "bg-accent text-accent-ink hover:bg-accent-hover" : "border border-line-strong text-fg-2 hover:bg-raised")}
       >
         <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 8v4h3l4 3.5v-11L6 8H3z" fill="currentColor" />
