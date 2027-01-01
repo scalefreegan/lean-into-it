@@ -37,9 +37,9 @@ export function App() {
 }
 
 /** Whether the header has room for one row: from 64rem, or with the Tutor's
- *  drawer open beside it (28rem, from Tailwind's lg) from 85rem. */
+ *  drawer open beside it (28rem, from Tailwind's lg) from 88rem. */
 function useWide(drawer: boolean): boolean {
-  const room = drawer ? "(min-width: 85rem)" : "(min-width: 64rem)";
+  const room = drawer ? "(min-width: 88rem)" : "(min-width: 64rem)";
   const subscribe = useCallback(
     (change: () => void) => {
       const query = window.matchMedia(room);
