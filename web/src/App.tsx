@@ -107,7 +107,8 @@ function Shell() {
           {wide && controls}
         </div>
       </header>
-      <main className="flex-1 px-4 py-8 sm:px-6">
+      {/* Room at the foot for the Ask the Tutor button, so a page's last link is not under it. */}
+      <main className="flex-1 px-4 pt-8 pb-20 sm:px-6">
         <LeanBanner />
         <ErrorBoundary label={route.name} key={`${route.name}/${route.arg ?? ""}/${route.sub ?? ""}`}>
           {route.name === "lesson" && route.arg ? (

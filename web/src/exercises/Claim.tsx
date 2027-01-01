@@ -1,6 +1,6 @@
 import type { Exercise } from "../../shared/content.ts";
 import { isSounding, spokenBlocks } from "../../shared/tts/speakable.ts";
-import { useReadingLine } from "../listen/data.ts";
+import { useReadingLine, WORD_ON } from "../listen/data.ts";
 import { cx } from "../ui.tsx";
 
 /** What every exercise opens with: the claim in words, and the definitions
@@ -20,7 +20,7 @@ export function Claim({ exercise }: { exercise: Exercise }) {
               return (
                 <span key={i}>
                   {i > 0 && " "}
-                  <span data-reading={on || undefined} className={cx(on && "rounded-sm bg-accent-soft text-fg")}>
+                  <span data-reading={on || undefined} className={cx(on && WORD_ON)}>
                     {w.text}
                   </span>
                 </span>

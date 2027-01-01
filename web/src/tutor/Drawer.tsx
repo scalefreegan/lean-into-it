@@ -147,7 +147,7 @@ export function TutorDrawer() {
         type="button"
         data-tutor-open
         onClick={() => setOpen(true)}
-        className="fixed bottom-5 right-5 z-20 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink shadow-lg hover:bg-accent-hover"
+        className="fixed bottom-[calc(1.25rem+var(--listen-transport-height,0px))] right-5 z-20 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink shadow-lg hover:bg-accent-hover"
       >
         Ask the Tutor
       </button>
