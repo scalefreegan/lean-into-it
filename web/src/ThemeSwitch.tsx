@@ -28,7 +28,7 @@ const SHOWN: Record<Theme, { label: string; title: string; icon: ReactNode }> = 
 
 /** The header's light/dark switch: all three choices in view, the one in use
  *  filled in. Radio buttons, so the arrow keys move between them. The words
- *  give way to the icons where the header is short of room. */
+ *  give way to the icons where the header is short of room. Larger under a finger. */
 export function ThemeSwitch() {
   const theme = useTheme();
   return (
@@ -39,7 +39,7 @@ export function ThemeSwitch() {
           key={t}
           title={SHOWN[t].title}
           className={cx(
-            "relative flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 sm:px-2 text-sm font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent",
+            "relative flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 sm:px-2 pointer-coarse:py-2 pointer-coarse:min-[22.5rem]:px-2.5 text-sm font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent",
             t === theme ? "bg-accent text-accent-ink" : "text-fg-2 hover:bg-raised",
           )}
         >

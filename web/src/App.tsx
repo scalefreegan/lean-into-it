@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Gallery } from "./pages/Gallery.tsx";
 import { Home } from "./pages/Home.tsx";
@@ -36,20 +36,26 @@ export function App() {
   );
 }
 
-/** Tailwind's lg breakpoint (64rem): from here the header is one row. */
-const WIDE = "(min-width: 64rem)";
-const subscribeWide = (change: () => void) => {
-  const query = window.matchMedia(WIDE);
-  query.addEventListener("change", change);
-  return () => query.removeEventListener("change", change);
-};
-const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches);
+/** Whether the header has room for one row: from 64rem, or with the Tutor's
+ *  drawer open beside it (28rem, from Tailwind's lg) from 85rem. */
+function useWide(drawer: boolean): boolean {
+  const room = drawer ? "(min-width: 85rem)" : "(min-width: 64rem)";
+  const subscribe = useCallback(
+    (change: () => void) => {
+      const query = window.matchMedia(room);
+      query.addEventListener("change", change);
+      return () => query.removeEventListener("change", change);
+    },
+    [room],
+  );
+  return useSyncExternalStore(subscribe, () => window.matchMedia(room).matches);
+}
 
 function Shell() {
   const route = useRoute();
   const { review } = useApp();
   const { open } = useTutor();
-  const wide = useWide();
+  const wide = useWide(open);
   const tabs = [
     { name: "home", label: "Path", active: route.name === "home" || route.name === "lesson" || route.name === "level" },
     { name: "review", label: "Review", active: route.name === "review" },
@@ -59,7 +65,7 @@ function Shell() {
     { name: "notes", label: "Field notes", active: route.name === "notes" },
   ];
   const controls = (
-    <div key="controls" className="ml-auto flex items-center gap-1 sm:gap-2">
+    <div key="controls" className="ml-auto flex items-stretch gap-1 sm:gap-2">
       <ThemeSwitch />
       <ListenToggle />
     </div>
@@ -67,7 +73,7 @@ function Shell() {
   return (
     <div className={cx("flex min-h-dvh flex-col", open && "lg:pr-[28rem]")}>
       <header className="@container sticky top-0 z-10 border-b border-line bg-panel/95 px-4 backdrop-blur sm:px-6">
-        {/* Below lg the sections take a row of their own under the name,
+        {/* Without room for one row the sections take a row of their own under the name,
             the light/dark switch and Listen, and scroll within it if they must: the page never does.
             The nav's padding (taken back by its negative margin) is room for
             the 4 px focus ring, which the scrolling box would clip. The nav
@@ -80,7 +86,7 @@ function Shell() {
             <span className="font-display text-xl font-semibold text-fg">Lean Into It</span>
           </a>
           {!wide && controls}
-          <nav key="sections" className="-m-1 flex w-[calc(100%+0.5rem)] gap-1 overflow-x-auto p-1 lg:m-0 lg:w-auto lg:overflow-visible lg:p-0" aria-label="Sections">
+          <nav key="sections" className={cx("flex gap-1", !wide && "-m-1 w-[calc(100%+0.5rem)] overflow-x-auto p-1")} aria-label="Sections">
             {tabs.map((t) => (
               <a
                 key={t.name}

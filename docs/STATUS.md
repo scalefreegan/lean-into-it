@@ -667,7 +667,8 @@ Landed in the first PR, the foundation slice:
   light/dark switch came) the sections (Path, Review, Moves, Lab, Playground)
   take a row of their own under the name, the switch and the Listen button,
   and scroll within it if they must, so no page scrolls sideways from the
-  header at 390 px. From 1024 px up it is one row.
+  header at 390 px. From 1024 px up it is one row, or 1360 px with the
+  Tutor open beside it.
 - Time per attempt (`lii-zjf.7`): every attempt row keeps `elapsed_ms`,
   the working time on the exercise before that check: how long it had been
   on screen (some of it in the middle 80% of the window) with the tab
