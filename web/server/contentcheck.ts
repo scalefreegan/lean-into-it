@@ -455,7 +455,7 @@ export function spokenCoverage(content: Content): { formulas: { lesson: string; 
   for (const lesson of content.lessons) {
     const prose = lesson.blocks.flatMap((b) => (b.type === "prose" ? [b.markdown] : []));
     // A title or a claim is shown as written, so a form there would be seen: `claim` says to reword it instead.
-    const claims = lesson.exercises.flatMap((e) => [e.title, e.says]);
+    const claims = [lesson.title, lesson.summary, ...lesson.exercises.flatMap((e) => [e.title, e.says])];
     const read = [...prose, ...claims];
     const seen = new Set<string>();
     read.forEach((text, n) => {
