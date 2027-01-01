@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lesson } from "../../shared/content.ts";
-import { speakableText } from "../../shared/tts/speakable.ts";
+import { introSource, speakableText } from "../../shared/tts/speakable.ts";
 import { backTarget, nextStop, skipTarget, type StopKind } from "../../shared/tts/transport.ts";
 import { useListen } from "./data.ts";
 import type { NarrationHandle } from "./speech.ts";
 
-// A lesson read aloud, block by block, in the order of the file. Prose is
-// read and the reading goes on; an exercise's title and claim are read and
-// then the reading waits, as it does at a widget, until Play or Skip: the
-// learner has something to do there. Nothing starts by itself: the
-// transport's Play does. Which block comes next is transport.ts's answer.
+// A lesson read aloud, starting from its title and summary (the page's
+// header, not a block of the file), then block by block in the order of
+// the file. Prose is read and the reading goes on; an exercise's title and
+// claim are read and then the reading waits, as it does at a widget, until
+// Play or Skip: the learner has something to do there. Nothing starts by
+// itself: the transport's Play does. Which block comes next is
+// transport.ts's answer.
+
+/** Where a block's number goes while the title and summary are read: they come before block 0. */
+export const INTRO = -1;
 
 export interface LessonReading {
   /** Whether this lesson can be read now (Listen mode on, a voice chosen). */
   enabled: boolean;
-  /** The block being read and the word sounding in it (an index into what is spoken of that block). */
+  /** The block being read (INTRO: the title and summary) and the word sounding in it (an index into what is spoken of that block). */
   active: { block: number; word: number | null } | null;
   /** The block the reading waits at. */
   waitingAt: number | null;
@@ -36,7 +41,7 @@ export function useLessonReading(lesson: Lesson | undefined, allowed: boolean): 
   const enabled = Boolean(lesson) && allowed && on && voiceId !== null;
   const [active, setActive] = useState<LessonReading["active"]>(null);
   const [waitingAt, setWaitingAt] = useState<number | null>(null);
-  /** The block last read or waited at, and whether the reading is waiting there. */
+  /** The stop last read or waited at, and whether the reading is waiting there. */
   const place = useRef<number | null>(null);
   const waiting = useRef(false);
   /** The passage of this lesson being read. Only it is ever stopped from here: a Tutor reply is not this page's to stop. */
@@ -46,17 +51,24 @@ export function useLessonReading(lesson: Lesson | undefined, allowed: boolean): 
     mine.current = null;
   }, []);
 
+  // The stops: the title and summary are stop 0, and block i is stop i + 1.
+  // `place`, `spoken` and `kinds` count stops; `active` and `waitingAt`, blocks.
   const spoken = useMemo(
-    () =>
-      (lesson?.blocks ?? []).map((b) => {
+    () => [
+      lesson ? speakableText(introSource(lesson.title, lesson.summary)).text : "",
+      ...(lesson?.blocks ?? []).map((b) => {
         if (b.type === "prose") return speakableText(b.markdown).text;
         if (b.type === "widget") return "";
         const exercise = lesson!.exercises.find((e) => e.id === b.id);
         return exercise ? exerciseSpeech(exercise.title, exercise.says).text : "";
       }),
+    ],
     [lesson],
   );
-  const kinds = useMemo<StopKind[]>(() => (lesson?.blocks ?? []).map((b, i) => (b.type === "widget" ? "widget" : spoken[i] ? "text" : "empty")), [lesson, spoken]);
+  const kinds = useMemo<StopKind[]>(
+    () => ["text", ...(lesson?.blocks ?? []).map((b, i) => (b.type === "widget" ? "widget" : spoken[i + 1] ? "text" : "empty"))],
+    [lesson, spoken],
+  );
 
   const clear = useCallback(() => {
     place.current = null;
@@ -76,13 +88,14 @@ export function useLessonReading(lesson: Lesson | undefined, allowed: boolean): 
         return;
       }
       place.current = idx;
-      const block = lesson.blocks[idx];
+      const at = idx - 1; // INTRO for the title and summary, else the block
+      const block = at === INTRO ? null : lesson.blocks[at];
       const wait = () => {
         waiting.current = true;
-        setWaitingAt(idx);
+        setWaitingAt(at);
         setActive(null);
       };
-      if (block.type === "widget") {
+      if (block?.type === "widget") {
         stopMine();
         wait();
         return;
@@ -91,15 +104,15 @@ export function useLessonReading(lesson: Lesson | undefined, allowed: boolean): 
       setWaitingAt(null);
       // No longer read (stopped for something else, or failed): unmark it. The
       // place is kept, so Play reads this block again.
-      const unmark = () => setActive((a) => (a?.block === idx ? null : a));
+      const unmark = () => setActive((a) => (a?.block === at ? null : a));
       const handle = speak(spoken[idx], {
-        onWord: (word) => setActive({ block: idx, word }),
-        onEnd: () => (block.type === "exercise" ? wait() : next.current(idx + 1)),
+        onWord: (word) => setActive({ block: at, word }),
+        onEnd: () => (block?.type === "exercise" ? wait() : next.current(idx + 1)),
         onError: unmark, // the transport says what went wrong
         onStop: unmark,
       });
       mine.current = handle;
-      if (handle) setActive({ block: idx, word: null });
+      if (handle) setActive({ block: at, word: null });
     },
     [lesson, kinds, spoken, speak, stopMine, clear],
   );

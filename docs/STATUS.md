@@ -686,8 +686,8 @@ Landed in the first PR, the foundation slice:
 - Listen mode (`lii-1gs.1`), ported from Fret Not: a Listen button in the
   header opens the switch, the voice and the quality; with it on and a
   voice chosen, play controls sit at the foot of the page (back, −5 s,
-  play/pause, +5 s, skip, stop, speed). Play reads the open lesson block by
-  block with the word sounding marked; it reads an exercise's title and
+  play/pause, +5 s, skip, stop, speed). Play reads the open lesson, its title
+  and summary first (`lii-v5n`) and then block by block, with the word sounding marked; it reads an exercise's title and
   claim and then waits there, as it does at a widget, until Play or Skip.
   Nothing starts by itself. A Tutor reply is read as it arrives (Back and
   Skip then act on the reply, and the lesson keeps its place). Fenced
@@ -1945,4 +1945,7 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-No open beads. Every level is written.
+Every level is written. Open:
+
+- `lii-19o`: in a key-idea box, Listen mode's word highlight is the colour of
+  the box and cannot be seen.

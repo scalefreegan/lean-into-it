@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import { ID_FIRST, ID_REST, LEAN_IDS_SOURCE, LEAN_TOKENS, LEAN_TOKENS_SOURCE } from "../shared/leanwords.ts";
 import type { CheckReply } from "../shared/wire.ts";
 import type { Content } from "../shared/content.ts";
-import { speakableText, spokenBlocks } from "../shared/tts/speakable.ts";
+import { introSource, speakableText, spokenBlocks } from "../shared/tts/speakable.ts";
 import { checkSnippets, checkStepper, checkWithLean, classify, coverage, spokenCoverage, declarations, lessonGiven, signatureName, snippetSource, snippetsOf, whyNot } from "./contentcheck.ts";
 import { LeanServer, leanProblem } from "./lean/lsp.ts";
 import { loadContent } from "./loader.ts";
@@ -544,11 +544,12 @@ test("the command fails on a broken reference solution, with Lean's error", { sk
 });
 
 test("what Listen mode cannot say well is listed per lesson: unsure formulas with no form, and symbols with no word", () => {
-  const lesson = (id: string, markdown: string, says: string) => ({ id, blocks: [{ type: "prose", markdown }], exercises: [{ title: "A title", says }] });
+  const lesson = (id: string, markdown: string, says: string, summary = "One sentence.") => ({ id, title: "A lesson", summary, blocks: [{ type: "prose", markdown }], exercises: [{ title: "A title", says }] });
   const content = {
     lessons: [
       lesson("one", "See `∀ m < n, P m` twice: `∀ m < n, P m`. But `rfl` and `∑ i ∈ s, f i`{say: the sum of f over s} are fine.", "Suppose a ≤ b. Then a ⊕ b."),
       lesson("two", "Nothing here but `A ∧ B`, |x| and a².", "For any a, a × 0 = 0, and `∀ m < n, Q m`."),
+      lesson("three", "Nothing.", "Nothing.", "The sets {n | n > 2} and a ∮ b."),
     ],
   } as unknown as Content;
   assert.deepEqual(spokenCoverage(content), {
@@ -557,14 +558,21 @@ test("what Listen mode cannot say well is listed per lesson: unsure formulas wit
       // In a claim a form would be shown, so it is marked for rewording.
       { lesson: "two", code: "∀ m < n, Q m", said: "for every m is less than n, Q m", claim: true },
     ],
-    symbols: [{ lesson: "one", symbols: ["⊕"] }],
+    symbols: [
+      { lesson: "one", symbols: ["⊕"] },
+      // The summary is read aloud too.
+      { lesson: "three", symbols: ["∮"] },
+    ],
   });
 });
 
 test("every lesson there is can be said: the spoken words line up, and nothing is left for --gaps", () => {
   const content = loadContent();
   for (const l of content.lessons) {
-    for (const text of [...l.blocks.flatMap((b) => (b.type === "prose" ? [b.markdown] : [])), ...l.exercises.flatMap((e) => [e.title, e.says])]) {
+    // The header draws the title from the first block and the summary from the second.
+    const intro = introSource(l.title, l.summary);
+    assert.deepEqual(spokenBlocks(intro).map((b) => b.words.map((w) => w.text).join(" ")), [l.title, l.summary], l.id);
+    for (const text of [intro, ...l.blocks.flatMap((b) => (b.type === "prose" ? [b.markdown] : [])), ...l.exercises.flatMap((e) => [e.title, e.says])]) {
       const said = speakableText(text).text;
       const words = spokenBlocks(text).flatMap((b) => b.words);
       // What is sent, split on spaces, is exactly the words the page numbers: the highlight cannot drift.

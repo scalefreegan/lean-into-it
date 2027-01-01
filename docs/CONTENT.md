@@ -580,7 +580,7 @@ moves: [apply, exact]
 
 ## Spoken forms
 
-Listen mode reads a lesson aloud. Running text is read as written, with
+Listen mode reads a lesson aloud, its title and `summary` first. Running text is read as written, with
 symbols said as words (a² is "a squared", ≤ is "is at most"). There, [0, 1],
 [0, 1) and (0, 1] are intervals ("the interval from 0 up to but not
 including 1"). So write a list as code: `` `[0, 1]` `` is "the list 0, 1",
@@ -608,8 +608,8 @@ natural number"). The tables say whether they are sure. A span they are not
 sure of is still said as well as they can, and `npm run check:content --
 --gaps` lists it with what is said now, so write a form for it. `{say:}`
 with nothing in it says nothing: the span is passed over. A form cannot
-contain `}`. Forms are for lesson text only: an exercise's `title` and
-`says` are shown as written, so reword those instead.
+contain `}`. Forms are for lesson text only: a lesson's `title` and
+`summary` and an exercise's `title` and `says` are shown as written, so reword those instead.
 
 What the tables do with brackets: round a single thing or a function's
 argument they are not said (`f (g x)` is "f g x"); round anything with an

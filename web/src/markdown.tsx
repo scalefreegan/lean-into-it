@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { linkAt } from "../shared/links.ts";
-import { INLINE, isSounding, spokenBlocks, type Link, type SpokenBlock } from "../shared/tts/speakable.ts";
+import { INLINE, introSource, isSounding, spokenBlocks, type Link, type SpokenBlock } from "../shared/tts/speakable.ts";
 import { cx } from "./ui.tsx";
 
 // The small markdown subset lessons are written in (docs/CONTENT.md):
@@ -198,4 +198,28 @@ export function SpokenMarkdown({ source, activeWord, codeAction }: { source: str
     i++;
   }
   return <div className="prose-lesson">{out}</div>;
+}
+
+/** A lesson's title and summary while they are read aloud: one passage
+ *  (introSource), its words marked as SpokenMarkdown marks them. */
+export function SpokenIntro({
+  title,
+  summary,
+  activeWord,
+  titleClassName,
+  summaryClassName,
+}: {
+  title: string;
+  summary: string;
+  activeWord: number | null | undefined;
+  titleClassName?: string;
+  summaryClassName?: string;
+}) {
+  const [titleBlock, summaryBlock] = spokenBlocks(introSource(title, summary));
+  return (
+    <>
+      <h1 className={titleClassName}>{titleBlock ? renderWords(titleBlock, activeWord, "intro-title") : title}</h1>
+      {summaryBlock && <p className={summaryClassName}>{renderWords(summaryBlock, activeWord, "intro-summary")}</p>}
+    </>
+  );
 }
