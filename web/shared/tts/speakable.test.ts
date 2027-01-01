@@ -57,6 +57,9 @@ test("the bar of a set written out in running text is said; one outside braces i
   assert.equal(speakableText(source).text, "Made from a property: x in the set containing n such that n is greater than 2 unfolds.");
   assert.deepEqual(unsaidSymbols(source), []);
   assert.deepEqual(unsaidSymbols("{1, 2} and a | b"), ["|"]);
+  // A brace quoted as code opens no set, and a set has one such bar.
+  assert.ok(!speakableText("| `{` | opens a set |\n| `⟨` | opens a pair |").text.includes("such that"));
+  assert.equal(speakableText("{x | | x | < 1}").text.split("such that").length, 2);
 });
 
 test("drops blank lines and empty blocks without leaving stray spaces", () => {

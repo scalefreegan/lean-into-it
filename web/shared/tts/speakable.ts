@@ -343,7 +343,7 @@ export function unsaidSymbols(source: string): string[] {
     for (const piece of pieces(raw)) {
       if (!piece.code) {
         for (const { 0: run, index } of piece.text.matchAll(/\S+/g)) {
-          if (isSuchThat(run, before + piece.text.slice(0, index))) continue;
+          if (isSuchThat(run, piece.text.slice(0, index))) continue;
           for (const ch of sayText(run).unknown) out.add(ch);
         }
         if (intervalsIn(piece.text, { line: unlinked(raw), before }).unread) out.add("[");
