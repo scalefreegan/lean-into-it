@@ -1,8 +1,8 @@
 import type { Exercise, Lesson as LessonType } from "../../shared/content.ts";
 import { ErrorBoundary } from "../ErrorBoundary.tsx";
-import { Markdown, SpokenMarkdown } from "../markdown.tsx";
+import { Markdown, SpokenIntro, SpokenMarkdown } from "../markdown.tsx";
 import { ReadingLineContext } from "../listen/data.ts";
-import { exerciseSpeech, useLessonReading } from "../listen/useLessonReading.ts";
+import { exerciseSpeech, INTRO, useLessonReading } from "../listen/useLessonReading.ts";
 import { EXERCISES } from "../../shared/registry.ts";
 import { EXERCISE_COMPONENTS } from "../exercises/registry.ts";
 import { href } from "../router.ts";
@@ -51,7 +51,7 @@ export function Lesson({ id }: { id: string }) {
 
   return (
     <article className="mx-auto flex max-w-[2400px] flex-col gap-6" data-lesson-page={lesson.id}>
-      <header>
+      <header className="scroll-my-24" data-reading-block={INTRO}>
         <p className="text-sm text-fg-3">
           <a className="text-accent underline-offset-2 hover:underline" href={href("home")}>
             The Path
@@ -60,8 +60,20 @@ export function Lesson({ id }: { id: string }) {
           {level ? `: ${level.title}` : ""} · {track?.title ?? lesson.track}
           {lesson.craft && <CraftBadge className="ml-2" />}
         </p>
-        <h1 className="mt-1 text-4xl font-semibold text-fg">{lesson.title}</h1>
-        <p className="mt-2 text-lg text-fg-2">{lesson.summary}</p>
+        {reading.active?.block === INTRO ? (
+          <SpokenIntro
+            title={lesson.title}
+            summary={lesson.summary}
+            activeWord={reading.active.word}
+            titleClassName="mt-1 text-4xl font-semibold text-fg"
+            summaryClassName="mt-2 text-lg text-fg-2"
+          />
+        ) : (
+          <>
+            <h1 className="mt-1 text-4xl font-semibold text-fg">{lesson.title}</h1>
+            <p className="mt-2 text-lg text-fg-2">{lesson.summary}</p>
+          </>
+        )}
       </header>
 
       {ahead ? (

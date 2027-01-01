@@ -18,7 +18,7 @@
 // Pure: no DOM, no network.
 
 import { LINK, linkAt } from "../links.ts";
-import { intervalsIn, isTactic, sayCode, sayName, sayRuns, sayText } from "./say.ts";
+import { intervalsIn, isSuchThat, isTactic, sayCode, sayName, sayRuns, sayText } from "./say.ts";
 
 type Range = [number, number];
 
@@ -306,6 +306,12 @@ export function speakableText(source: string): Speakable {
   return { text, boldRanges };
 }
 
+/** A lesson's title and summary as one passage of two paragraphs, so their
+ *  words are numbered through and the title gets a stop before the summary. */
+export function introSource(title: string, summary: string): string {
+  return [title, summary].map((s) => s.trim()).filter(Boolean).join("\n\n");
+}
+
 /** The word of the page that spoken word `spoken` belongs to, or null. */
 export function isSounding(word: SpeakableWord, spoken: number | null | undefined): boolean {
   return spoken !== null && spoken !== undefined && spoken >= word.index && spoken < word.index + word.span;
@@ -336,7 +342,10 @@ export function unsaidSymbols(source: string): string[] {
     let before = "";
     for (const piece of pieces(raw)) {
       if (!piece.code) {
-        for (const run of piece.text.split(/\s+/)) for (const ch of sayText(run).unknown) out.add(ch);
+        for (const { 0: run, index } of piece.text.matchAll(/\S+/g)) {
+          if (isSuchThat(run, before + piece.text.slice(0, index))) continue;
+          for (const ch of sayText(run).unknown) out.add(ch);
+        }
         if (intervalsIn(piece.text, { line: unlinked(raw), before }).unread) out.add("[");
       }
       before += piece.text;

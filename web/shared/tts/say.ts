@@ -431,6 +431,7 @@ export function sayRuns(text: string, around: Around = { line: text, before: "" 
     said.set(end, "");
   }
   return [...text.matchAll(/\S+/g)].map(({ 0: run, index }) => {
+    if (isSuchThat(run, around.before + text.slice(0, index))) return "such that";
     const marks = [...run.matchAll(/[[\](),]/g)].filter((m) => said.has(index + m.index));
     if (!marks.length) return sayText(run).text;
     let say = "";
@@ -446,6 +447,9 @@ export function sayRuns(text: string, around: Around = { line: text, before: "" 
     return tidy(say);
   });
 }
+
+/** Whether a run is the bar of a set written out, {n | n > 2}: one alone, in braces not yet closed. */
+export const isSuchThat = (run: string, before: string) => run === "|" && before.lastIndexOf("{") > before.lastIndexOf("}");
 
 /** A bracket, a quote or a comma goes back against its word: "(a + b) squared". */
 const tidy = (said: string) => said.replace(/\s+/g, " ").trim().replace(/ ([,.;:!?)"”’])/g, "$1").replace(/([("“‘]) /g, "$1");

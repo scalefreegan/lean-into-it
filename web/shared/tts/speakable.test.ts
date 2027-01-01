@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sayCode } from "./say.ts";
-import { fenceSummary, isSounding, speakableText, spokenBlocks, spokenGaps, unsaidSymbols } from "./speakable.ts";
+import { fenceSummary, introSource, isSounding, speakableText, spokenBlocks, spokenGaps, unsaidSymbols } from "./speakable.ts";
 
 const boldWords = (source: string) => {
   const { text, boldRanges } = speakableText(source);
@@ -36,6 +36,27 @@ test("flattens bullet and numbered lists into spoken segments", () => {
 test("joins block quotes as one spoken segment", () => {
   const { text } = speakableText("> Key idea:\n> the octave sounds consonant.");
   assert.equal(text, "Key idea: the octave sounds consonant.");
+});
+
+test("introSource joins a lesson's title and summary as two paragraphs, a pause between them", () => {
+  const { text } = speakableText(introSource("What a set is", "Membership decides everything."));
+  assert.equal(text, "What a set is. Membership decides everything.");
+  const blocks = spokenBlocks(introSource("What a set is", "Membership decides everything."));
+  assert.equal(blocks.length, 2, "title and summary are two blocks, words numbered continuously");
+  assert.deepEqual(
+    blocks.map((b) => b.words.map((w) => w.index)),
+    [[0, 1, 2, 3], [4, 5, 6]],
+  );
+  // A title that already ends with a stop is not given a second one.
+  assert.equal(speakableText(introSource("What is a chord?", "One sentence.")).text, "What is a chord? One sentence.");
+  assert.equal(introSource("  ", "Only the summary."), "Only the summary.");
+});
+
+test("the bar of a set written out in running text is said; one outside braces is still reported", () => {
+  const source = "Made from a property: x ∈ {n | n > 2} unfolds.";
+  assert.equal(speakableText(source).text, "Made from a property: x in the set containing n such that n is greater than 2 unfolds.");
+  assert.deepEqual(unsaidSymbols(source), []);
+  assert.deepEqual(unsaidSymbols("{1, 2} and a | b"), ["|"]);
 });
 
 test("drops blank lines and empty blocks without leaving stray spaces", () => {
