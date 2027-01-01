@@ -88,3 +88,9 @@ export function useReadingLine(id: string): { word: number | null } | null {
   const v = useContext(ReadingLineContext);
   return v && v.id === id ? v : null;
 }
+
+/** The word being said. The solid accent: the soft one is the background of a key idea, where it would not show. */
+export const WORD_ON = "rounded-sm bg-accent text-accent-ink";
+
+/** How tall the play controls are, 0px while they are away: a CSS variable on <html>, for what floats above them. */
+export const TRANSPORT_HEIGHT = "--listen-transport-height";

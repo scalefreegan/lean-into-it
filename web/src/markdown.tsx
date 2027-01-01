@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { linkAt } from "../shared/links.ts";
 import { INLINE, introSource, isSounding, spokenBlocks, type Link, type SpokenBlock } from "../shared/tts/speakable.ts";
+import { WORD_ON } from "./listen/data.ts";
 import { cx } from "./ui.tsx";
 
 // The small markdown subset lessons are written in (docs/CONTENT.md):
@@ -100,7 +101,6 @@ export function Markdown({ source, codeAction }: { source: string; codeAction?: 
 
 /* ------------------------------- Listen mode ------------------------------ */
 
-const WORD_ON = "rounded-sm bg-accent-soft text-fg";
 /** Code has a background of its own: the one being said gets a ring, which takes no room. */
 const CODE_ON = "text-fg outline-2 outline-accent";
 

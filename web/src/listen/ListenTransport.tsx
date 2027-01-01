@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { cx } from "../ui.tsx";
-import { RATES, useListen } from "./data.ts";
+import { RATES, TRANSPORT_HEIGHT, useListen } from "./data.ts";
 
 // Listen mode's play controls, at the foot of the page while it is on and
 // a voice is chosen: Back, −5 s, Play/Pause, +5 s, Skip, Stop, and the
@@ -55,6 +55,16 @@ const plain = "flex min-h-10 min-w-10 items-center justify-center rounded-lg tex
 export function ListenTransport() {
   const listen = useListen();
   const { transport, rate } = listen;
+  // A message makes the bar taller, so its height is measured.
+  const measured = useCallback((bar: HTMLDivElement) => {
+    const root = document.documentElement;
+    const watch = new ResizeObserver(() => root.style.setProperty(TRANSPORT_HEIGHT, `${bar.offsetHeight}px`));
+    watch.observe(bar);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty(TRANSPORT_HEIGHT);
+    };
+  }, []);
   if (!listen.on || !listen.voiceId) return null;
   const live = transport === "playing" || transport === "paused";
   const busy = transport === "playing" || transport === "loading";
@@ -66,7 +76,7 @@ export function ListenTransport() {
     </button>
   );
   return (
-    <div className="sticky bottom-0 z-10 border-t border-line bg-panel/95 px-2 py-1 backdrop-blur" data-listen-transport={transport}>
+    <div ref={measured} className="sticky bottom-0 z-10 border-t border-line bg-panel/95 px-2 py-1 backdrop-blur" data-listen-transport={transport}>
       <div role="toolbar" aria-label="Listen mode controls" className="flex items-center justify-center gap-0.5 sm:gap-1">
         <span role="status" className="mr-1 hidden w-20 text-sm font-semibold text-fg-3 sm:inline">
           {STATE_LABEL[transport]}

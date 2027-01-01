@@ -1896,6 +1896,10 @@ Level 5, lesson by lesson (the level was an outline, and so closed, until
   widened four of them was a long Lean name or file path in the prose, which
   now breaks. A match exercise's drop-down fits its card, and the statement
   chosen is written out in full under it, since a closed one cuts it short.
+- The word Listen mode is saying shows in a key-idea box too (`lii-19o`): it is
+  marked in the solid accent, where it was the colour of the box.
+- The Ask the Tutor button sits above Listen mode's play controls (`lii-ovh`),
+  which it covered on a phone, and clear of a page's last link.
 - Listen mode says an interval in brackets as an interval (`lii-hns`): [0, 1) in
   running text is "the interval from 0 up to but not including 1", where it was
   "the list 0, 1". `--gaps` lists a square bracket that may be read wrongly.
@@ -1945,9 +1949,4 @@ in the repo (`lii-2zf.5`).
 
 ## Remaining
 
-Every level is written. Open:
-
-- `lii-19o`: in a key-idea box, Listen mode's word highlight is the colour of
-  the box and cannot be seen.
-- `lii-ovh`: on a phone, the Ask the Tutor button covers Listen mode's Stop
-  and speed controls.
+No open beads. Every level is written.
